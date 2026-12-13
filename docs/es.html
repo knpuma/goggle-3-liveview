@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FPV Studio para DJI Goggles 3 · LiveView, Multi y SimView</title>
-<meta name="description" content="Conoce FPV Studio para Mac y Windows. Descarga los visores gratuitos para DJI Goggles 3 en Mac, Windows y Linux y aprende a conectar las gafas por USB.">
+<meta name="description" content="Descarga FPV Studio para Mac y Windows. Ve y graba hasta cuatro señales de DJI Goggles 3 por USB. Incluye SimView en Mac con Apple Silicon.">
 <meta name="theme-color" content="#101114">
 <meta property="og:title" content="FPV Studio para DJI Goggles 3">
 <meta property="og:description" content="LiveView y Multi en Mac y Windows, con SimView en Mac con Apple Silicon. Descargas disponibles y guía de configuración.">
@@ -13,7 +13,6 @@
 <link rel="alternate" hreflang="es" href="es.html">
 <link rel="icon" href="assets/studio-icon.webp">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="linux.css">
 <link rel="stylesheet" href="studio.css">
 </head>
 <body>
@@ -39,17 +38,16 @@
         <p class="brief">Ve y graba hasta cuatro señales de DJI Goggles 3 en Mac o Windows. En Mac con Apple Silicon también puedes enviar el simulador a las gafas.</p>
         <div class="actions">
           <a class="primary" href="#studio">Descargar FPV Studio ↓</a>
-          <a href="#descargar">Versiones anteriores ↓</a>
+          <a href="#instalar">Cómo instalar ↓</a>
         </div>
       </div>
     </div>
-    <div class="modes">
+    <div class="modes" id="multi">
       <article>
         <div class="art" aria-hidden="true"></div>
         <div class="copy">
           <h2><img src="assets/live-icon.webp" alt="" width="34" height="34">LiveView</h2>
           <p>Ve y graba una señal USB. Guarda capturas PNG o envía vídeo sin controles a OBS o a otro monitor.</p>
-          <a href="#descargar">LiveView independiente ↓</a>
         </div>
       </article>
       <article>
@@ -57,15 +55,13 @@
         <div class="copy">
           <h2><img src="assets/multi-icon.webp" alt="" width="34" height="34">Multi</h2>
           <p>Sigue a un máximo de cuatro pilotos en un mosaico de 2×2. Amplía la imagen de un piloto mientras continúa la grabación del conjunto.</p>
-          <a href="#multi">Multi independiente ↓</a>
         </div>
       </article>
       <article>
         <div class="art radio" aria-hidden="true"></div>
         <div class="copy">
           <h2><img src="assets/sim-icon.webp" alt="" width="34" height="34">SimView</h2>
-          <p>Envía el simulador del Mac a las gafas. SimView 0.3.3 instala el receptor en las gafas al iniciar la primera transmisión.</p>
-          <a href="https://knpuma.github.io/dji-goggles-3-simview/">SimView para Apple Silicon ↗</a>
+          <p>Envía el simulador de un Mac con Apple Silicon a las gafas. La primera transmisión instala el receptor en las gafas.</p>
         </div>
       </article>
     </div>
@@ -75,7 +71,7 @@
       <span class="eyebrow">FPV STUDIO · v0.6.0</span>
       <h2 id="studio-title">Descargas gratuitas</h2>
       <p>LiveView y Multi en una sola aplicación, en español e inglés. El DMG universal también incluye SimView para Mac con Apple Silicon.</p>
-      <div class="studio-downloads">
+      <div class="studio-downloads" id="descargar">
         <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Mac-Universal.dmg"><span><strong>Mac Universal</strong><small>Intel · Apple Silicon · macOS 14+</small></span><b>DMG ↓</b></a>
         <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-x64.zip"><span><strong>Windows x64</strong><small>Intel · AMD · Windows 11</small></span><b>ZIP ↓</b></a>
         <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-arm64.zip"><span><strong>Windows ARM64</strong><small>ARM · Windows 11</small></span><b>ZIP ↓</b></a>
@@ -90,64 +86,30 @@
     </figure>
   </section>
 </div>
-<section id="descargar" class="apps shell" aria-labelledby="apps-title">
-<div class="section-title"><span class="index">01 / DESCARGAS GRATUITAS</span><h2 id="apps-title">Versiones independientes</h2><p>Apps independientes para Mac, Windows y Linux.<br><a href="#multi">Ir a Multi →</a></p></div>
-<article class="edition" aria-labelledby="single-title">
-<div class="edition-info"><p class="edition-number">A / UNAS GAFAS</p><h3 id="single-title">Goggle 3<br>LiveView</h3><p class="version">Mac y Windows v0.3.1 · Linux v0.3.3</p><p>Un canal de vídeo en ventana o a pantalla completa. Graba en MP4 y consulta los datos de la señal en tu ordenador.</p>
-<div class="download-list" aria-label="Descargas por plataforma">
-<a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.3.1/Goggle-3-LiveView-Mac-Apple-Silicon.dmg"><span><strong>Mac · Español</strong><small>Apple Silicon · macOS 14+ · DMG</small></span><span aria-hidden="true">↓</span></a>
-<a href="https://github.com/knpuma/goggle-3-liveview/releases/download/mac-intel-v0.3.2/Goggle-3-LiveView-Mac-Intel.dmg"><span><strong>Mac Intel · Español</strong><small>Intel x86_64 · macOS 14+ · DMG</small></span><span aria-hidden="true">↓</span></a>
-<a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.3.1/Goggle-3-LiveView-Windows-x64.zip"><span><strong>Windows x64 · Español</strong><small>Intel / AMD · Windows 11 · ZIP</small></span><span aria-hidden="true">↓</span></a>
-<a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.3.1/Goggle-3-LiveView-Windows-arm64.zip"><span><strong>Windows ARM64 · Español</strong><small>Procesadores ARM · Windows 11 · ZIP</small></span><span aria-hidden="true">↓</span></a>
-<a id="linux" href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.3.2/Goggle-3-LiveView-Linux-x64-0.3.3.deb"><span><strong>Linux x64 · Instalador · ES / EN</strong><small>Probado solo en Ubuntu 24.04 x64 · DEB</small></span><span aria-hidden="true">↓</span></a>
-<a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.3.2/Goggle-3-LiveView-Linux-x64-0.3.3.tar.gz"><span><strong>Linux x64 · Portátil · ES / EN</strong><small>Probado solo en Ubuntu 24.04 x64 · TAR.GZ</small></span><span aria-hidden="true">↓</span></a>
-</div>
-<p class="requirements"><strong>En Linux solo se ha probado Ubuntu 24.04 x64.</strong> La misma descarga incluye español e inglés.</p>
-<details class="architecture"><summary>Instalación y compatibilidad en Linux</summary><p>Instala el DEB con apt y abre Goggle 3 LiveView desde el menú de aplicaciones. Necesitas X11 o XWayland. Las pruebas cubren la instalación, la interfaz, la decodificación, la grabación y el protocolo en bucle local. Queda por validar la recepción con gafas reales en Linux.</p><p><a href="https://github.com/knpuma/goggle-3-liveview/blob/main/Linux/README.md">Guía de Linux en inglés →</a> · <a lang="es" href="https://github.com/knpuma/goggle-3-liveview/blob/main/Linux/README.es.md">Guía en español →</a></p></details>
-<details class="architecture"><summary>Otras descargas · Inglés v0.3.2</summary><p>Elige la edición en inglés para tu equipo.</p><p><a lang="en" href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.3.2/Goggle-3-LiveView-Mac-Apple-Silicon-English.dmg">Mac · Inglés ↓</a></p><p><a lang="en" href="https://github.com/knpuma/goggle-3-liveview/releases/download/mac-intel-v0.3.2/Goggle-3-LiveView-Mac-Intel-English.dmg">Mac Intel · Inglés ↓</a></p><p><a lang="en" href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.3.2/Goggle-3-LiveView-Windows-x64-English.zip">Windows x64 · Inglés ↓</a></p><p><a lang="en" href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.3.2/Goggle-3-LiveView-Windows-arm64-English.zip">Windows ARM64 · Inglés ↓</a></p></details>
-<a class="secondary-link" href="#instalar">Instalación y primer inicio →</a>
-</div>
-<div class="edition-visual"><figure><a href="assets/app-mac.png" aria-label="Ampliar captura de Goggle 3 LiveView"><img src="assets/app-mac.png" alt="Visor para Mac en español con los controles de conexión, tutorial, grabación y pantalla completa" width="2360" height="1440" loading="lazy"></a><figcaption><span>GOGGLE 3 LIVEVIEW / MAC</span><span>Interfaz en español</span></figcaption></figure><dl class="specs"><div><dt>VÍDEO</dt><dd>Ventana o pantalla completa</dd></div><div><dt>GRABACIÓN</dt><dd>MP4 local, sin audio</dd></div><div><dt>ESTADÍSTICAS</dt><dd>FPS · resolución · tasa de bits</dd></div></dl><details class="tutorial-preview"><summary>Ver la interfaz en Linux</summary><figure><a href="assets/app-linux-en.png"><img src="assets/app-linux-en.png" alt="Goggle 3 LiveView en Ubuntu con controles de conexión, grabación, pantalla completa e idioma" width="1180" height="720" loading="lazy"></a><figcaption>Interfaz de Linux · Inglés / Español</figcaption></figure></details></div>
-</article>
-</section>
-<section id="multi" class="multi-band" aria-labelledby="multi-title"><div class="shell edition">
-<div class="edition-info"><p class="edition-number">B / HASTA CUATRO CANALES</p><h2 id="multi-title">Goggle 3<br>LiveView Multi</h2><p class="version">Mac · Windows x64 · Español / Inglés</p><p>Cuatro paneles en un mosaico de 2×2. Graba cada canal por separado o guarda el mosaico completo en un solo MP4.</p>
-<a class="download-main" href="https://github.com/knpuma/goggle-3-liveview/releases/download/multi-v0.5.0/Goggle-3-LiveView-Multi-Windows-x64-0.5.0.zip">Multi para Windows <span aria-hidden="true">↓</span></a><p class="requirements">v0.5.0 · Windows 11 / 10 22H2 · x64 · ZIP<br>Incluye español e inglés · Selector ES / EN</p>
-<a class="download-main" href="https://github.com/knpuma/goggle-3-liveview/releases/download/multi-v0.4.0/Goggle-3-LiveView-Multi-Mac.dmg">Multi para Mac · Español <span aria-hidden="true">↓</span></a><p class="requirements">v0.4.0 · Apple Silicon · macOS 14+ · DMG</p>
-<p><a lang="en" href="https://github.com/knpuma/goggle-3-liveview/releases/download/multi-v0.4.1/Goggle-3-LiveView-Multi-Mac-English.dmg">Multi para Mac · Inglés v0.4.1 ↓</a></p>
-<p class="independent">Las grabaciones se guardan en tu ordenador. Cierra otros visores antes de conectar las mismas gafas.</p>
-<a class="secondary-link" href="https://github.com/knpuma/goggle-3-liveview/blob/main/Multi/README.md">Guía de Multi →</a>
-<a class="secondary-link" href="https://github.com/knpuma/goggle-3-liveview/blob/main/Windows/Multi-README.md">Configuración en Windows →</a>
-</div>
-<div class="edition-visual"><figure><a href="assets/multi-mac.png" aria-label="Ampliar captura de Multi"><img src="assets/multi-mac.png" alt="Multi en español con cuatro canales y controles independientes" width="2560" height="1720" loading="lazy"></a><figcaption><span>GOGGLE 3 LIVEVIEW MULTI / MAC</span><span>Interfaz en español</span></figcaption></figure><dl class="specs"><div><dt>MOSAICO MP4</dt><dd>1920×1080 · unos 30 fps</dd></div><div><dt>CONTROLES</dt><dd>Conexión y grabación por canal</dd></div><div><dt>PANTALLA COMPLETA</dt><dd>Un canal o el mosaico entero</dd></div></dl></div>
-</div></section>
-<section id="instalar" class="installation shell" aria-labelledby="install-title"><div class="section-title"><span class="index">02 / INSTALACIÓN</span><h2 id="install-title">Primer inicio</h2></div><div class="install-columns">
+<section id="instalar" class="installation shell" aria-labelledby="install-title"><div class="section-title"><span class="index">01 / INSTALACIÓN</span><h2 id="install-title">Primer inicio</h2></div><div class="install-columns">
 <article><h3>En Mac</h3><ol><li>Abre el archivo <strong>DMG</strong>.</li><li>Arrastra la app a <strong>Aplicaciones</strong>.</li><li>Ábrela desde Aplicaciones.</li></ol><p>La app no está notarizada por Apple. Si macOS la bloquea, verifica el origen de la descarga y consulta cómo autorizar solo esa app en la <a href="https://support.apple.com/es-es/102445">guía oficial de Apple</a>. Mantén Gatekeeper activado.</p></article>
 <article><h3>En Windows</h3><ol><li>Haz clic derecho en el ZIP y elige <strong>Extraer todo</strong>.</li><li>Abre <strong>FPV Studio.exe</strong>.</li><li>Conserva todos los archivos y carpetas junto al ejecutable.</li></ol><p>No necesitas instalar .NET ni herramientas de desarrollo. Si aparece un aviso de editor desconocido, comprueba el origen de la descarga y la suma SHA-256. Mantén activo el antivirus.</p></article>
-<article><h3>En Linux</h3><ol><li>Descarga el <strong>DEB</strong> para Ubuntu 24.04 x64.</li><li>En la carpeta de descarga ejecuta <code>sudo apt install ./Goggle-3-LiveView-Linux-x64-0.3.3.deb</code>.</li><li>Abre <strong>Goggle 3 LiveView</strong> desde el menú de aplicaciones.</li></ol><p>Ejecuta la app con tu usuario habitual, sin sudo. Si usas Wayland, necesitas XWayland. <a href="https://github.com/knpuma/goggle-3-liveview/blob/main/Linux/README.md">Instalación y versión portátil para Linux →</a></p></article>
-</div><details class="architecture"><summary>¿Qué versión necesito para mi equipo?</summary><p><strong>En Mac,</strong> abre el menú Apple → Acerca de este Mac. Para el visor original elige Mac si tienes un M1 o posterior, o Mac Intel si usas un procesador Intel. Ambos requieren macOS 14 o posterior. Multi para Mac como aplicación independiente requiere Apple Silicon.</p><p><strong>En Windows,</strong> abre Configuración → Sistema → Acerca de. Elige ARM64 para un equipo ARM o x64 para Intel o AMD.</p><p><strong>En Linux,</strong> solo se ha probado Ubuntu 24.04 en Intel o AMD x64. No hay paquete para Linux ARM64.</p><p><strong>Idioma.</strong> El visor original para Mac y Windows tiene descargas distintas en inglés y en español. Linux y Multi para Windows incluyen un selector ES / EN.</p></details></section>
+</div><details class="architecture"><summary>¿Qué descarga necesito?</summary><p>El DMG universal para macOS 14 o posterior funciona tanto en Mac Intel como en Apple Silicon. SimView requiere Apple Silicon.</p><p>En Windows, consulta Configuración → Sistema → Acerca de → Tipo de sistema. Elige x64 para Intel o AMD y ARM64 para procesadores ARM.</p></details></section>
 <section id="configurar" class="manual shell" aria-labelledby="manual-title">
-<div class="manual-index"><span class="index">03 / CONFIGURACIÓN</span><h2 id="manual-title">Del USB <br>al directo</h2><p>Estos ajustes sirven para LiveView y Multi. SimView incluye su propia guía.</p><a href="https://dl.djicdn.com/downloads/DJI_Goggles_3/20240528/DJI_Goggles_3_User_Manual_ES.pdf">Manual oficial de DJI ↗</a></div>
+<div class="manual-index"><span class="index">02 / CONFIGURACIÓN</span><h2 id="manual-title">Del USB <br>al directo</h2><p>Estos ajustes sirven para LiveView y Multi. SimView incluye su propia guía.</p><a href="https://dl.djicdn.com/downloads/DJI_Goggles_3/20240528/DJI_Goggles_3_User_Manual_ES.pdf">Manual oficial de DJI ↗</a></div>
 <div class="manual-content"><ol class="instructions">
 <li><span class="step">01</span><div><h3>Conecta un cable de datos</h3><p>Enciende las gafas y conéctalas al ordenador. Un cable que solo sirve para cargar no transmite vídeo. Si hay problemas, conecta las gafas directamente, sin concentrador.</p></div></li>
 <li><span class="step">02</span><div><h3>Activa la conexión por cable OTG</h3><p>En las gafas, sigue esta ruta.</p><p class="menu-path">Configuración <span>›</span> Acerca de <span>›</span><br><strong>Conexión por cable OTG</strong></p></div></li>
 <li><span class="step">03</span><div><h3>Comparte la vista en directo</h3><p>Empuja el <strong>botón 5D hacia atrás</strong> para abrir el menú de accesos directos. Activa <strong>Compartir la vista en directo con el dispositivo móvil por Wi-Fi</strong>.</p><p class="note"><strong>Aunque el ajuste mencione Wi-Fi, el vídeo llega al ordenador por USB.</strong> No necesitas conectarte a la red Wi-Fi de las gafas.</p></div></li>
-<li><span class="step">04</span><div><h3>Abre el visor y pulsa Conectar</h3><p>En Multi, selecciona un puerto USB por panel. En Windows y Linux, la primera conexión puede pedir permisos de administrador para configurar el adaptador USB de las gafas. El proceso mantiene la configuración de tu Wi-Fi y tus otras redes.</p></div></li>
+<li><span class="step">04</span><div><h3>Abre el visor y pulsa Conectar</h3><p>En Multi, selecciona un puerto USB por panel. En Windows, la primera conexión puede pedir permisos de administrador para configurar el adaptador USB de las gafas. El proceso mantiene la configuración de tu Wi-Fi y tus otras redes.</p></div></li>
 </ol>
 <aside class="without-drone"><span class="index">SIN DRON VINCULADO</span><h3>Ver la pantalla de las gafas</h3><p>Mantén activa la <strong>Grabación de la vista de cámara</strong> en este menú.</p><p class="menu-path">Configuración <span>›</span> Cámara <span>›</span><br><strong>Configuración avanzada de la cámara</strong></p><p>Mantén activadas la conexión OTG y la vista compartida. Para ver la imagen de la cámara de vuelo, las gafas deben recibir vídeo del dron o de la unidad aérea.</p></aside>
-<details class="tutorial-preview"><summary>Ver el tutorial de Multi</summary><figure><a href="assets/multi-tutorial.png" aria-label="Ampliar tutorial de Multi"><img src="assets/multi-tutorial.png" alt="Tutorial de Multi en español con los ajustes de conexión y grabación" width="1400" height="1068" loading="lazy"></a><figcaption>También encontrarás estas instrucciones en la aplicación.</figcaption></figure></details>
 <p class="source-note">Los nombres de los ajustes proceden del manual de DJI. La recepción por USB y el uso sin dron son funciones independientes de este proyecto. DJI no ofrece soporte para estas funciones en la app.</p>
 </div></section>
-<section id="ayuda" class="support shell" aria-labelledby="support-title"><div class="section-title"><span class="index">04 / AYUDA</span><h2 id="support-title">¿No llega el vídeo?</h2><p>Comprueba el cable, OTG<br>y la vista compartida.</p></div><div class="help-grid"><div class="faq">
+<section id="ayuda" class="support shell" aria-labelledby="support-title"><div class="section-title"><span class="index">03 / AYUDA</span><h2 id="support-title">¿No llega el vídeo?</h2><p>Comprueba el cable, OTG<br>y la vista compartida.</p></div><div class="help-grid"><div class="faq">
 <details open><summary>La app se queda esperando vídeo</summary><div><ol><li>Pulsa <strong>Desconectar</strong> en la app.</li><li>Desactiva la vista compartida en las gafas y vuelve a activarla.</li><li>Comprueba OTG y pulsa <strong>Conectar</strong> de nuevo.</li></ol><p>Cierra otros visores que estén usando las gafas. Si hace falta, vuelve a conectar el cable. Si no usas un dron, revisa también la grabación de la vista de cámara.</p></div></details>
 <details><summary>Windows no detecta las gafas</summary><div><p>Revisa el cable de datos y la conexión OTG. El adaptador RNDIS de Microsoft debe aparecer en el Administrador de dispositivos. Evita sustituir el controlador por Zadig o WinUSB.</p><p>Si usas una máquina virtual, asigna las gafas a Windows desde el menú USB de la máquina virtual. Solo puede usarlas un sistema a la vez.</p></div></details>
-<details><summary>Linux no detecta las gafas</summary><div><p>Revisa OTG, el cable de datos y el controlador de Linux rndis_host / usbnet. El identificador USB es 2ca3:0020. Resuelve posibles conflictos de red en 192.168.60.x antes de conectar. Mantén activo el cortafuegos y conserva la configuración de otros adaptadores. <a href="https://github.com/knpuma/goggle-3-liveview/blob/main/Linux/README.md#if-no-picture-arrives">Solución de problemas en Linux →</a></p></div></details>
-<details><summary>¿Dónde se guardan mis grabaciones?</summary><div><p><strong>FPV Studio y LiveView.</strong> Películas → Goggle 3 LiveView en Mac o Vídeos → Goggle 3 LiveView en Windows y Linux.</p><p><strong>Multi independiente.</strong> Películas → Goggle 3 LiveView Multi en Mac o Vídeos → Goggle 3 LiveView Multi en Windows.</p><p>Pulsa Detener y espera a que termine de guardarse el MP4. Las grabaciones no tienen audio. Los vídeos antiguos de Goggles3Mac siguen en su carpeta original.</p></div></details>
-<details><summary>¿Cómo salgo de pantalla completa?</summary><div><p>Pulsa <strong>Esc</strong>. En Windows y Linux también puedes usar F11. En Multi, ampliar un panel no cambia la grabación del mosaico.</p></div></details>
+<details><summary>¿Dónde se guardan mis grabaciones?</summary><div><p>FPV Studio guarda los archivos en Películas → Goggle 3 LiveView en Mac y en Vídeos → Goggle 3 LiveView en Windows. Las grabaciones MP4 no tienen audio.</p></div></details>
+<details><summary>¿Cómo salgo de pantalla completa?</summary><div><p>Pulsa <strong>Esc</strong>. En Windows también puedes usar F11. En Multi, ampliar un panel no cambia la grabación del mosaico.</p></div></details>
 <details><summary>¿Qué significan los FPS y la tasa de bits?</summary><div><p>Describen el vídeo que procesa el ordenador. La tasa de bits muestra cuánto vídeo recibes por USB. No indica la calidad del enlace de radio del dron.</p><p>Multi muestra los fotogramas decodificados por segundo. Pasa el cursor por encima para ver cuántos se muestran en pantalla.</p></div></details>
 <details><summary>¿Necesito un RC Pro o un dron vinculado?</summary><div><p>No necesitas un RC Pro. Con los ajustes anteriores puedes ver la pantalla de las gafas sin dron. Para ver la cámara del dron, las gafas deben recibir su señal.</p></div></details>
 <details><summary>¿Se suben mis vídeos a Internet?</summary><div><p>No. LiveView y Multi guardan las grabaciones en tu ordenador. La web no incluye rastreadores ni análisis de terceros.</p></div></details>
-</div><aside class="report"><span class="index">CONTACTO / GITHUB</span><h3>¿Has encontrado <br>un problema?</h3><p>Indica qué pasó, la versión de la app y los pasos para reproducir el problema. Incluye el modelo del ordenador, el sistema operativo y el número de gafas.</p><a class="report-link" href="https://github.com/knpuma/goggle-3-liveview/issues/new?template=multi-error.yml">Informar de un problema en Multi ↗</a><a class="report-link" href="https://github.com/knpuma/goggle-3-liveview/issues">Ayuda del visor original ↗</a><p class="privacy">No publiques números de serie ni información privada.</p></aside></div></section>
+</div><aside class="report"><span class="index">CONTACTO / GITHUB</span><h3>¿Has encontrado <br>un problema?</h3><p>Indica qué pasó, la versión de la app y los pasos para reproducir el problema. Incluye el modelo del ordenador, el sistema operativo y el número de gafas.</p><a class="report-link" href="https://github.com/knpuma/goggle-3-liveview/issues/new?template=multi-error.yml">Informar de un problema en Multi ↗</a><a class="report-link" href="https://github.com/knpuma/goggle-3-liveview/issues">Ayuda de FPV Studio ↗</a><p class="privacy">No publiques números de serie ni información privada.</p></aside></div></section>
 </main>
-<footer class="footer shell"><div><strong>FPV STUDIO</strong><p>Un proyecto gratuito para la comunidad FPV.</p><p>Gracias a Álvaro por su aportación a la versión para Mac Intel (<a href="https://github.com/alantoad">@alantoad</a>).</p></div><div class="footer-links"><a href="https://github.com/knpuma/goggle-3-liveview">Código fuente ↗</a><a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL v3 · FPV Studio</a><a href="https://github.com/knpuma/goggle-3-liveview/releases">Versiones y SHA-256</a><a href="https://github.com/knpuma/goggle-3-liveview/blob/main/THIRD_PARTY_NOTICES.md">Licencias de terceros</a></div><p class="legal">Proyecto independiente sin afiliación ni respaldo de DJI. DJI y sus marcas pertenecen a sus respectivos titulares. Durante el vuelo, utiliza siempre las gafas como pantalla principal.</p><span class="mono">2026</span></footer>
+<footer class="footer shell"><div><strong>FPV STUDIO</strong><p>Un proyecto gratuito para la comunidad FPV.</p><p>Gracias a Álvaro por su aportación a la versión para Mac Intel (<a href="https://github.com/alantoad">@alantoad</a>).</p></div><div class="footer-links"><a href="https://github.com/knpuma/goggle-3-liveview">Código fuente ↗</a><a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL v3 · FPV Studio</a><a href="https://github.com/knpuma/goggle-3-liveview/releases/latest">Última versión y SHA-256</a><a href="https://github.com/knpuma/goggle-3-liveview/blob/main/THIRD_PARTY_NOTICES.md">Licencias de terceros</a></div><p class="legal">Proyecto independiente sin afiliación ni respaldo de DJI. DJI y sus marcas pertenecen a sus respectivos titulares. Durante el vuelo, utiliza siempre las gafas como pantalla principal.</p><span class="mono">2026</span></footer>
 </body></html>
