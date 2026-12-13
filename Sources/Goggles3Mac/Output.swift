@@ -12,6 +12,7 @@ struct OutputOptions: View {
         return model.slots
     }
     private var summary: String {
+        if model.layout == .single { return model.liveStats ? tr("LiveView · Con datos", "LiveView · With data") : tr("LiveView · Solo imagen", "LiveView · Video only") }
         let view = selected.map { model.slots[$0].name } ?? tr("Mosaico 2×2", "2×2 mosaic")
         let enabled = visiblePilots.filter { model.outputShowsData(for: $0.id) }.count
         let details =
@@ -83,7 +84,24 @@ struct OutputOptions: View {
         }.frame(width: 400, alignment: .leading)
     }
 
-    private var rightColumn: some View {
+    @ViewBuilder private var rightColumn: some View {
+        if model.layout == .single {
+            VStack(alignment: .leading, spacing: 16) {
+                Label("LiveView", systemImage: "display").font(.headline).foregroundStyle(Circuit.lime)
+                Circuit.line.frame(height: 1)
+                Toggle(tr("Estadísticas de vídeo", "Video statistics"), isOn: $model.liveStats)
+                    .toggleStyle(OutputSwitch(small: false))
+                Text(tr("Muestra los FPS, la resolución y la tasa de bits en la salida de OBS.",
+                        "Show FPS, resolution and bitrate in the OBS output."))
+                    .foregroundStyle(Circuit.dim).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            multiControls
+        }
+    }
+
+    private var multiControls: some View {
         VStack(alignment: .leading, spacing: 11) {
             Text(tr("Vista de salida", "Output view")).font(.system(size: 16, weight: .bold))
             HStack(spacing: 6) {
@@ -243,21 +261,22 @@ struct OutputCanvas: View {
     private func feed(_ index: Int) -> some View {
         Color.black.overlay(LiveVideoSurface(frames: model.slots[index].frameStore))
             .overlay {
-                if model.outputShowsData(for: index) { OutputData(slot: model.slots[index]) }
+                if model.outputShowsData(for: index) { OutputData(slot: model.slots[index], multi: model.layout == .multi) }
             }
     }
 }
 
 private struct OutputData: View {
     @ObservedObject var slot: ViewerModel
+    let multi: Bool
     var body: some View {
         GeometryReader { proxy in
             if slot.image != nil {
                 let scale = min(proxy.size.width / 640, proxy.size.height / 360)
                 VStack(alignment: .leading) {
-                    PilotBadge(slot: slot, scale: 1)
+                    if multi { PilotBadge(slot: slot, scale: 1) }
                     Spacer()
-                    if !slot.lastLap.isEmpty { Text(slot.lastLap).font(Circuit.mono(13)).circuitBadge() }
+                    if multi && !slot.lastLap.isEmpty { Text(slot.lastLap).font(Circuit.mono(13)).circuitBadge() }
                     VideoStats(slot: slot, scale: 1)
                 }.padding(12).frame(width: 640, height: 360, alignment: .leading)
                     .foregroundStyle(.white).scaleEffect(scale).position(x: proxy.size.width / 2, y: proxy.size.height / 2)

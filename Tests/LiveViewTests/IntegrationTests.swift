@@ -105,10 +105,8 @@ import Testing
 @Test(.enabled(if: ProcessInfo.processInfo.environment["LIVEVIEW_NETWORK_TEST"] == "1"))
 func officialDownloads() async throws {
     _ = try await Update.check()
-    // A real, previously released DMG exercises redirects, verification and file delivery.
-    let item = Update(
-        version: "0.3.2", name: "Goggle-3-LiveView-Mac-Apple-Silicon-English.dmg",
-        digest: "sha256:c998c035c9c50e6b4868dd9f91531fe0e4709a19b8232ac035d2c9cd6f0f24f9", size: 3_894_717)
+    let item = try #require(try await Update.fallback(.shared, current: "0.0.0"))
+    #expect(item.name == Update.universal)
     let file = try await item.download(to: FileManager.default.temporaryDirectory)
     defer { try? FileManager.default.removeItem(at: file) }
     try item.verify(Data(contentsOf: file))

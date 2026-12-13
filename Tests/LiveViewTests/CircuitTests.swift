@@ -4,6 +4,38 @@ import Testing
 
 @testable import Goggles3Mac
 
+@Test @MainActor func singleViewerUsesOneSourceAndPreservesMulti() {
+    let model = MultiModel()
+    model.enterFromHome(.multi)
+    model.select(.usb(10), slot: 0)
+    model.select(.usb(11), slot: 1)
+    model.slots[1].running = true
+    model.slots[1].recording = true
+    model.mosaicRecording = true
+    model.output = .pilot(3)
+    model.outputData = true
+    model.switchPilot(0)
+    model.enterFromHome(.single)
+    #expect(model.channel == 1 && model.outputChannel == 1)
+    #expect(!model.spotlight && model.thumbnails.isEmpty)
+    #expect(!model.outputShowsData(for: 1))
+    model.liveStats = true
+    #expect((0..<4).map(model.outputShowsData) == [false, true, false, false])
+    for i in 0..<4 { model.switchPilot(i) }
+    model.chooseLiveSource(.usb(10))
+    #expect(model.layout == .single && model.channel == 1)
+    #expect(model.slots[1].recording && model.mosaicRecording)
+    model.enterFromHome(.multi)
+    #expect(model.outputChannel == 3 && model.outputShowsData(for: 3))
+    #expect(!model.spotlight && model.thumbnails.isEmpty)
+    model.slots[1].recording = false
+    model.slots[1].running = false
+    model.enterFromHome(.single)
+    model.chooseLiveSource(.usb(10))
+    #expect(model.channel == 0 && model.outputChannel == 0)
+    #expect(model.slots[1].source == .usb(11))
+}
+
 @Test @MainActor func outputDataIsIndependentOfSpotlight() {
     let model = MultiModel()
     model.layout = .multi
@@ -131,6 +163,7 @@ import Testing
     model.output = .mosaic
     model.layout = .single
     try capture(Workspace(model: model, showHome: false), "live")
+    try capture(OutputOptions(model: model), "obs-live", 824, 466)
     UserDefaults.standard.set("en", forKey: "language")
     try capture(Workspace(model: model, showHome: false), "live-small-en", 960, 620)
 }
@@ -189,5 +222,19 @@ import Testing
         try await click(x: 225, y: 175)
         #expect(!model.spotlight)
         #expect(model.slots.allSatisfy(\.recording) && model.mosaicRecording)
+        try await click(x: 460, y: 39)
+        try await click(x: 1070, y: 266)
+        try #require(model.layout == .single)
+        try await click(x: 890, y: 420)
+        #expect(!model.spotlight && model.thumbnails.isEmpty)
+        try await click(x: 640, y: 39)
+        try await click(x: 1070, y: 438)
+        try #require(model.layout == .multi)
+        #expect(model.slots.allSatisfy(\.recording) && model.mosaicRecording)
+        let visibleWindows = Set(NSApp.windows.filter(\.isVisible))
+        try await click(x: 1172, y: 39)
+        let menu = try #require(NSApp.windows.first { $0.isVisible && !visibleWindows.contains($0) })
+        #expect(menu.frame.height > 100)
+        menu.orderOut(nil)
     }
 #endif

@@ -1,4 +1,4 @@
-# FPV Studio 0.6.0 · Mac and Windows
+# FPV Studio 0.6.1 · Mac and Windows
 
 ![FPV Studio](docs/assets/studio-en.webp)
 
@@ -6,9 +6,9 @@ Upgrading from LiveView or Multi requires a manual installation. Quit earlier vi
 
 | Platform | Release asset | Modes |
 | --- | --- | --- |
-| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
+| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
 
 **Mac.** Drag FPV Studio to Applications. It keeps the LiveView bundle ID `org.goggles3mac.app`. Finder may keep both files because the name changed. Open FPV Studio going forward. New recordings and snapshots go to Movies → Goggle 3 LiveView.
 
@@ -16,13 +16,13 @@ Upgrading from LiveView or Multi requires a manual installation. Quit earlier vi
 
 ## Live video and recording
 
-- LiveView shows the selected channel. Multi shows four. Use the home button to return without closing streams. A red REC identifies recording channels. Clean output can display one pilot or the grid in a second window, including any graphics already present in the signal.
+- LiveView displays one pair of goggles. Use **Home** to switch to Multi for up to four pilots. Active recordings continue. The OBS output shows the LiveView feed or, in Multi, a pilot or the grid. Graphics embedded in the signal remain visible.
 - Use the codec button to select H.264 or H.265 for the next MP4. Compact, Balanced and High target 6/12/24 Mb/s with AVC or 4/8/16 Mb/s with HEVC. The estimate applies per file. Actual bitrate and simultaneous encoder capacity depend on the machine. Auto recording is optional and starts on first video after connecting.
 - Windows uses Media Foundation for recording. If HEVC encoding is unavailable, try H.264.
 - Low latency applies at the next connection. The USB signal remains H.264. If frame rate drops with multiple channels, turn the option off and reconnect.
 - SimView 0.3.3 is included on Apple Silicon as an unmodified signed helper. Starting a stream may request screen capture and installs a separate receiver on first use. Quit SimView before using the viewers. Intel Macs offer LiveView and Multi only.
 
-## Racing and streaming
+## Multi · Racing and streaming
 
 - **Multi.** Select a pilot’s image to enlarge it, keeping the other three feeds visible. Click a thumbnail to switch pilots or return to the grid. Keys **1–4** switch views while the mosaic MP4 keeps its 2×2 layout.
 - **Pilots.** Save names, colors and positions. Disconnect before loading a profile and check the USB assignments. A stalled feed shows elapsed time and a reconnect option. Reconnecting can close that channel’s recording.
@@ -47,7 +47,7 @@ LIVEVIEW_NETWORK_TEST=1 zsh scripts/test-unified.sh
 zsh scripts/make-universal.sh
 ```
 
-The optional network test downloads and checks a historical official DMG in a temporary directory. The media tests create four synthetic streams and record four channels plus the mosaic with each codec. They also render the home screen and exercise PNG export.
+The optional network test downloads and checks the latest official DMG in a temporary directory. The media tests create four synthetic streams and record four channels plus the mosaic with each codec. They also render the home screen and exercise PNG export.
 
 ## Updates
 

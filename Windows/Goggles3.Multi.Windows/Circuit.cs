@@ -35,7 +35,7 @@ public sealed partial class MainWindow
         ["replay"] = "M3 4v6h6M3 10a9 9 0 1 1 2 9M12 8v5l3 2",
         ["usb"] = "M12 22V2m-3 3 3-3 3 3m-3 11-6-4V9m6 10 6-4v-5M4 8h4m8 1h4",
         ["chart"] = "M3 20h18M6 16v-6m6 6V3m6 13V8",
-        ["settings"] = "M2 7h5m4 0h11M2 17h11m4 0h5M7 4h4v6H7zm6 10h4v6h-4z",
+        ["settings"] = "M2 5h4m4 0h12M6 3h4v4H6zM2 12h12m4 0h4M14 10h4v4h-4zM2 19h6m4 0h10M8 17h4v4H8z",
         ["group"] = "M12 21v-2a5 5 0 0 0-10 0v2M10 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0m5-3a3 3 0 0 1 0 6m2 4q5 0 5 7",
         ["grid"] = "M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z",
         ["more"] = "M4 12h1m6.5 0h1m6.5 0h1",
@@ -56,14 +56,17 @@ public sealed partial class MainWindow
 
     private static void IconButton(Button button, string key, bool iconOnly = false)
     {
-        var row = Row();
-        row.Children.Add(Glyph(key, Brushes.White));
-        if (!iconOnly)
+        var icon = Glyph(key, Brushes.White);
+        icon.IsHitTestVisible = false;
+        button.Height = 44;
+        if (iconOnly)
         {
-            var label = new TextBlock { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-            row.Children.Add(label); button.Tag = label;
+            button.Content = icon;
+            return;
         }
-        button.Height = 44; button.Content = row;
+        var row = Row(); row.Children.Add(icon);
+        var label = new TextBlock { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        row.Children.Add(label); button.Tag = label; button.Content = row;
     }
 
     private static void LabelButton(Button button, string label, string? tooltip = null)
@@ -179,11 +182,11 @@ public sealed partial class MainWindow
     private void MeasureStage()
     {
         if (stage.ActualHeight <= 0 || stage.ActualWidth <= 0) return;
-        bool sidebar = (!multi || featured != null) && !full;
+        bool sidebar = multi && featured != null && !full;
         double inset = full ? 0 : 12;
         double height = Math.Max(0, stage.ActualHeight - inset * 2);
         double width = Math.Max(0, stage.ActualWidth - inset * 2);
-        double aside = sidebar ? Math.Min(width * (multi ? .245 : .20), height * (multi ? .56 : .42)) : 0;
+        double aside = sidebar ? Math.Min(width * .245, height * .56) : 0;
         double room = Math.Max(0, width - (sidebar ? aside + 8 : 0));
         panels.Width = Math.Min(room, height * 16 / 9);
         panels.Height = panels.Width * 9 / 16;
@@ -211,12 +214,15 @@ public sealed partial class MainWindow
     {
         var menu = new ContextMenu { PlacementTarget = settings, Placement = PlacementMode.Bottom };
         Option(menu, T("Video and recording", "Vídeo y grabación"), VideoOptions);
-        Option(menu, T("Timing", "Cronometraje") + " · RotorHazard / FPVTrackside", ShowExternalTiming);
+        if (home || multi) Option(menu, T("Timing", "Cronometraje") + " · RotorHazard / FPVTrackside", ShowExternalTiming);
         Option(menu, T("Recordings folder", "Carpeta de grabaciones"), ShowFolder);
         if (!home)
         {
             Option(menu, T("Fullscreen", "Pantalla completa") + "    F11", () => Fullscreen(null));
             Option(menu, T("Output for OBS", "Salida para OBS"), OutputOptions);
+        }
+        if (!home && multi)
+        {
             Option(menu, T("Connect all", "Conectar todas"), () => InvokeButton(connectAll), connectAll.IsEnabled);
             Option(menu, T("Disconnect all", "Desconectar todas"), () => InvokeButton(disconnectAll), disconnectAll.IsEnabled);
         }
@@ -230,21 +236,29 @@ public sealed partial class MainWindow
     private void ChannelOptions(Tile tile)
     {
         var menu = new ContextMenu { PlacementTarget = tile.More, Placement = PlacementMode.Top };
-        Option(menu, PilotName(tile), () => { }, false);
+        if (multi) Option(menu, PilotName(tile), () => { }, false);
         Option(menu, T("Save PNG", "Guardar PNG"), () => Snapshot(tile), tile.Snapshot.IsEnabled);
         Option(menu, tile.Connect.Content.ToString()!, () => InvokeButton(tile.Connect), tile.Connect.IsEnabled);
-        Option(menu, T("Pilot profiles", "Perfiles de pilotos"), PilotOptions);
+        if (multi) Option(menu, T("Pilot profiles", "Perfiles de pilotos"), PilotOptions);
         menu.IsOpen = true;
     }
 
     private void UsbOptions()
     {
         var menu = new ContextMenu { PlacementTarget = usbMenu, Placement = PlacementMode.Top };
-        Option(menu, T("Connect all", "Conectar todas"), () => InvokeButton(connectAll), connectAll.IsEnabled);
-        Option(menu, T("Disconnect all", "Desconectar todas"), () => InvokeButton(disconnectAll), disconnectAll.IsEnabled);
-        menu.Items.Add(new Separator());
-        foreach (var t in tiles)
-            Option(menu, $"{t.Index+1}   {PilotName(t)}   ·   {t.Connect.Content}", () => InvokeButton(t.Connect), t.Connect.IsEnabled);
+        if (multi)
+        {
+            Option(menu, T("Connect all", "Conectar todas"), () => InvokeButton(connectAll), connectAll.IsEnabled);
+            Option(menu, T("Disconnect all", "Desconectar todas"), () => InvokeButton(disconnectAll), disconnectAll.IsEnabled);
+            menu.Items.Add(new Separator());
+            foreach (var t in tiles)
+                Option(menu, $"{t.Index+1}   {PilotName(t)}   ·   {t.Connect.Content}", () => InvokeButton(t.Connect), t.Connect.IsEnabled);
+        }
+        else
+        {
+            var current = tiles[selected];
+            Option(menu, current.Connect.Content.ToString()!, () => InvokeButton(current.Connect), current.Connect.IsEnabled);
+        }
         Option(menu, T("USB diagnostics", "Diagnóstico USB"), ShowDiagnostics);
         menu.IsOpen = true;
     }

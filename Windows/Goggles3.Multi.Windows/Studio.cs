@@ -21,13 +21,14 @@ public sealed partial class MainWindow
     private Task updateTask = Task.CompletedTask;
     private readonly CancellationTokenSource updates = new();
     private readonly HashSet<Task> snapshots = [];
-    private readonly Button start = Button(""), liveTab = Button(""), multiTab = Button(""), update = Button(""),
+    private readonly Button start = Button(""), update = Button(""),
         video = Button(""), output = Button(""), files = Button(""), resume = Button("", true), settings = Button(""),
         times = Button(""), homePilots = Button(""), homeReport = Button(""), usbMenu = Button(""),
         capture = Button(""), rewind = Button(""), mark = Button(""), recordPilot = Button("", true), expand = Button("");
     private readonly Grid stage = new() { Background = StageInk, ClipToBounds = true };
-    private readonly UniformGrid rack = new() { Columns = 1, Rows = 4, HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly UniformGrid rack = new() { Columns = 1, Rows = 3, HorizontalAlignment = HorizontalAlignment.Right };
     private readonly StackPanel landing = new() { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 1360, Margin = new Thickness(42,0,42,0) };
+    private readonly TextBlock modeBadge = Text("", 16, Mint, true);
     private readonly TextBlock status = Text("", 15, Muted), rec = Text("", 12, Brushes.Salmon, true);
     private readonly Grid header = new(), cleanGrid = new() { Width = 1920, Height = 1080, Background = Brushes.Black };
     private readonly Border navigation = new(), footer = new(), statusLine = new();
@@ -47,24 +48,15 @@ public sealed partial class MainWindow
         brand.Children.Add(Headline("FPV STUDIO", 24));
         brand.Children.Add(Tagline("/  " + StudioUpdate.CurrentVersion, Mint));
         rec.Margin = new Thickness(14, 0, 0, 0); rec.VerticalAlignment = VerticalAlignment.Center; brand.Children.Add(rec);
-        var brandLink = Button(""); brandLink.Content = brand; brandLink.Background = Brushes.Transparent;
-        brandLink.Padding = new Thickness(0); brandLink.BorderThickness = new Thickness(0);
-        brandLink.HorizontalAlignment = HorizontalAlignment.Left;
-        brandLink.Click += (_, _) => { home = true; ApplyLayout(); };
-        AutomationProperties.SetName(brandLink, "FPV Studio");
-        header.Children.Add(brandLink);
-        var tabs = Row();
-        foreach (var (b, key) in new[] { (start, "home"), (liveTab, "monitor"), (multiTab, "grid") })
-        {
-            IconButton(b, key, b == start);
-            b.BorderThickness = new Thickness(0); b.Margin = new Thickness(2, 0, 2, 0);
-            b.Padding = new Thickness(15, 5, 15, 5);
-            tabs.Children.Add(b);
-        }
-        navigation.Background = ControlInk; navigation.Child = tabs;
-        navigation.CornerRadius = new CornerRadius(5); navigation.Padding = new Thickness(2, 4, 2, 4);
+        header.Children.Add(brand);
+        var route = Row();
+        IconButton(start, "home");
+        route.Children.Add(start);
+        modeBadge.Margin = new Thickness(18, 0, 0, 0);
+        modeBadge.VerticalAlignment = VerticalAlignment.Center;
+        route.Children.Add(modeBadge);
+        navigation.Child = route;
         navigation.HorizontalAlignment = HorizontalAlignment.Center; navigation.VerticalAlignment = VerticalAlignment.Center;
-        navigation.Margin = new Thickness(0, 0, 100, 0);
         header.Children.Add(navigation);
         var actions = Row(); actions.HorizontalAlignment = HorizontalAlignment.Right;
         foreach (var (b, key) in new[] { (pilots, "group"), (times, "time"), (report, "chart"), (settings, "settings"), (tutorial, "help") })
@@ -72,6 +64,8 @@ public sealed partial class MainWindow
             IconButton(b, key, b == settings || b == tutorial);
             b.Padding = new Thickness(11, 6, 11, 6);
         }
+        settings.Width = settings.Height = tutorial.Width = tutorial.Height = 44;
+        settings.Padding = tutorial.Padding = new Thickness(0);
         language.Height = update.Height = 44;
         foreach (var b in new[] { update, language, pilots, times, report, settings, tutorial }) actions.Children.Add(b);
         header.Children.Add(actions);
@@ -98,8 +92,6 @@ public sealed partial class MainWindow
         SetupDock();
         start.Click += (_, _) => { home = true; ApplyLayout(); };
         resume.Click += (_, _) => OpenMode(multi);
-        liveTab.Click += (_, _) => OpenMode(false);
-        multiTab.Click += (_, _) => OpenMode(true);
         update.Click += (_, _) => updateTask = CheckUpdate();
         video.Click += (_, _) => VideoOptions();
         output.Click += (_, _) => OutputOptions();
@@ -133,33 +125,35 @@ public sealed partial class MainWindow
 
     private void OpenMode(bool useMulti)
     {
-        if (!useMulti && tiles[selected].Session == null)
-            selected = tiles.FirstOrDefault(t => t.Session != null)?.Index ??
-                tiles.FirstOrDefault(t => devices.Any(d => d.Id == assignments[t.Index]))?.Index ?? selected;
-        home = false; multi = useMulti; featured = null; ApplyLayout();
+        if (!home) return;
+        if (!useMulti)
+        {
+            timesWindow?.Close();
+            selected = CameraLayout.LiveSource(selected, tiles.Select(t =>
+                t.HasVideo ? SourceState.Receiving : t.Session != null ? SourceState.Connected :
+                devices.Any(d => d.Id == assignments[t.Index]) ? SourceState.Attached : SourceState.Empty).ToArray());
+        }
+        home = false; multi = useMulti; featured = focus = null; ApplyLayout();
     }
 
     private void ApplyLayout()
     {
         landing.Visibility = statusLine.Visibility = update.Visibility = language.Visibility = ShowIf(home);
         stage.Visibility = ShowIf(!home);
-        rack.Visibility = ShowIf(!home && (!multi || featured != null) && !full);
-        rack.Rows = multi ? 3 : 4;
-        navigation.Visibility = footer.Visibility = pilots.Visibility = report.Visibility = times.Visibility = ShowIf(!home && !full);
+        rack.Visibility = ShowIf(!home && multi && featured != null && !full);
+        navigation.Visibility = footer.Visibility = ShowIf(!home && !full);
+        pilots.Visibility = report.Visibility = times.Visibility = ShowIf(!home && multi && !full);
+        modeBadge.Text = multi ? "Multi" : "LiveView";
+        navigation.Margin = new Thickness(0, 0, multi ? 100 : 0, 0);
         header.Visibility = notice.Visibility = ShowIf(!full);
         ((FrameworkElement)header.Parent).Visibility = ShowIf(!full);
         rec.Visibility = ShowIf(home);
-        foreach (var b in new[] { start, liveTab, multiTab })
-        {
-            bool on = b == (multi ? multiTab : liveTab);
-            b.Background = on ? Mint : ControlInk;
-            b.Foreground = on ? Brushes.Black : Muted;
-        }
         var layout = new CameraLayout(multi, selected, featured);
-        int? solo = focus ?? layout.Main;
+        int? solo = multi ? focus ?? layout.Main : layout.Main;
         foreach (var tile in tiles)
         {
             tile.Thumb.Visibility = ShowIf(layout.Thumbnail(tile.Index));
+            tile.Identity.Visibility = tile.Lap.Visibility = ShowIf(multi);
             tile.Overlay.Visibility = ShowIf(!full);
             tile.Surface.Margin = new Thickness(full ? 0 : 2);
             tile.Surface.CornerRadius = new CornerRadius(full ? 0 : 6);
@@ -178,7 +172,7 @@ public sealed partial class MainWindow
         resume.Content = T("Resume session", "Volver a la sesión");
         status.Text = devices.Length == 0 ? T("Connect your goggles via USB", "Conecta tus gafas por USB") :
             T($"USB goggles detected · {devices.Length}", $"Gafas detectadas por USB · {devices.Length}");
-        LabelButton(start, T("Home", "Inicio")); LabelButton(liveTab, "LiveView"); LabelButton(multiTab, "Multi");
+        LabelButton(start, T("Home", "Inicio"));
         LabelButton(settings, T("Settings", "Ajustes")); LabelButton(tutorial, T("Help", "Ayuda"));
         LabelButton(files, T("Recordings", "Grabaciones")); LabelButton(homePilots, T("Pilots", "Pilotos"));
         LabelButton(homeReport, T("Session report", "Informe de sesión")); LabelButton(times, T("Live timing", "Tiempos"));

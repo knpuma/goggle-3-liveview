@@ -18,7 +18,7 @@ FPV Studio runs a separately built FFmpeg executable, without GPL or non-free co
 
 FPV Studio for Windows x64 and ARM64 uses a separate, replaceable `ffmpeg.exe` to decode the incoming H.264 stream. The executable is built from the complete, unmodified FFmpeg 8.0.3 source above using `scripts/build-windows-decoder.sh` and llvm-mingw 20261006. It includes no external libraries, GPL or non-free components. The LGPL 2.1 or later license is in `Licenses/COPYING.LGPLv2.1` in both ZIPs. The build script contains the exact configuration.
 
-FPV Studio 0.6.0 records MP4 files through Windows Media Foundation using H.264 or H.265 encoders available on the computer. These system encoders are supplied separately from the ZIPs. The earlier standalone Windows viewers used FFmpeg's MPEG-4 encoder.
+FPV Studio 0.6.1 records MP4 files through Windows Media Foundation using H.264 or H.265 encoders available on the computer. These system encoders are supplied separately from the ZIPs. The earlier standalone Windows viewers used FFmpeg's MPEG-4 encoder.
 
 The Windows app uses **.NET 10.0.16 and WPF**, open-source software from Microsoft and contributors. The runtime is bundled through `dotnet publish --self-contained`. Notices are retained in `Licenses/DotNET-THIRD-PARTY-NOTICES.txt`, `Licenses/DotNET-LICENSE.txt` and `Licenses/WPF-LICENSE.txt`. Sources are available for the [.NET runtime](https://github.com/dotnet/runtime) and [WPF](https://github.com/dotnet/wpf). Each package includes [the Windows notices](Windows/Multi-NOTICES.md) as `THIRD_PARTY_NOTICES.md`.
 

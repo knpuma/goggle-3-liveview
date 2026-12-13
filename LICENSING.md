@@ -4,9 +4,9 @@ Copyright © 2026 FPV Studio and Goggle 3 LiveView contributors.
 
 SPDX-License-Identifier: AGPL-3.0-only
 
-FPV Studio 0.6.0 for macOS and Windows and its new source code are free software. You can redistribute and modify the covered work under version 3 of the GNU Affero General Public License, as published by the Free Software Foundation. It comes without warranty, including any implied warranty of merchantability or fitness for a particular purpose. See LICENSE for the full terms.
+FPV Studio 0.6.1 for macOS and Windows and its new source code are free software. You can redistribute and modify the covered work under version 3 of the GNU Affero General Public License, as published by the Free Software Foundation. It comes without warranty, including any implied warranty of merchantability or fitness for a particular purpose. See LICENSE for the full terms.
 
-The changes of 13 December 2026 combine LiveView and Multi, add recording, timing and update features and integrate the separate SimView application on Apple Silicon.
+The changes of 13 December 2026 combine LiveView and Multi, add recording, timing and update features and integrate the separate SimView application on Apple Silicon. The 14 December 2026 update separates single-feed and race controls on both platforms.
 
 ## Earlier works
 

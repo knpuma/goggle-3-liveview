@@ -170,7 +170,41 @@ public sealed class MonitorLayoutTests
         Assert.Equal(1, switched.Main);
         Assert.Equal([0, 2, 3], Side(switched));
         Assert.Null(switched.Select(1).Main);
-        Assert.Equal([0, 1, 2, 3], Side(new CameraLayout(false, 0, null)));
+        Assert.Empty(Side(new CameraLayout(false, 0, null)));
+    }
+
+    [Fact]
+    public void LiveViewStaysOnItsSingleSourceAndDoesNotMutateMultiOutput()
+    {
+        var live = new CameraLayout(false, 2, null);
+        var obs = new OutputDisplay { View = OutputView.Pilot, FixedPilot = 1 };
+        for (int i = 0; i < 4; i++)
+        {
+            Assert.False(live.Thumbnail(i));
+            Assert.Equal(live, live.Select(i));
+            Assert.Equal(2, live.Main);
+        }
+        foreach (var mode in Enum.GetValues<OutputView>())
+        {
+            obs.View = mode;
+            Assert.Equal(2, obs.ResolveFor(live, null));
+            Assert.Equal(2, obs.ResolveFor(live, 0));
+        }
+        obs.View = OutputView.Pilot;
+        Assert.Equal(1, obs.ResolveFor(new CameraLayout(true, 0, 3), null));
+    }
+
+    [Fact]
+    public void OpeningLiveViewPrefersIncomingVideoThenActiveSessionThenUsbAndPreservesTies()
+    {
+        SourceState[] states = [SourceState.Empty, SourceState.Connected, SourceState.Receiving, SourceState.Receiving];
+        Assert.Equal(3, CameraLayout.LiveSource(3, states));
+        Assert.Equal(2, CameraLayout.LiveSource(1, states));
+        states[2] = states[3] = SourceState.Attached;
+        Assert.Equal(1, CameraLayout.LiveSource(3, states));
+        states[1] = SourceState.Empty;
+        Assert.Equal(2, CameraLayout.LiveSource(0, states));
+        Assert.Equal(3, CameraLayout.LiveSource(3, new SourceState[4]));
     }
 
     [Fact]

@@ -16,7 +16,8 @@ public sealed partial class MainWindow
     private bool instantReplay, readingDisk;
     private double nextDiskCheck;
     private long? freeBytes;
-    private int? cleanSolo => obs.Resolve(focus ?? (multi ? featured : selected));
+    private int? cleanSolo => obs.ResolveFor(new CameraLayout(multi, selected, featured), focus);
+    private bool liveData;
     private RecordingProfile mosaicProfile;
     private readonly List<RecordingResult> mosaicResults = [];
     private readonly List<ChannelLog> history = [];
@@ -106,13 +107,13 @@ public sealed partial class MainWindow
         tile.Lap.ToolTip = lapCaption + "   " + T("First press starts the clock. Press again at each crossing. Shift+", "La primera pulsación inicia el cronómetro. Repite al cruzar la meta. Mayús+") + (tile.Index + 1);
         AutomationProperties.SetName(tile.Lap, $"{lapCaption} · {pilot}");
         AutomationProperties.SetName(tile.Name, T("Pilot ", "Piloto ") + (tile.Index + 1));
-        AutomationProperties.SetName(tile.Source, $"USB · {pilot}");
+        AutomationProperties.SetName(tile.Source, multi ? $"USB · {pilot}" : "USB");
         bool buffered = tile.Session?.ReplayEnabled == true;
         tile.Clip.IsEnabled = buffered && !tile.SavingClip && !tile.Busy && !closing && !stopAllBusy;
         tile.Clip.ToolTip = buffered ? T("Save the last 30 seconds · original H.264", "Guardar los últimos 30 segundos · H.264 original")
             : T("Enable instant replay in Video and reconnect", "Activa la repetición en Vídeo y vuelve a conectar");
         ToolTipService.SetShowOnDisabled(tile.Clip, true);
-        AutomationProperties.SetName(tile.Clip, $"{pilot} · {tile.Clip.ToolTip}");
+        AutomationProperties.SetName(tile.Clip, multi ? $"{pilot} · {tile.Clip.ToolTip}" : (string)tile.Clip.ToolTip);
         tile.Retry.Visibility = Visibility.Collapsed;
         tile.Placeholder.Children[0].Visibility = Visibility.Visible;
         tile.IdleTitle.Foreground = Brushes.White;
@@ -133,7 +134,7 @@ public sealed partial class MainWindow
             (!available && !tile.Replay ? T("  ·  Check USB", "  ·  Revisa el USB") : "");
         tile.Retry.Visibility = ShowIf(!full && !tile.Replay);
         tile.Retry.Content = T("Reconnect", "Reconectar");
-        AutomationProperties.SetName(tile.Retry, $"{tile.Retry.Content} · {pilot}");
+        AutomationProperties.SetName(tile.Retry, multi ? $"{tile.Retry.Content} · {pilot}" : (string)tile.Retry.Content);
         tile.Retry.IsEnabled = available && !tile.Busy && !closing && !stopAllBusy && !tile.Saving;
     }
 
@@ -179,7 +180,7 @@ public sealed partial class MainWindow
 
     private bool SwitchPilot(KeyEventArgs e)
     {
-        if (home || closing || Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift) ||
+        if (home || !multi || closing || Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift) ||
             Keyboard.FocusedElement is TextBoxBase or ComboBox or ComboBoxItem || tiles.Any(t => t.Source.IsDropDownOpen)) return false;
         int channel = e.Key switch
         {
@@ -203,8 +204,9 @@ public sealed partial class MainWindow
 
     private void SelectCamera(int channel)
     {
+        if (!multi || home) return;
         var view = new CameraLayout(multi, selected, focus ?? featured).Select(channel);
-        (multi, selected, featured) = (view.Multi, view.Selected, view.Featured);
+        (selected, featured) = (view.Selected, view.Featured);
         focus = null;
         ApplyLayout();
     }
@@ -221,7 +223,7 @@ public sealed partial class MainWindow
             monotonicTimestamp > Stopwatch.GetTimestamp()) return false;
         entry.EarliestMark = monotonicTimestamp + 1;
         var completed = entry.Timer.Mark(monotonicTimestamp);
-        notice.Text = entry.Name + "   ·   " + (completed is { } duration
+        if (multi) notice.Text = entry.Name + "   ·   " + (completed is { } duration
             ? T("Lap ", "Vuelta ") + entry.Timer.LapCount + "   ·   " + FormatTime(duration)
             : T("Timer started", "Cronómetro iniciado"));
         RefreshChannel(tiles[slot]);

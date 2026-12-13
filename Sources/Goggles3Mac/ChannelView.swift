@@ -89,16 +89,18 @@ struct ChannelView: View {
             if !clean {
                 VStack(spacing: 2) {
                     HStack {
-                        Button {
-                            model.channel = slot.id
-                            pilotSettings = true
-                        } label: {
-                            PilotBadge(slot: slot, scale: scale)
-                                .overlay(alignment: .leading) {
-                                    if selected { Circuit.lime.frame(width: 2).padding(.vertical, 4) }
-                                }
-                        }.buttonStyle(.plain).help(tr("Piloto y conexión USB", "Pilot and USB connection"))
-                            .popover(isPresented: $pilotSettings) { settings }
+                        if !single {
+                            Button {
+                                model.channel = slot.id
+                                pilotSettings = true
+                            } label: {
+                                PilotBadge(slot: slot, scale: scale)
+                                    .overlay(alignment: .leading) {
+                                        if selected { Circuit.lime.frame(width: 2).padding(.vertical, 4) }
+                                    }
+                            }.buttonStyle(.plain).help(tr("Piloto y conexión USB", "Pilot and USB connection"))
+                                .popover(isPresented: $pilotSettings) { settings }
+                        }
                         if model.layout == .multi && model.spotlight {
                             Button(tr("Volver a 2×2", "Back to 2×2"), systemImage: "square.grid.2x2") {
                                 model.spotlight = false
@@ -106,9 +108,9 @@ struct ChannelView: View {
                                 .foregroundStyle(Circuit.lime).circuitBadge(scale)
                         }
                         Spacer(minLength: 4)
-                        if active || slot.recording || slot.finalizingRecording { recordingButton }
+                        if slot.recording || slot.finalizingRecording || (!single && active) { recordingButton }
                     }
-                    if !slot.lastLap.isEmpty { lapTimer }
+                    if !single && !slot.lastLap.isEmpty { lapTimer }
                     Spacer(minLength: 0)
                     if !slot.snapshotMessage.isEmpty {
                         notice(slot.snapshotMessage) { slot.snapshotMessage = "" }
@@ -133,9 +135,9 @@ struct ChannelView: View {
         }
         .contextMenu {
             if !clean {
-                Button(tr("Piloto y conexión USB", "Pilot and USB connection")) { pilotSettings = true }
+                if !single { Button(tr("Piloto y conexión USB", "Pilot and USB connection")) { pilotSettings = true } }
                 Button(tr("Captura PNG", "Save PNG")) { slot.snapshot() }.disabled(!active || slot.savingSnapshot)
-                Button(tr("Reiniciar cronómetro", "Reset timer")) { slot.resetLaps() }
+                if !single { Button(tr("Reiniciar cronómetro", "Reset timer")) { slot.resetLaps() } }
                 Button(tr("Pantalla completa", "Fullscreen")) { fullScreen() }
                 if slot.running { Button(tr("Desconectar", "Disconnect")) { slot.stop() } }
             }
@@ -178,27 +180,29 @@ struct ChannelView: View {
 
     private var tools: some View {
         HStack(spacing: 10 * scale) {
-            Button {
-                model.channel = slot.id
-                model.markLap(channel: slot.id)
-            } label: {
-                Image(systemName: "stopwatch")
+            if !single {
+                Button {
+                    model.channel = slot.id
+                    model.markLap(channel: slot.id)
+                } label: {
+                    Image(systemName: "stopwatch")
+                }
+                .help(tr("Marcar vuelta", "Mark lap") + " · ⌥\(slot.id + 1)")
+                .accessibilityLabel(tr("Marcar vuelta", "Mark lap") + " · " + slot.name)
+                Button {
+                    model.channel = slot.id
+                    if slot.replayEnabled { slot.saveReplay() } else { videoOptions() }
+                } label: {
+                    Image(systemName: slot.savingReplay ? "hourglass" : "arrow.counterclockwise")
+                }
+                .disabled(slot.savingReplay)
+                .help(
+                    slot.replayEnabled
+                        ? tr("Guardar últimos 30 s", "Save last 30 s")
+                        : tr("Activar repetición y reconectar", "Enable replay and reconnect")
+                )
+                .accessibilityLabel(tr("Repetición", "Replay") + " · " + slot.name)
             }
-            .help(tr("Marcar vuelta", "Mark lap") + " · ⌥\(slot.id + 1)")
-            .accessibilityLabel(tr("Marcar vuelta", "Mark lap") + " · " + slot.name)
-            Button {
-                model.channel = slot.id
-                if slot.replayEnabled { slot.saveReplay() } else { videoOptions() }
-            } label: {
-                Image(systemName: slot.savingReplay ? "hourglass" : "arrow.counterclockwise")
-            }
-            .disabled(slot.savingReplay)
-            .help(
-                slot.replayEnabled
-                    ? tr("Guardar últimos 30 s", "Save last 30 s")
-                    : tr("Activar repetición y reconectar", "Enable replay and reconnect")
-            )
-            .accessibilityLabel(tr("Repetición", "Replay") + " · " + slot.name)
             Button(action: fullScreen) { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                 .help(tr("Pantalla completa", "Fullscreen"))
                 .accessibilityLabel(tr("Pantalla completa", "Fullscreen") + " · " + slot.name)
@@ -282,9 +286,11 @@ struct ChannelView: View {
     }
 
     private var picker: some View {
-        Picker("USB", selection: Binding(get: { slot.source }, set: { model.select($0, slot: slot.id) })) {
+        Picker("USB", selection: Binding(get: { slot.source }, set: { source in
+            if single { model.chooseLiveSource(source) } else { model.select(source, slot: slot.id) }
+        })) {
             Text(tr("Sin asignar", "Unassigned")).tag(nil as InputSelection?)
-            ForEach(model.devices.filter { model.available(.usb($0.id), slot: slot.id) }) { device in
+            ForEach(model.devices.filter { single || model.available(.usb($0.id), slot: slot.id) }) { device in
                 Text(device.label).tag(InputSelection.usb(device.id) as InputSelection?)
             }
             if case .usb(let id) = slot.source, !model.devices.contains(where: { $0.id == id }) {
@@ -293,7 +299,7 @@ struct ChannelView: View {
             #if DEBUG
                 Text("DEMO \(slot.id + 1)").tag(InputSelection.demo(slot.id + 1) as InputSelection?)
             #endif
-        }.labelsHidden().frame(width: 165).accessibilityLabel(tr("Fuente USB", "USB source") + " \(slot.id + 1)")
+        }.labelsHidden().frame(width: 165).accessibilityLabel(single ? tr("Fuente USB", "USB source") : tr("Fuente USB", "USB source") + " \(slot.id + 1)")
             .disabled(slot.running || slot.finalizingRecording)
     }
 }

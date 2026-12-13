@@ -1,4 +1,4 @@
-# FPV Studio 0.6.0 para Windows
+# FPV Studio 0.6.1 para Windows
 
 [English](README.md) · [Guía visual de conexión](https://knpuma.github.io/goggle-3-liveview/es.html#configurar) · [Versiones oficiales](https://github.com/knpuma/goggle-3-liveview/releases)
 
@@ -10,8 +10,8 @@ Los visores anteriores requieren una primera descarga manual. Consulta **Configu
 
 | Equipo | Archivo en GitHub |
 | --- | --- |
-| Intel o AMD, x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-x64.zip) |
-| Windows en ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-arm64.zip) |
+| Intel o AMD, x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-x64.zip) |
+| Windows en ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-arm64.zip) |
 
 Cierra los visores anteriores. Pulsa **Extraer todo**, elige una carpeta nueva y abre **FPV Studio.exe**. Conserva todos los archivos juntos. Ambos paquetes incluyen español e inglés, .NET 10.0.16 con WPF y el decodificador FFmpeg. Pulsa **ES** o **EN** para cambiar de idioma. Se recomienda Windows 11.
 
@@ -26,12 +26,12 @@ Usa las gafas como pantalla principal durante el vuelo. Si falta imagen, descone
 
 ## Controles de la sesión
 
-- Puedes cambiar entre **LiveView** y **Multi** o pulsar **Inicio** sin interrumpir las sesiones activas. Pulsa **Volver a la sesión** para recuperar el visor. En LiveView, los botones **1–4** cambian de canal. **REC** indica qué se está grabando.
-- Pulsa **⛶** para ampliar un canal o la vista completa. Vuelve con **Esc** o **F11**. **Salida limpia** muestra un piloto o el mosaico sin controles para OBS u otra pantalla. Arrástrala para moverla, haz doble clic para maximizarla y pulsa **Esc** en ella para cerrarla. Los gráficos integrados en la señal seguirán visibles.
+- **LiveView** muestra la señal de unas gafas. Pulsa **Inicio** para cambiar entre LiveView y Multi sin interrumpir las sesiones activas. **Volver a la sesión** recupera el visor. **REC** indica qué se está grabando.
+- Pulsa **⛶** para ampliar un canal o la vista completa. Vuelve con **Esc** o **F11**. **Salida limpia** muestra la señal de LiveView o, en Multi, un piloto o el mosaico sin controles para OBS u otra pantalla. Arrástrala para moverla, haz doble clic para maximizarla y pulsa **Esc** en ella para cerrarla. Los gráficos integrados en la señal seguirán visibles.
 - **PNG** guarda una captura. **Grabar** guarda un canal. **Grabar mosaico** en Multi guarda el conjunto a una tasa objetivo de 30 fps, aunque luego veas un solo canal. Puedes grabar canales y mosaico a la vez si el equipo admite suficientes codificaciones simultáneas.
 - Pulsa **Parar** o **Parar mosaico** y espera a que aparezca **Guardado** antes de cerrar. **Carpeta** abre **Vídeos → Goggle 3 LiveView**, donde encontrarás las capturas PNG y los MP4 de 1920 × 1080 sin audio. Las grabaciones de la versión independiente de Multi se conservan en su carpeta original.
 
-## Carreras y retransmisión
+## Multi · Carreras y retransmisión
 
 - **Multi.** Pulsa la imagen de un piloto para ampliarlo. Los otros tres siguen visibles. Pulsa una miniatura para cambiar el piloto destacado o vuelve al mosaico. Con las teclas **1–4** cambias de piloto sin detener la grabación. El MP4 del conjunto conserva el 2×2.
 - **Pilotos.** Guarda nombres, colores y posiciones. Desconecta los canales para cambiar de perfil y comprueba la asignación USB antes de la salida. Si deja de llegar vídeo, el aviso muestra la duración del corte. Reconectar el canal puede cerrar la grabación actual.

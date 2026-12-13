@@ -4,13 +4,13 @@
 
 > Download FPV Studio from the [latest official release](https://github.com/knpuma/goggle-3-liveview/releases/latest) or the [project website](https://knpuma.github.io/goggle-3-liveview/). Community forks of FPV Studio are welcome under the GNU AGPL v3, but their downloads, changes and support are maintained independently.
 
-## FPV Studio for Mac and Windows · 0.6.0
+## FPV Studio for Mac and Windows · 0.6.1
 
-FPV Studio is a free app for macOS 14+ and Windows x64 and ARM64. **LiveView** and **Multi** share the same channels. Switching views or returning home keeps active recordings running. Record H.264 or H.265 MP4 files at three quality levels, take PNG snapshots or use clean output for OBS. Windows recording depends on the encoders available through Media Foundation.
+FPV Studio is a free app for macOS 14+ and Windows x64 and ARM64. **LiveView** displays one pair of goggles. **Multi** supports up to four pilots. Use **Home** to switch between them without interrupting recordings. Record H.264 or H.265 MP4 files at three quality levels, take PNG snapshots or use clean output for OBS. Windows recording depends on the encoders available through Media Foundation.
 
 On Apple Silicon Macs, FPV Studio also includes **SimView** for streaming a simulator to the goggles. Disconnect all channels and wait for saving to finish before launching SimView. Its first stream installs a receiver on the goggles and may request macOS screen recording access. SimView is unavailable on Intel Macs and Windows.
 
-[**Mac universal**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Mac-Universal.dmg) · [**Windows x64**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-x64.zip) · [**Windows ARM64**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-arm64.zip) · [Release notes and checksums](https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.6.0)
+[**Mac universal**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Mac-Universal.dmg) · [**Windows x64**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-x64.zip) · [**Windows ARM64**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-arm64.zip) · [Release notes and checksums](https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.6.1)
 
 **Upgrading from LiveView or Multi?** Install FPV Studio manually once. Future releases can be downloaded from within FPV Studio. The Mac app is ad hoc signed and has not been notarized by Apple.
 
@@ -64,7 +64,7 @@ Thanks to **Álvaro ([@alantoad](https://github.com/alantoad))** for his contrib
 
 ## License and support
 
-FPV Studio 0.6.0 is licensed under [GNU AGPL v3 only](LICENSE). See [scope, earlier MIT releases and source distribution](LICENSING.md). Mac/Windows FFmpeg is distributed as a separate program under LGPL 2.1 or later, with matching source and license notices. .NET and UI components retain their own licenses.
+FPV Studio 0.6.1 is licensed under [GNU AGPL v3 only](LICENSE). See [scope, earlier MIT releases and source distribution](LICENSING.md). Mac/Windows FFmpeg is distributed as a separate program under LGPL 2.1 or later, with matching source and license notices. .NET and UI components retain their own licenses.
 
 Independent community project, not affiliated with or endorsed by DJI. DJI and Goggles are trademarks of their respective owners. Always use the goggles as your primary display when flying.
 

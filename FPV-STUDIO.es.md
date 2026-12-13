@@ -1,4 +1,4 @@
-# FPV Studio 0.6.0 para Mac y Windows
+# FPV Studio 0.6.1 para Mac y Windows
 
 ![Selector de FPV Studio](docs/assets/studio-es.webp)
 
@@ -6,15 +6,15 @@ Cierra los visores anteriores y descarga el paquete que corresponda a tu equipo.
 
 | Equipo | Archivo en GitHub | Modos |
 | --- | --- | --- |
-| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
+| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
 
 **En Mac**, abre el DMG y arrastra FPV Studio a Aplicaciones. Se conserva el identificador de Goggle 3 LiveView. Por el cambio de nombre, Finder puede conservar también el visor anterior. Abre FPV Studio en adelante.
 
 **En Windows**, pulsa **Extraer todo**, elige una carpeta nueva y abre **FPV Studio.exe**. Ambos paquetes incluyen .NET 10.0.16 y un selector de idioma. La tarjeta de SimView aparece desactivada. Consulta la [guía de Windows](Windows/LEEME.md) para conectar las gafas, revisar el diagnóstico USB o compilar los ZIP.
 
-**LiveView** muestra un canal. **Multi** muestra hasta cuatro. Puedes cambiar de vista o volver a Inicio sin cortar la grabación. El punto rojo indica qué canal sigue grabando. La salida limpia abre otra ventana para OBS o un monitor auxiliar. La información que ya venga integrada en el vídeo seguirá visible.
+**LiveView** muestra la señal de unas gafas. Pulsa **Inicio** para pasar a **Multi** y seguir hasta cuatro pilotos sin interrumpir las grabaciones. La salida para OBS muestra la señal de LiveView o, en Multi, un piloto o el mosaico. La información integrada en el vídeo seguirá visible.
 
 **SimView** está disponible en Mac con Apple Silicon. Antes de abrirlo, desconecta los canales y espera a que se guarden las grabaciones. El primer envío instala el receptor de SimView en las gafas y macOS puede pedir permiso de captura. Cierra SimView antes de volver a recibir vídeo. En Intel están disponibles LiveView y Multi.
 
@@ -34,7 +34,7 @@ En Windows, la grabación depende de los codificadores disponibles en Media Foun
 
 Pulsa el icono de cámara en Mac o **PNG** en Windows para guardar una captura del canal sin los controles. La carpeta **Goggle 3 LiveView** está en Películas en Mac y en Vídeos en Windows. Las grabaciones antiguas de Multi se conservan en su carpeta original.
 
-## Carreras y retransmisión
+## Multi · Carreras y retransmisión
 
 - **Multi.** Pulsa la imagen de un piloto para ampliarlo. Los otros tres siguen visibles. Pulsa una miniatura para cambiar el piloto destacado o vuelve al mosaico. Con las teclas **1–4** cambias de piloto sin detener la grabación. El MP4 del conjunto conserva el 2×2.
 - **Pilotos.** Guarda nombres, colores y posiciones. Desconecta los canales para cambiar de perfil y comprueba la asignación USB antes de la salida. Si deja de llegar vídeo, el aviso muestra la duración del corte. Reconectar el canal puede cerrar la grabación actual.

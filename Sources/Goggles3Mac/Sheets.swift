@@ -86,6 +86,7 @@ struct UpdateView: View {
 }
 
 struct Tutorial: View {
+    let liveOnly: Bool
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -105,22 +106,28 @@ struct Tutorial: View {
                     "3. Sin dron, activa Grabación de la vista de cámara en Configuración → Cámara → Configuración avanzada de la cámara.",
                     "3. Without an aircraft, enable Camera View Recording in Settings → Camera → Advanced Camera Settings."
                 ))
-            Text(
-                tr(
-                    "4. Selecciona un USB distinto en cada canal y pulsa Conectar. Si se corta el vídeo, vuelve a activar la vista compartida y selecciona de nuevo el puerto.",
-                    "4. Choose a different USB port per channel and click Connect. If video stops, restart LiveView sharing and select the port again."
-                ))
-            Divider()
-            Text(
-                tr(
-                    "En Multi, pulsa una imagen o 1–4 para ampliarla. Repite para volver a 2×2. OBS permite fijar otra vista y ocultar los datos de FPV Studio. Esc sale de pantalla completa.",
-                    "In Multi, click a feed or press 1–4 to enlarge it. Repeat to return to the grid. OBS can show a separate view and hide FPV Studio data. Esc exits fullscreen."
-                ))
-            Text(
-                tr(
-                    "Pulsa Vuelta o ⌥1–4 al pasar por meta. El primer paso inicia el cronómetro. Los siguientes marcan vueltas. Consulta Tiempos o inicia otra manga en Ajustes.",
-                    "Click Lap or press ⌥1–4 at the finish line. The first crossing starts the timer. Subsequent crossings mark laps. Open Live timing or start a new heat in Settings."
-                ))
+            if liveOnly {
+                Text(tr("4. Selecciona las gafas y pulsa Conectar. Usa Grabar para guardar el vídeo y OBS para enviar la imagen a una ventana de captura.",
+                        "4. Select your goggles and click Connect. Record saves video and OBS opens an output for window capture."))
+                Divider()
+            } else {
+                Text(
+                    tr(
+                        "4. Selecciona un USB distinto en cada canal y pulsa Conectar. Si se corta el vídeo, vuelve a activar la vista compartida y selecciona de nuevo el puerto.",
+                        "4. Choose a different USB port per channel and click Connect. If video stops, restart LiveView sharing and select the port again."
+                    ))
+                Divider()
+                Text(
+                    tr(
+                        "En Multi, pulsa una imagen o 1–4 para ampliarla. Repite para volver a 2×2. OBS permite fijar otra vista y ocultar los datos de FPV Studio. Esc sale de pantalla completa.",
+                        "In Multi, click a feed or press 1–4 to enlarge it. Repeat to return to the grid. OBS can show a separate view and hide FPV Studio data. Esc exits fullscreen."
+                    ))
+                Text(
+                    tr(
+                        "Pulsa Vuelta o ⌥1–4 al pasar por meta. El primer paso inicia el cronómetro. Los siguientes marcan vueltas. Consulta Tiempos o inicia otra manga en Ajustes.",
+                        "Click Lap or press ⌥1–4 at the finish line. The first crossing starts the timer. Subsequent crossings mark laps. Open Live timing or start a new heat in Settings."
+                    ))
+            }
             Text(
                 tr(
                     "Los MP4 sin audio y las capturas PNG van a Películas → Goggle 3 LiveView. Espera al aviso de guardado. Usa las gafas como pantalla principal al volar.",
@@ -155,7 +162,7 @@ struct Diagnostics: View {
             Text(tr("Diagnóstico USB", "USB diagnostics")).font(.title.bold())
             Text("Goggles 3 · \(model.devices.count) USB")
             ScrollView {
-                ForEach(model.slots) { slot in
+                ForEach(model.layout == .single ? [model.slots[model.channel]] : model.slots) { slot in
                     Text("\(slot.name) · \(slot.status)\n\(slot.log)").font(.caption.monospaced())
                         .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 }

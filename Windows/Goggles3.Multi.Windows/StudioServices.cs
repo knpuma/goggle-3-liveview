@@ -49,6 +49,7 @@ public sealed partial class MainWindow
 
     private void VideoOptions()
     {
+        bool single = !home && !multi;
         var stack = new StackPanel { Margin = new Thickness(24) };
         var dialog = new Window { Owner = this, Title = "FPV Studio · " + T("Video", "Vídeo"), Width = 414,
             SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, Background = new SolidColorBrush(Color.FromRgb(16, 17, 20)),
@@ -64,7 +65,7 @@ public sealed partial class MainWindow
         };
         AutomationProperties.SetName(codecs, T("Codec", "Códec"));
         AutomationProperties.SetName(quality, T("Quality", "Calidad"));
-        AutomationProperties.SetName(segments, T("Channel and mosaic segments", "Segmentos de canal y mosaico"));
+        AutomationProperties.SetName(segments, T("Recording segments", "Segmentos de grabación"));
         foreach (var choice in new[] { codecs, quality, segments })
         {
             choice.Margin = new Thickness(0, 12, 0, 0); choice.Height = 36; stack.Children.Add(choice);
@@ -82,17 +83,20 @@ public sealed partial class MainWindow
             var note = Text(message, 13, Brushes.LightGray); note.TextWrapping = TextWrapping.Wrap;
             note.Margin = new Thickness(0, 10, 0, 16); stack.Children.Add(note);
         }
-        Note(T("Per file, starting with the next channel or mosaic recording. Requires a compatible Windows encoder.",
-            "Por archivo, desde la próxima grabación de canal o mosaico. Requiere un codificador compatible en Windows."));
+        Note(T("Applies to the next recording. Requires a compatible Windows encoder.",
+            "Se aplica a la próxima grabación. Requiere un codificador compatible en Windows."));
         var auto = new CheckBox { Content = T("Record on first video after connecting", "Grabar al recibir imagen tras conectar"), Foreground = Brushes.White, IsChecked = autoRecord };
         var latency = new CheckBox { Content = T("Low latency", "Baja latencia"), Foreground = Brushes.White, IsChecked = lowLatency, Margin = new Thickness(0, 16, 0, 0) };
         stack.Children.Add(auto); stack.Children.Add(latency);
-        Note(T("Applies on reconnect. If FPS falls with several channels, turn it off and reconnect.",
+        Note(single ? T("Applies on reconnect.", "Se aplica al reconectar.") :
+            T("Applies on reconnect. If FPS falls with several channels, turn it off and reconnect.",
             "Se aplica al reconectar. Si los FPS bajan con varios canales, desactívala y vuelve a conectar."));
         var replayCheck = new CheckBox { Content = T("Instant replay · up to 30 s", "Repetición instantánea · hasta 30 s"),
             Foreground = Brushes.White, IsChecked = instantReplay };
         stack.Children.Add(replayCheck);
-        Note(T("Reconnect after changing this setting. Saves original H.264 video as MP4. Uses up to 64 MiB of RAM per channel.",
+        Note(single ? T("Reconnect to save the original H.264 as MP4. Uses up to 64 MiB of RAM.",
+            "Vuelve a conectar para guardar el H.264 original en MP4. Usa hasta 64 MiB de RAM.") :
+            T("Reconnect after changing this setting. Saves original H.264 video as MP4. Uses up to 64 MiB of RAM per channel.",
             "Vuelve a conectar tras cambiar esta opción. Guarda el H.264 original en MP4. Usa hasta 64 MiB de RAM por canal."));
         AddBenchmark(stack, dialog, Selection, quality);
         var apply = Button(T("Apply", "Aplicar"), true); apply.IsDefault = true;
@@ -108,19 +112,24 @@ public sealed partial class MainWindow
         bool idle = !closing && !stopAllBusy && !connectAllBusy && !mosaicSaving && recording == null &&
             tiles.All(t => t.Session == null && !t.Busy && !t.Recording && !t.Saving && !t.SavingClip);
         var row = Row();
+        bool single = !home && !multi;
         var channelsToTest = new ComboBox { ItemsSource = new[] { "1", "2", "3", "4" }, Width = 60,
             Height = 34, SelectedIndex = multi ? 3 : 0 };
         string label = T("Channels", "Canales");
         AutomationProperties.SetName(channelsToTest, label);
         var caption = Text(label, 12, Brushes.LightGray);
         caption.VerticalAlignment = VerticalAlignment.Center; caption.Margin = new Thickness(0, 0, 8, 0);
-        row.Children.Add(caption); row.Children.Add(channelsToTest);
+        if (!single) { row.Children.Add(caption); row.Children.Add(channelsToTest); }
         var test = Button(T("Test performance", "Probar rendimiento"));
         test.IsEnabled = idle;
         row.Children.Add(test); stack.Children.Add(row);
         var details = Text(idle ? T("Encodes 1 s of synthetic 1080p60 video per channel with the selected settings. No USB input or decoding.",
             "Codifica 1 s de vídeo sintético 1080p60 por canal con los ajustes elegidos. Sin USB ni decodificación.") :
             T("Disconnect all channels and finish saving before testing.", "Desconecta todos los canales y espera al guardado antes de probar."), 12, Brushes.LightGray);
+        if (single) details.Text = idle
+            ? T("Encodes 1 s of synthetic 1080p60 video with your settings. No USB input or decoding.",
+                "Codifica 1 s de vídeo sintético 1080p60 con tus ajustes. Sin USB ni decodificación.")
+            : T("End active sessions before testing.", "Termina las sesiones activas antes de hacer la prueba.");
         details.TextWrapping = TextWrapping.Wrap; details.Margin = new Thickness(0, 8, 0, 16); stack.Children.Add(details);
         bool testing = false;
         dialog.Closing += (_, e) => { if (testing) e.Cancel = true; };
@@ -133,7 +142,7 @@ public sealed partial class MainWindow
             {
                 var result = await RecordingBenchmark.RunAsync(channelsToTest.SelectedIndex + 1, selection());
                 string codec = result.Profile.Codec == RecordingCodec.Hevc ? "H.265" : "H.264";
-                string advice = result.MeetsTarget ? T("Keep", "Mantén") : T("Try fewer channels or test", "Reduce canales o prueba");
+                string advice = result.MeetsTarget ? T("Keep", "Mantén") : single ? T("Try", "Prueba") : T("Try fewer channels or test", "Reduce canales o prueba");
                 details.Text = $"{result.Channels} × {codec} · {result.Profile.Mbps} Mb/s · {result.Elapsed.TotalSeconds:0.00} s" +
                     $" · {result.FpsPerChannel:0.0} {T("FPS per channel", "FPS por canal")}. {advice} {quality.Items[(int)result.Recommended]}. " +
                     T("Synthetic MP4 including startup. Live performance may vary.", "MP4 sintético con arranque incluido. El rendimiento en directo puede variar.");
@@ -141,7 +150,7 @@ public sealed partial class MainWindow
             }
             catch (Exception ex)
             {
-                details.Text = T("Could not encode. Try fewer channels or H.264. ", "No se pudo codificar. Prueba con menos canales o H.264. ") + ex.Message;
+                details.Text = T("Could not encode. Check the codec or try H.264. ", "No se pudo codificar. Comprueba el códec o prueba H.264. ") + ex.Message;
                 details.Foreground = Brushes.Salmon;
             }
             finally { testing = false; stack.IsEnabled = true; }

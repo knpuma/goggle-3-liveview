@@ -62,16 +62,18 @@ public sealed partial class MainWindow
         var current = tiles[selected];
         gridMode.Visibility = ShowIf(multi && featured != null);
         LabelButton(gridMode, "2×2", T("Back to 2×2 mosaic", "Volver al mosaico 2×2"));
-        usbMenu.Content = $"●   USB {devices.Length}/4  ▾";
+        timing.Visibility = mark.Visibility = ShowIf(multi);
+        usbMenu.Content = multi ? $"●   USB {devices.Length}/4  ▾" : "●   USB  ▾";
+        usbMenu.Foreground = (multi ? devices.Length > 0 : devices.Any(d => d.Id == assignments[selected])) ? Mint : Muted;
         usbMenu.ToolTip = T("Connect or disconnect goggles", "Conectar o desconectar gafas");
-        string source = obs.View == OutputView.Follow ? T("Follow", "Visor") :
+        string source = !multi ? "LiveView" : obs.View == OutputView.Follow ? T("Follow", "Visor") :
             cleanSolo is int slot ? PilotName(tiles[slot]) : T("Mosaic", "Mosaico");
         output.MaxWidth = 188; output.Foreground = clean == null ? Brushes.White : Mint;
         LabelButton(output, "OBS · " + (source.Length > 9 ? source[..9] + "…" : source),
             T("Independent output for OBS", "Salida independiente para OBS") + " · " + source);
         LabelButton(video, profile.Codec == RecordingCodec.Avc ? "H.264" : "H.265",
             T("Video, replay and performance test", "Vídeo, repetición y prueba de rendimiento") + $" · {profile.Mbps} Mb/s");
-        LabelButton(capture, T("Save PNG", "Guardar PNG") + " · " + PilotName(current));
+        LabelButton(capture, T("Save PNG", "Guardar PNG") + (multi ? " · " + PilotName(current) : ""));
         LabelButton(expand, T("Fullscreen", "Pantalla completa") + " · F11");
         LabelButton(rewind, current.SavingClip ? "…" : "30 s", (string)current.Clip.ToolTip);
         ToolTipService.SetShowOnDisabled(rewind, true);
@@ -83,8 +85,7 @@ public sealed partial class MainWindow
         recordPilot.Content = current.Saving ? T("Saving…", "Guardando…") : current.Recording ? "●   " + T("Stop REC", "Parar REC") : "●   " + T("Record", "Grabar");
         recordPilot.IsEnabled = current.Record.IsEnabled;
         recordPilot.Visibility = ShowIf(!multi);
-        recordMosaic.Visibility = ShowIf(multi || recording != null || mosaicSaving);
-        capacity.Visibility = ShowIf(multi || recordMosaic.Visibility != Visibility.Visible);
+        recordMosaic.Visibility = ShowIf(multi);
         foreach (var t in tiles)
         {
             t.Thumb.BorderBrush = t.Index == selected ? Mint : Brushes.Transparent;
@@ -115,7 +116,7 @@ public sealed partial class MainWindow
         tag.Margin = new Thickness(7); tag.Padding = new Thickness(7,4,7,4);
         surface.Children.Add(tag);
         thumb.Content = surface; thumb.Style = (Style)FindResource("MonitorTile");
-        thumb.Click += (_, _) => { if (multi || selected != tile.Index) SelectCamera(tile.Index); };
+        thumb.Click += (_, _) => { if (multi) SelectCamera(tile.Index); };
         rack.Children.Add(thumb);
 
         tile.OutputName.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -139,17 +140,18 @@ public sealed partial class MainWindow
         t.UsbRow.Visibility = ShowIf(!t.HasVideo && !full && (t.Retry.Visibility != Visibility.Visible || t.Session == null));
         t.Status.Visibility = ShowIf(!t.HasVideo || t.Error != null);
         ((Border)t.Metrics.Parent).Visibility = ShowIf(t.HasVideo);
-        t.Record.ToolTip = T("Record channel", "Grabar canal") + " · " + name;
-        t.Record.Visibility = ShowIf(t.HasVideo || t.Recording || t.Saving);
-        LabelButton(t.FullButton, T("Fullscreen", "Pantalla completa") + " · " + name);
-        LabelButton(t.More, T("Channel options", "Opciones del canal") + " · " + name);
+        t.Record.ToolTip = multi ? T("Record channel", "Grabar canal") + " · " + name : T("Record", "Grabar");
+        t.Record.Visibility = ShowIf(t.Recording || t.Saving || (multi && t.HasVideo));
+        LabelButton(t.FullButton, T("Fullscreen", "Pantalla completa") + (multi ? " · " + name : ""));
+        LabelButton(t.More, multi ? T("Channel options", "Opciones del canal") + " · " + name : T("Options", "Opciones"));
         ToolTipService.SetShowOnDisabled(t.Clip, true);
         if (t.Session == null && !t.Retry.IsEnabled) t.Retry.Visibility = Visibility.Collapsed;
-        bool show = obs.ShowOverlay(t.Index, cleanSolo, t.HasVideo);
+        bool show = multi ? obs.ShowOverlay(t.Index, cleanSolo, t.HasVideo) : liveData && t.Index == selected && t.HasVideo;
         t.OutputOverlay.Visibility = ShowIf(show);
         if (!show) return;
-        t.OutputName.Text = $"{t.Index+1:00}   {name}"; t.OutputName.Foreground = palette[t.ColorIndex];
-        var clock = t.Entry?.Timer;
+        t.OutputName.Text = multi ? $"{t.Index+1:00}   {name}" : "LiveView";
+        t.OutputName.Foreground = multi ? palette[t.ColorIndex] : Mint;
+        var clock = multi ? t.Entry?.Timer : null;
         string lap = clock?.Running(Stopwatch.GetTimestamp()) is { } elapsed ?
             "   ·   " + T("Lap", "Vuelta") + $" {clock.LapCount + 1}  {FormatTime(elapsed, false)}" : "";
         t.OutputData.Text = t.Metrics.Text + lap;

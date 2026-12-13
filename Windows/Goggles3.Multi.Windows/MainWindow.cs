@@ -85,22 +85,22 @@ public sealed partial class MainWindow : Window
         SetupStudio();
         connectAll.Click += async (_, _) =>
         {
-            if (connectAllBusy || closing || stopAllBusy) return;
+            if (!multi || connectAllBusy || closing || stopAllBusy) return;
             long batch = ++connectionBatch;
             connectAllBusy = true; Refresh();
             try
             {
                 foreach (var tile in tiles)
                 {
-                    if (connectionBatch != batch || closing) break;
+                    if (connectionBatch != batch || closing || !multi) break;
                     if (tile.Session == null && !tile.Busy && devices.Any(d => d.Id == assignments[tile.Index]))
                         await Connect(tile);
                 }
             }
             finally { connectAllBusy = false; Refresh(); }
         };
-        disconnectAll.Click += async (_, _) => await StopAll();
-        recordMosaic.Click += async (_, _) => await ToggleMosaic();
+        disconnectAll.Click += async (_, _) => { if (multi) await StopAll(); };
+        recordMosaic.Click += async (_, _) => { if (multi) await ToggleMosaic(); };
         tutorial.Click += (_, _) => Tutorial();
         language.Click += (_, _) =>
         {
@@ -221,7 +221,7 @@ public sealed partial class MainWindow : Window
             tile.Record.Foreground = tile.Recording ? Brushes.Salmon : Brushes.White;
             tile.Placeholder.Visibility = tile.HasVideo || full ? Visibility.Collapsed : Visibility.Visible;
             tile.IdleTitle.Text = running ? T("Waiting for video", "Esperando vídeo") : T("Your view, on another screen", "Tu visión, en otra pantalla");
-            tile.IdleSubtitle.Text = running ? T("Enable LiveView sharing on the goggles.", "Activa LiveView en las gafas.") : T("Select goggles for this channel.", "Elige las gafas de este canal.");
+            tile.IdleSubtitle.Text = running ? T("Enable LiveView sharing on the goggles.", "Activa LiveView en las gafas.") : multi ? T("Select goggles for this channel.", "Elige las gafas de este canal.") : T("Connect your goggles with a USB data cable.", "Conecta tus gafas con un cable USB de datos.");
             string status = tile.Busy ? T("Connecting / saving…", "Conectando / guardando…") : tile.HasVideo ? T("Live", "En directo") : running ? T("Waiting for LiveView", "Esperando LiveView") : T("Ready to connect", "Listo para conectar");
             tile.Status.Text = "●  " + (tile.Replay ? T("Local replay", "Reproducción local") : tile.Error ?? status); tile.Status.ToolTip = tile.Error;
             tile.Status.Foreground = tile.Error != null ? Brushes.Salmon : tile.HasVideo ? Mint : Muted;
@@ -427,10 +427,16 @@ public sealed partial class MainWindow : Window
         string content = T(
             "1. Connect each pair of DJI Goggles 3 with a USB data cable. Use a powered hub if needed.\n\n2. On each pair: Settings → About → OTG Wired Connection.\n\n3. In the shortcut menu, enable liveview sharing to a mobile device via Wi-Fi. Windows receives the video over USB; no Wi-Fi connection is needed.\n\n4. Without an aircraft, enable Camera View Recording in Settings → Camera → Advanced Camera Settings.\n\n5. Select the USB connection for each channel, name each pilot and click Connect. Approve the Windows USB setup prompt when requested.\n\nRecord saves one channel. Record mosaic saves all four views to a 1920×1080 MP4 at 30 FPS. Both can run together. Files are saved in Videos / Goggle 3 LiveView. Stop recording and wait for Saved before closing.\n\nUse ⛶ for a clean fullscreen view; Esc or F11 exits. If there is no image, disconnect that channel, restart LiveView sharing on the goggles and reconnect. Close other viewers using those goggles. Always use the goggles as your primary display when flying.",
             "1. Conecta cada DJI Goggles 3 con un cable USB de datos. Usa un hub con alimentación si es necesario.\n\n2. En cada par de gafas: Configuración → Acerca de → Conexión por cable OTG.\n\n3. En el menú de acceso directo, activa la compartición de la vista en directo con un dispositivo móvil por Wi-Fi. Windows recibe el vídeo por USB; no necesita conectarse a esa red Wi-Fi.\n\n4. Sin aeronave, activa Grabación de la vista de cámara en Configuración → Cámara → Configuración avanzada de la cámara.\n\n5. Selecciona el USB de cada canal, pon el nombre del piloto y pulsa Conectar. Autoriza la configuración USB de Windows cuando se solicite.\n\nGrabar guarda un canal. Grabar mosaico guarda las cuatro vistas en un MP4 de 1920×1080 a 30 FPS. Ambas grabaciones pueden funcionar a la vez. Los archivos se guardan en Vídeos / Goggle 3 LiveView. Para la grabación y espera a Guardado antes de cerrar.\n\nUsa ⛶ para ver la imagen a pantalla completa; Esc o F11 permite salir. Si no hay imagen, desconecta ese canal, reinicia LiveView en las gafas y reconecta. Cierra otros visores que estén usando esas gafas. Utiliza siempre las gafas como pantalla principal para volar.");
+        if (!home && !multi) content = T(
+            "1. Connect your DJI Goggles 3 with a USB data cable.\n\n2. In the goggles, go to Settings → About → OTG Wired Connection.\n\n3. Enable LiveView sharing to a mobile device via Wi-Fi in the shortcut menu. Video reaches the computer via USB.\n\n4. Without an aircraft, enable Camera View Recording in Settings → Camera → Advanced Camera Settings.\n\n5. Choose the USB device and click Connect. Approve USB setup if prompted.\n\nRecord saves your flight as MP4. The camera button saves a PNG. Choose your codec, bitrate and replay in Video. Enable replay and reconnect to save up to 30 seconds. Use F11 for fullscreen and Esc to exit.",
+            "1. Conecta tus DJI Goggles 3 con un cable USB de datos.\n\n2. En las gafas, ve a Configuración → Acerca de → Conexión por cable OTG.\n\n3. En el menú de acceso directo, activa la compartición de la vista en directo con un dispositivo móvil por Wi-Fi. El vídeo llega al PC por USB.\n\n4. Sin aeronave, activa Grabación de la vista de cámara en Configuración → Cámara → Configuración avanzada de la cámara.\n\n5. Elige el dispositivo USB y pulsa Conectar. Autoriza la configuración USB si se solicita.\n\nGrabar guarda el vuelo en MP4. El botón de cámara guarda un PNG. Elige el códec, la calidad y la repetición en Vídeo. Activa la repetición y vuelve a conectar para guardar hasta 30 segundos. Usa F11 para pantalla completa y Esc para salir.");
         var text = Text(content, 13, Brushes.LightGray); text.TextWrapping = TextWrapping.Wrap; text.Margin = new Thickness(0, 18, 0, 18); stack.Children.Add(text);
         var features = Text(T(
             "Use 1–4 to focus a pilot. Press the same key again for the mosaic. In Multi, click a feed to enlarge it, then another thumbnail to switch. Click the large feed or 2×2 to go back. OBS keeps its own selection. Image only hides Studio overlays. The goggles OSD is part of the video. Set names, colours and grid positions under Pilots before connecting. Enable replay in Video and reconnect to save up to 30 seconds from each channel. Mark lap starts each pilot’s timer. Press L for the selected pilot or Shift+1–4 for any channel. Each subsequent press closes one lap. Start a new heat in Session report. Video also includes timed MP4 segments and an offline performance test.",
             "Usa 1–4 para ampliar un piloto. Repite la tecla para volver al mosaico. En Multi, pulsa un canal para destacarlo y una miniatura para cambiar. Pulsa la imagen grande o 2×2 para volver. OBS mantiene su propia selección. Solo imagen oculta los datos de Studio. El OSD de las gafas forma parte del vídeo. Configura nombres, colores y posiciones en Pilotos antes de conectar. Activa la repetición en Vídeo y vuelve a conectar para guardar hasta 30 segundos por canal. Marcar vuelta inicia el cronómetro de cada piloto. Pulsa L para el seleccionado o Mayús+1–4 para cualquier canal. Cada pulsación posterior cierra una vuelta. Inicia una nueva manga en Informe. Vídeo también ofrece segmentos MP4 y una prueba local de rendimiento."), 13, Brushes.LightGray);
+        if (!home && !multi) features.Text = T(
+            "OBS uses this same feed. Image only hides Studio data. The goggles OSD remains. Choose Home to change applications. Always use your goggles as the primary display when flying.",
+            "OBS muestra la misma imagen. Solo imagen oculta los datos de Studio. El OSD de las gafas permanece. Pulsa Inicio para cambiar de aplicación. Usa siempre las gafas como pantalla principal al volar.");
         features.TextWrapping = TextWrapping.Wrap; features.Margin = new Thickness(0, 0, 0, 18); stack.Children.Add(features);
         var manual = Button(T("Official DJI manual ↗", "Manual oficial DJI ↗"));
         manual.Click += (_, _) =>
@@ -482,7 +488,7 @@ public sealed partial class MainWindow : Window
         public readonly Grid OutputOverlay = new() { Visibility = Visibility.Collapsed };
         public readonly Button Thumb = Button("");
         public readonly Grid OutputCell = new() { Background = Brushes.Black, ClipToBounds = true };
-        public readonly Border Surface;
+        public readonly Border Surface, Identity;
         public readonly Grid Overlay = new();
         public readonly Image Video = new() { Stretch = Stretch.Uniform };
         public readonly StackPanel Placeholder = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
@@ -532,7 +538,7 @@ public sealed partial class MainWindow : Window
             };
             Name.MinWidth = 34; Name.MaxWidth = 186; Name.FontSize = 15;
             var identity = Row(); identity.Children.Add(ChannelNumber); identity.Children.Add(Name);
-            Overlay.Children.Add(Badge(identity, HorizontalAlignment.Left, VerticalAlignment.Top));
+            Identity = Badge(identity, HorizontalAlignment.Left, VerticalAlignment.Top); Overlay.Children.Add(Identity);
             Record.HorizontalAlignment = HorizontalAlignment.Right; Record.VerticalAlignment = VerticalAlignment.Top;
             Record.Background = OverlayInk; Record.Margin = new Thickness(12); Record.FontFamily = new FontFamily("Consolas");
             Record.Padding = new Thickness(12, 8, 12, 8); Overlay.Children.Add(Record);
@@ -551,7 +557,7 @@ public sealed partial class MainWindow : Window
             var flag = Badge(buttons, HorizontalAlignment.Right, VerticalAlignment.Bottom);
             flag.Padding = new Thickness(4, 1, 4, 1);
             Overlay.Children.Add(flag);
-            Lap.Click += (_, _) => owner.MarkLap(index, Stopwatch.GetTimestamp());
+            Lap.Click += (_, _) => { if (owner.multi) owner.MarkLap(index, Stopwatch.GetTimestamp()); };
             More.Click += (_, _) => owner.ChannelOptions(this);
             Snapshot.Click += (_, _) => owner.Snapshot(this);
             Surface.PreviewMouseLeftButtonDown += (_, _) =>

@@ -1,6 +1,6 @@
 # Third-party notices
 
-FPV Studio 0.6.0 is licensed under AGPL-3.0-only. See LICENSE, LICENSING.md and LICENSE-MIT-legacy.txt.
+FPV Studio 0.6.1 is licensed under AGPL-3.0-only. See LICENSE, LICENSING.md and LICENSE-MIT-legacy.txt.
 
 ## FFmpeg 8.0.3
 

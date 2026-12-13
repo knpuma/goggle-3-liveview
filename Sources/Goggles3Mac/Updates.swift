@@ -15,7 +15,7 @@ struct Release: Decodable, Sendable {
 
 struct Update: Sendable {
     static let repository = "https://github.com/knpuma/goggle-3-liveview/releases"
-    static let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.0"
+    static let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.1"
     static let universal = "FPV-Studio-Mac-Universal.dmg"
     #if arch(arm64)
         static let platform = "Apple-Silicon"

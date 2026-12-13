@@ -21,36 +21,49 @@ struct Dock: View {
 
     var body: some View {
         HStack(spacing: 10 * scale) {
-            Button {
-                usb.toggle()
-            } label: {
-                HStack(spacing: 12 * scale) {
-                    SignalLight(color: model.devices.isEmpty ? Circuit.dim : Circuit.lime)
-                    Text("USB \(model.devices.count)/4").font(Circuit.mono(14 * scale))
-                    Image(systemName: "chevron.down").font(.caption2)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
-                .help(tr("Conexiones USB", "USB connections"))
-                .popover(isPresented: $usb) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Button(tr("Conectar todos", "Connect all")) {
-                            usb = false
-                            model.startAll()
-                        }
-                        Button(tr("Desconectar todos", "Disconnect all")) {
-                            usb = false
-                            model.stopAll()
-                        }
-                        if slot.running {
-                            Button(tr("Desconectar", "Disconnect") + " · " + slot.name) {
-                                usb = false
-                                slot.stop()
-                            }
-                        }
-                    }.buttonStyle(.automatic).padding(16)
+            if model.layout == .single {
+                Button {
+                    if slot.running { slot.stop() } else { model.start(slot) }
+                } label: {
+                    HStack(spacing: 9 * scale) {
+                        SignalLight(color: slot.running ? Circuit.lime : Circuit.dim)
+                        Text(slot.running ? tr("Desconectar", "Disconnect") : tr("Conectar USB", "Connect USB"))
+                    }
                 }
+                .disabled(slot.source == nil || slot.finalizingRecording)
+                .help(slot.running ? tr("Desconectar gafas", "Disconnect goggles") : tr("Conectar gafas", "Connect goggles"))
+            } else {
+                Button {
+                    usb.toggle()
+                } label: {
+                    HStack(spacing: 12 * scale) {
+                        SignalLight(color: model.devices.isEmpty ? Circuit.dim : Circuit.lime)
+                        Text("USB \(model.devices.count)/4").font(Circuit.mono(14 * scale))
+                        Image(systemName: "chevron.down").font(.caption2)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                    .help(tr("Conexiones USB", "USB connections"))
+                    .popover(isPresented: $usb) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Button(tr("Conectar todos", "Connect all")) {
+                                usb = false
+                                model.startAll()
+                            }
+                            Button(tr("Desconectar todos", "Disconnect all")) {
+                                usb = false
+                                model.stopAll()
+                            }
+                            if slot.running {
+                                Button(tr("Desconectar", "Disconnect") + " · " + slot.name) {
+                                    usb = false
+                                    slot.stop()
+                                }
+                            }
+                        }.buttonStyle(.automatic).padding(16)
+                    }
+            }
             Spacer(minLength: 0)
-            Button("OBS · " + outputLabel, systemImage: "display") { outputOptions.toggle() }
+            Button(model.layout == .single ? "OBS" : "OBS · " + outputLabel, systemImage: "display") { outputOptions.toggle() }
                 .help(tr("Salida independiente para OBS", "Independent output for OBS"))
                 .sheet(isPresented: $outputOptions) { OutputOptions(model: model) }
             Button(codec.rawValue, systemImage: "slider.horizontal.3") { video() }
@@ -72,10 +85,10 @@ struct Dock: View {
                 slot.replayEnabled
                     ? tr("Guardar repetición", "Save replay") + " · " + slot.name
                     : tr("Activar repetición y reconectar", "Enable replay and reconnect"))
-            Button(tr("Vuelta", "Lap"), systemImage: "stopwatch") { model.markLap(channel: slot.id) }
-                .disabled(slot.image == nil)
-                .help(tr("Marcar vuelta", "Mark lap") + " · " + slot.name + " · ⌥\(slot.id + 1)")
             if model.layout == .multi {
+                Button(tr("Vuelta", "Lap"), systemImage: "stopwatch") { model.markLap(channel: slot.id) }
+                    .disabled(slot.image == nil)
+                    .help(tr("Marcar vuelta", "Mark lap") + " · " + slot.name + " · ⌥\(slot.id + 1)")
                 Button {
                     fullscreen()
                 } label: {
@@ -96,15 +109,6 @@ struct Dock: View {
                     model.toggleMosaicRecording()
                 }.buttonStyle(CircuitButton(primary: true, scale: scale)).disabled(model.mosaicFinalizing)
             } else {
-                if model.mosaicRecording || model.mosaicFinalizing {
-                    Button {
-                        model.toggleMosaicRecording()
-                    } label: {
-                        Image(systemName: "stop.circle.fill").foregroundStyle(Circuit.red)
-                    }
-                    .disabled(model.mosaicFinalizing).help(tr("Parar mosaico", "Stop mosaic"))
-                    .accessibilityLabel(tr("Parar mosaico", "Stop mosaic"))
-                }
                 Button(
                     slot.recording
                         ? tr("Parar REC", "Stop REC")
@@ -117,7 +121,7 @@ struct Dock: View {
         }.buttonStyle(CircuitButton(scale: scale)).padding(.horizontal, 28 * scale).frame(height: 77 * scale)
             .overlay(alignment: .top) { Circuit.line.frame(height: 1) }
             .overlay(alignment: .top) {
-                if !model.mosaicMessage.isEmpty && !model.mosaicRecording {
+                if model.layout == .multi && !model.mosaicMessage.isEmpty && !model.mosaicRecording {
                     Button {
                         model.mosaicMessage = ""
                     } label: {

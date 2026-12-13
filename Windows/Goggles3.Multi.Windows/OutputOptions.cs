@@ -77,6 +77,7 @@ public sealed partial class MainWindow
             button.Padding = new Thickness(2); button.Margin = new Thickness(2, 0, 2, 0);
             button.Click += (_, _) =>
             {
+                if (!multi) return;
                 if (mode == OutputView.Pilot) obs.FixedPilot ??= cleanSolo ?? selected;
                 obs.View = mode; ApplyLayout();
             };
@@ -87,7 +88,7 @@ public sealed partial class MainWindow
         bool updating = false;
         choose.SelectionChanged += (_, _) =>
         {
-            if (updating || choose.SelectedIndex < 0 || obs.View != OutputView.Pilot) return;
+            if (!multi || updating || choose.SelectedIndex < 0 || obs.View != OutputView.Pilot) return;
             obs.FixedPilot = choose.SelectedIndex; ApplyLayout();
         };
 
@@ -104,7 +105,11 @@ public sealed partial class MainWindow
             return toggle;
         }
         var masterText = Text("", 15, Brushes.White, true);
-        var master = Switch(masterText, value => obs.ShowData = value);
+        var master = Switch(masterText, value =>
+        {
+            if (multi) obs.ShowData = value;
+            else liveData = value;
+        });
         master.Height = 40;
         var detail = Text("", 13, Muted);
         detail.TextWrapping = TextWrapping.Wrap;
@@ -130,7 +135,8 @@ public sealed partial class MainWindow
             LabelButton(close, T("Close settings panel", "Cerrar panel de ajustes"));
             previewTitle.Text = T("PREVIEW   /   16:9", "VISTA PREVIA   /   16:9");
             AutomationProperties.SetName(preview, previewTitle.Text);
-            heading.Text = T("Output view", "Vista de salida");
+            heading.Text = multi ? T("Output view", "Vista de salida") : "LiveView";
+            modes.Visibility = ShowIf(multi);
             string[] labels = spanish ? ["Mosaico", "Un piloto", "Seguir visor"] : ["Mosaic", "One pilot", "Follow viewer"];
             for (int i = 0; i < buttons.Length; i++)
             {
@@ -147,24 +153,26 @@ public sealed partial class MainWindow
             if (!names.SequenceEqual(updated)) choose.ItemsSource = names = updated;
             choose.SelectedIndex = obs.FixedPilot ?? selected;
             updating = false;
-            choose.Visibility = ShowIf(obs.View == OutputView.Pilot);
+            choose.Visibility = ShowIf(multi && obs.View == OutputView.Pilot);
             AutomationProperties.SetName(choose, T("Output pilot", "Piloto de salida"));
             masterText.Text = T("Show data", "Mostrar datos");
             AutomationProperties.SetName(master, masterText.Text);
-            master.IsChecked = obs.ShowData;
+            master.IsChecked = multi ? obs.ShowData : liveData;
             int? solo = cleanSolo;
-            bool data = false;
+            bool data = !multi && liveData;
             for (int i = 0; i < tiles.Length; i++)
             {
                 captions[i].Text = names[i]; captions[i].Foreground = palette[tiles[i].ColorIndex];
-                switches[i].Visibility = ShowIf(obs.ShowData && (solo == null || solo == i));
+                switches[i].Visibility = ShowIf(multi && obs.ShowData && (solo == null || solo == i));
                 switches[i].IsChecked = obs.PilotData[i];
                 AutomationProperties.SetName(switches[i], masterText.Text + " · " + names[i]);
                 data |= switches[i].Visibility == Visibility.Visible && obs.PilotData[i];
             }
             detail.Text = obs.ShowData ? T("Pilot, video statistics and lap timer", "Piloto, métricas de vídeo y cronómetro") :
                 T("Image only. Enable to choose whose data appears.", "Solo imagen. Activa esta opción para elegir de quién se muestran los datos.");
-            string source = solo is int n ? PilotName(tiles[n]) : T("Mosaic 2×2", "Mosaico 2×2");
+            if (!multi) detail.Text = T("The output follows your goggles. Show video statistics or keep the image clean.",
+                "La salida muestra la imagen de tus gafas. Puedes añadir las métricas de vídeo o dejar solo la imagen.");
+            string source = !multi ? "LiveView" : solo is int n ? PilotName(tiles[n]) : T("Mosaic 2×2", "Mosaico 2×2");
             summary.Text = source + "  ·  " + (data ? T("With data", "Con datos") : T("Image only", "Solo imagen"));
             summary.ToolTip = summary.Text;
             note.Text = T("Only FPV Studio overlays can be hidden. The goggles’ OSD stays in the video.",

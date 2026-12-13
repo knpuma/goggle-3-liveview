@@ -1,4 +1,4 @@
-# FPV Studio 0.6.0 for Windows
+# FPV Studio 0.6.1 for Windows
 
 [Español](LEEME.md) · [Visual USB guide](https://knpuma.github.io/goggle-3-liveview/#configurar) · [Official releases](https://github.com/knpuma/goggle-3-liveview/releases)
 
@@ -10,8 +10,8 @@ Older viewers cannot fetch this update. Check **Settings → System → About �
 
 | PC | GitHub release file |
 | --- | --- |
-| Intel or AMD, x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-x64.zip) |
-| Windows on ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-arm64.zip) |
+| Intel or AMD, x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-x64.zip) |
+| Windows on ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-arm64.zip) |
 
 Close the old viewers. Choose **Extract All** into a new folder, then open **FPV Studio.exe**. Keep the files together. Both editions include English and Spanish, .NET 10.0.16 with WPF and an FFmpeg decoder. Click **ES** or **EN** to change languages. Windows 11 is recommended.
 
@@ -26,12 +26,12 @@ Use the goggles as your primary display during flight. For a missing image, disc
 
 ## Control a session
 
-- Switch between **LiveView** and **Multi** or go to **Home** without interrupting active sessions. **Resume session** returns to the viewer. In LiveView, buttons **1–4** switch channels. **REC** lists recordings in progress.
+- **LiveView** displays one pair of goggles. Use **Home** to switch between LiveView and Multi without interrupting active sessions. **Resume session** returns to the viewer. **REC** lists recordings in progress.
 - Use **⛶** for fullscreen on a channel or the current layout. Press **Esc** or **F11** to return. **Clean output** can display one pilot or the grid for OBS or another screen. Drag the output to move it, double-click to maximize and press **Esc** there to close it. Graphics embedded in the signal remain visible.
 - **PNG** saves a still image. **Record** saves one channel. **Record mosaic** in Multi saves the full grid at a target 30 fps, even while you watch a single channel. Both recording types can run together if the PC has sufficient encoder capacity.
 - Press **Stop** or **Stop mosaic** and wait for **Saved** before closing. **Folder** opens **Videos → Goggle 3 LiveView** for PNGs and silent 1920 × 1080 MP4 files. Earlier standalone Multi recordings stay in their original folder.
 
-## Racing and streaming
+## Multi · Racing and streaming
 
 - **Multi.** Select a pilot’s image to enlarge it, keeping the other three feeds visible. Click a thumbnail to switch pilots or return to the grid. Keys **1–4** switch views while the mosaic MP4 keeps its 2×2 layout.
 - **Pilots.** Save names, colors and positions. Disconnect before loading a profile and check the USB assignments. A stalled feed shows elapsed time and a reconnect option. Reconnecting can close that channel’s recording.

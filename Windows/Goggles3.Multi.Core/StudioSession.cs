@@ -119,14 +119,26 @@ public sealed class LapClock
 public readonly record struct CameraLayout(bool Multi, int Selected, int? Featured)
 {
     public int? Main => Multi ? Featured : Selected;
-    public bool Thumbnail(int channel) => !Multi || (Featured.HasValue && Featured.Value != channel);
+    public bool Thumbnail(int channel) => Multi && Featured.HasValue && Featured.Value != channel;
     public CameraLayout Select(int channel)
     {
         if (channel is < 0 or > 3) throw new ArgumentOutOfRangeException(nameof(channel));
-        if (Multi) return new(true, channel, Featured == channel ? null : channel);
-        return new(Selected == channel, channel, null);
+        return Multi ? new(true, channel, Featured == channel ? null : channel) : this;
+    }
+
+    // Keep the selected source on ties. Reselect only when entering LiveView,
+    // never in response to a transient video or USB interruption.
+    public static int LiveSource(int preferred, IReadOnlyList<SourceState> sources)
+    {
+        if (sources.Count != 4 || preferred is < 0 or > 3) throw new ArgumentOutOfRangeException();
+        int best = preferred;
+        for (int i = 0; i < sources.Count; i++)
+            if (sources[i] > sources[best]) best = i;
+        return best;
     }
 }
+
+public enum SourceState { Empty, Attached, Connected, Receiving }
 
 public enum OutputView { Mosaic, Pilot, Follow }
 
@@ -139,6 +151,8 @@ public sealed class OutputDisplay
         get => fixedPilot;
         set => fixedPilot = value is < 0 or > 3 ? throw new ArgumentOutOfRangeException(nameof(value)) : value;
     }
+    public int? ResolveFor(CameraLayout layout, int? fullscreen) =>
+        layout.Multi ? Resolve(fullscreen ?? layout.Main) : layout.Selected;
     public int? Resolve(int? viewer) => View switch
     {
         OutputView.Pilot => FixedPilot ?? 0,

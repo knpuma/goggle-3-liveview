@@ -75,8 +75,8 @@ struct VideoOptions: View {
                 .monospacedDigit().foregroundStyle(.mint)
             Text(
                 tr(
-                    "Estimación por archivo. El cambio se aplica a la próxima grabación de canal o mosaico.",
-                    "Estimate per file. Changes apply to the next channel or mosaic recording.")
+                    "Estimación por archivo. El cambio se aplica a la próxima grabación.",
+                    "Estimate per file. Changes apply to the next recording.")
             )
             .font(.caption).foregroundStyle(.secondary)
             DiskStatus(model: model)
@@ -86,15 +86,15 @@ struct VideoOptions: View {
                 Text("10 min").tag(10)
             }.pickerStyle(.segmented)
             Toggle(
-                tr("Grabar al conectar cada canal", "Record each channel on connect"), isOn: $autoRecord)
+                tr("Grabar al recibir vídeo", "Record when video starts"), isOn: $autoRecord)
             Divider()
             Text(tr("Vídeo en directo", "Live video")).font(.headline)
             Toggle(tr("Baja latencia", "Low latency"), isOn: $lowLatency)
             Toggle(tr("Repetición instantánea", "Instant replay"), isOn: $instantReplay)
             Text(
                 tr(
-                    "Hasta 30 s de vídeo H.264 en memoria por piloto (64 MiB). Usa la flecha de repetición del canal para guardar el MP4.",
-                    "Keep up to 30 s of H.264 video in memory per pilot (64 MiB). Use the channel's replay arrow to save the MP4."
+                    "Hasta 30 s de vídeo H.264 en memoria (64 MiB por señal). Usa la flecha de repetición para guardar el MP4.",
+                    "Keep up to 30 s of H.264 video in memory (64 MiB per feed). Use the replay arrow to save the MP4."
                 )
             )
             .font(.caption).foregroundStyle(.secondary)

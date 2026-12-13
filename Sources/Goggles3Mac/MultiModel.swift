@@ -15,13 +15,16 @@ final class MultiModel: ObservableObject {
     @Published var output = OutputSelection.mosaic
     @Published var fullscreenPilot: Int?
     var outputChannel: Int? {
-        let single = fullscreenPilot != nil || layout == .single || spotlight
+        if layout == .single { return channel }
+        let single = fullscreenPilot != nil || spotlight
         return output.source(layout: single ? .single : .multi, channel: fullscreenPilot ?? channel)
     }
     @Published var outputOpen = false
     @Published var outputData = false
+    @Published var liveStats = false
     @Published var hiddenOutputPilots: Set<Int> = []
     func outputShowsData(for index: Int) -> Bool {
+        if layout == .single { return liveStats && index == channel }
         guard outputData, slots.indices.contains(index), !hiddenOutputPilots.contains(index) else { return false }
         if let source = outputChannel { return index == source }
         return true
@@ -52,17 +55,37 @@ final class MultiModel: ObservableObject {
     // compositor continue to see the same layout and the same four inputs.
     @Published var spotlight = false
     var thumbnails: [ViewerModel] {
-        layout == .multi && spotlight ? slots.filter { $0.id != channel } : slots
+        guard layout == .multi && spotlight else { return [] }
+        return slots.filter { $0.id != channel }
+    }
+
+    func enterFromHome(_ mode: Layout) {
+        fullscreenPilot = nil
+        if mode != layout { spotlight = false }
+        layout = mode
+        guard mode == .single else { return }
+        let ordered = [slots[channel]] + slots.filter { $0.id != channel }
+        let preferred = ordered.first { $0.image != nil } ?? ordered.first { $0.running }
+            ?? ordered.first { slot in
+                if case .usb(let id) = slot.source { return devices.contains { $0.id == id } }
+                return slot.source?.isDemo == true
+            }
+        if let preferred { channel = preferred.id }
+    }
+
+    // Reuse a USB assignment without moving another pilot's device or stopping a recording.
+    func chooseLiveSource(_ source: InputSelection?) {
+        guard layout == .single, !slots[channel].running, !slots[channel].finalizingRecording else { return }
+        if let source, let existing = slots.first(where: { $0.source == source }) {
+            channel = existing.id
+        } else {
+            select(source, slot: channel)
+        }
     }
 
     func switchPilot(_ index: Int) {
-        guard slots.indices.contains(index) else { return }
-        if layout == .multi {
-            spotlight = !spotlight || channel != index
-        } else if channel == index {
-            layout = .multi
-            spotlight = false
-        }
+        guard layout == .multi, slots.indices.contains(index) else { return }
+        spotlight = !spotlight || channel != index
         channel = index
     }
 

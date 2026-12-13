@@ -240,7 +240,7 @@ public sealed partial class MainWindow
             else
                 timerStatus = T("JSON unavailable. Check address and seats, or load a saved race.",
                     "JSON no disponible. Revisa dirección y puestos o consulta una manga guardada.");
-            notice.Text = TimerProvider + " · " + timerStatus;
+            if (home || multi) notice.Text = TimerProvider + " · " + timerStatus;
         }
         finally
         {

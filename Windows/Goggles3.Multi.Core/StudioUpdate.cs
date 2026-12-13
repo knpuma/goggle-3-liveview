@@ -9,7 +9,7 @@ namespace Goggles3.Multi;
 /// Checks stable releases of the unified Windows app. Downloading never extracts or launches a package.
 public sealed class StudioUpdate
 {
-    public const string CurrentVersion = "0.6.0";
+    public const string CurrentVersion = "0.6.1";
     private const string Repository = "knpuma/goggle-3-liveview";
     public const string ReleasesUrl = "https://github.com/" + Repository + "/releases";
     private const long MaxBytes = 256L * 1024 * 1024;
