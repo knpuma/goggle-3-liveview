@@ -1,6 +1,21 @@
 import AppKit
-import SwiftUI
+import Combine
 import QuartzCore
+import SwiftUI
+
+/// Only the native video surface is invalidated for each new frame. Menus,
+/// labels and buttons update at the one-second statistics cadence instead.
+@MainActor
+final class VideoFrameStore: ObservableObject {
+    @Published var image: CGImage?
+}
+
+struct LiveVideoSurface: View {
+    @ObservedObject var frames: VideoFrameStore
+    var body: some View {
+        if let image = frames.image { VideoSurface(image: image) }
+    }
+}
 
 /// A single native layer owns the current video frame. SwiftUI's Image
 /// texture cache is unsuitable for a new, full-resolution image every 16 ms.

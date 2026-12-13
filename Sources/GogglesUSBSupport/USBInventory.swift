@@ -2,6 +2,7 @@ import Foundation
 import IOKit
 
 public struct USBInterface: Sendable, Identifiable, Codable {
+    public let registryID: UInt64?
     public let id: String
     public let name: String?
     public let number: Int?
@@ -13,9 +14,10 @@ public struct USBInterface: Sendable, Identifiable, Codable {
 
     public init(
         name: String?, number: Int?, alternateSetting: Int?, interfaceClass: Int?,
-        interfaceSubClass: Int?, interfaceProtocol: Int?, endpointCount: Int?
+        interfaceSubClass: Int?, interfaceProtocol: Int?, endpointCount: Int?, registryID: UInt64? = nil
     ) {
         self.name = name
+        self.registryID = registryID
         self.number = number
         self.alternateSetting = alternateSetting
         self.interfaceClass = interfaceClass
@@ -118,6 +120,8 @@ public enum USBInventory {
         var entry = IOIteratorNext(iterator)
         while entry != 0 {
             if integerProperty("locationID", on: entry) == locationID {
+                var registryID: UInt64 = 0
+                let hasID = IORegistryEntryGetRegistryEntryID(entry, &registryID) == KERN_SUCCESS
                 result.append(USBInterface(
                     name: stringProperty("kUSBString", on: entry),
                     number: integerProperty("bInterfaceNumber", on: entry),
@@ -125,7 +129,8 @@ public enum USBInventory {
                     interfaceClass: integerProperty("bInterfaceClass", on: entry),
                     interfaceSubClass: integerProperty("bInterfaceSubClass", on: entry),
                     interfaceProtocol: integerProperty("bInterfaceProtocol", on: entry),
-                    endpointCount: integerProperty("bNumEndpoints", on: entry)
+                    endpointCount: integerProperty("bNumEndpoints", on: entry),
+                    registryID: hasID ? registryID : nil
                 ))
             }
             IOObjectRelease(entry)

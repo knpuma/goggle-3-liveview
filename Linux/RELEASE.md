@@ -36,7 +36,7 @@ Without a linked aircraft, keep **Camera View Recording** enabled in **Settings 
 
 - Full-window video with FPS, preview size and received bitrate.
 - **Record / Stop** saves a silent MP4 locally in Videos → Goggle 3 LiveView.
-- A fullscreen icon beside Record; **F11** enters clean fullscreen and **Esc** returns.
+- Fullscreen support. **F11** enters clean fullscreen and **Esc** returns.
 - USB identification and network-conflict checks. No changes to Wi-Fi, DNS, default gateways or firewall rules.
 - MIT source code. Recordings stay on your computer; no video uploads.
 

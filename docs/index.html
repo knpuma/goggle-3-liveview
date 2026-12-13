@@ -1,28 +1,97 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Goggle 3 LiveView — USB viewers for DJI Goggles 3</title>
-<meta name="description" content="Free, open-source USB viewers for DJI Goggles 3. Mac, Windows and Linux. Linux tested only on Ubuntu 24.04 x64. Record MP4 video and follow the setup guide. No RC Pro required.">
-<meta name="theme-color" content="#f7f8f6"><meta property="og:title" content="Goggle 3 LiveView">
-<meta property="og:description" content="Your Goggles 3 screen on Mac, Windows and Linux. Free, over USB, without RC Pro.">
-<meta property="og:image" content="https://knpuma.github.io/goggle-3-liveview/assets/icon.png">
-<link rel="icon" href="assets/icon.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="linux.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FPV Studio for DJI Goggles 3 · LiveView, Multi and SimView</title>
+<meta name="description" content="Download FPV Studio for Mac and Windows. Download the free standalone viewers for DJI Goggles 3 on Mac, Windows and Linux, and learn how to connect over USB.">
+<meta name="theme-color" content="#101114">
+<meta property="og:title" content="FPV Studio for DJI Goggles 3">
+<meta property="og:description" content="LiveView and Multi on Mac and Windows, plus SimView on Apple Silicon. Find current downloads and setup instructions.">
+<meta property="og:image" content="https://knpuma.github.io/goggle-3-liveview/assets/studio-en.webp">
+<link rel="alternate" hreflang="en" href="index.html">
+<link rel="alternate" hreflang="es" href="es.html">
+<link rel="icon" href="assets/studio-icon.webp">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="linux.css">
+<link rel="stylesheet" href="studio.css">
 </head>
 <body>
 <a class="skip" href="#contenido">Skip to content</a>
-<header class="masthead shell">
-<a class="brand" href="#contenido" aria-label="Goggle 3 LiveView, home"><img src="assets/icon.png" alt="" width="36" height="36"><span>GOGGLE 3<br><b>LIVEVIEW</b></span></a>
-<nav aria-label="Main navigation"><a href="#descargar">Apps</a><a href="#configurar">Setup</a><a href="#ayuda">Help</a><a class="external" href="https://github.com/knpuma/goggle-3-liveview">GitHub ↗</a></nav>
-</header>
 <main id="contenido">
-<section class="intro shell" aria-labelledby="intro-title">
-<div class="intro-line"><span class="mono">USB VIEWERS / DJI GOGGLES 3</span><span class="mono">FREE · OPEN SOURCE</span></div>
-<div class="intro-grid"><h1 id="intro-title">Your goggles.<br>On your computer.</h1><div class="intro-copy"><p>See your DJI Goggles 3 screen and record video directly on your computer.</p><p>One USB data cable.<br>No RC Pro required.</p><a class="inline-link" href="#configurar">See how to connect <span aria-hidden="true">↓</span></a></div></div>
-<div class="connection-strip" aria-label="Direct USB connection"><span>DJI GOGGLES 3</span><span class="cable"><span>USB</span></span><span>MAC / WINDOWS / LINUX</span></div>
-</section>
+<div class="studio">
+  <header class="masthead shell">
+    <a class="brand" href="#contenido" aria-label="FPV Studio home"><img src="assets/studio-icon.webp" alt="" width="36" height="36"><span>FPV <b>STUDIO</b></span></a>
+    <nav aria-label="Main navigation">
+      <a href="#studio">Downloads</a>
+      <a class="secondary" href="#configurar">Setup</a>
+      <a class="secondary" href="#ayuda">Help</a>
+      <a class="external" href="https://github.com/knpuma/goggle-3-liveview">GitHub ↗</a>
+      <a lang="es" hreflang="es" href="es.html">Español</a>
+    </nav>
+  </header>
+  <section class="intro shell" aria-labelledby="intro-title">
+    <div class="hero">
+      <div class="art aircraft" aria-hidden="true"></div>
+      <div>
+        <span class="eyebrow">v0.6.0 · MAC &amp; WINDOWS</span>
+        <h1 id="intro-title">FPV <em>Studio</em></h1>
+        <p class="brief">Watch and record up to four DJI Goggles 3 feeds on Mac or Windows. On Apple Silicon, stream your simulator back to the goggles.</p>
+        <div class="actions">
+          <a class="primary" href="#studio">Download FPV Studio ↓</a>
+          <a href="#descargar">Earlier versions ↓</a>
+        </div>
+      </div>
+    </div>
+    <div class="modes">
+      <article>
+        <div class="art" aria-hidden="true"></div>
+        <div class="copy">
+          <h2><img src="assets/live-icon.webp" alt="" width="34" height="34">LiveView</h2>
+          <p>Watch and record one USB feed. Save a PNG or send clean video to OBS or a second display.</p>
+          <a href="#descargar">Standalone LiveView ↓</a>
+        </div>
+      </article>
+      <article>
+        <div class="art grid-shot" aria-hidden="true"></div>
+        <div class="copy">
+          <h2><img src="assets/multi-icon.webp" alt="" width="34" height="34">Multi</h2>
+          <p>Follow up to four pilots in a 2×2 grid. Switch to a single pilot while the entire mosaic keeps recording.</p>
+          <a href="#multi">Standalone Multi ↓</a>
+        </div>
+      </article>
+      <article>
+        <div class="art radio" aria-hidden="true"></div>
+        <div class="copy">
+          <h2><img src="assets/sim-icon.webp" alt="" width="34" height="34">SimView</h2>
+          <p>Stream a simulator from your Mac to your goggles. The original SimView 0.3.3 installs its receiver on the first stream.</p>
+          <a href="https://knpuma.github.io/dji-goggles-3-simview/en/">SimView for Apple Silicon ↗</a>
+        </div>
+      </article>
+    </div>
+  </section>
+  <section class="shell preview" id="studio" aria-labelledby="studio-title">
+    <div>
+      <span class="eyebrow">FPV STUDIO · v0.6.0</span>
+      <h2 id="studio-title">Free downloads</h2>
+      <p>LiveView and Multi in one app, in English and Spanish. The universal DMG also includes SimView for Apple Silicon Macs.</p>
+      <div class="studio-downloads">
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Mac-Universal.dmg"><span><strong>Mac Universal</strong><small>Intel · Apple Silicon · macOS 14+</small></span><b>DMG ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-x64.zip"><span><strong>Windows x64</strong><small>Intel · AMD · Windows 11</small></span><b>ZIP ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-arm64.zip"><span><strong>Windows ARM64</strong><small>ARM · Windows 11</small></span><b>ZIP ↓</b></a>
+      </div>
+      <p>H.264 and H.265 MP4 recording, independent OBS output, live lap times and replays up to 30 seconds. HEVC requires a compatible encoder.</p>
+      <p class="note">Upgrading from LiveView or Multi requires a manual installation. The Mac app is ad hoc signed and has not been notarized by Apple.</p>
+      <p class="note"><a href="https://github.com/knpuma/goggle-3-liveview/blob/v0.6.0/FPV-STUDIO.md">FPV Studio guide</a> · <a href="https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.6.0">Release notes and SHA-256</a></p>
+    </div>
+    <figure>
+      <a href="assets/studio-en.webp"><img src="assets/studio-en.webp" alt="FPV Studio on Mac with LiveView, Multi and SimView in the home window" width="2360" height="1440" loading="lazy"></a>
+      <figcaption><a href="assets/studio-en.webp">Enlarge preview ↗</a><div class="screens"><a href="assets/studio-spotlight.webp"><img src="assets/studio-spotlight.webp" alt="" loading="lazy">Multi with one featured pilot ↗</a><a href="assets/studio-obs-panel.webp"><img src="assets/studio-obs-panel.webp" alt="" loading="lazy">OBS output ↗</a></div><small>Mac · Simulated feeds and data · Spanish UI</small></figcaption>
+    </figure>
+  </section>
+</div>
 <section id="descargar" class="apps shell" aria-labelledby="apps-title">
-<div class="section-title"><span class="index">01 / APPLICATIONS</span><h2 id="apps-title">Choose your viewer.</h2><p>Mac, Windows &amp; Linux.<br><a href="#multi">Go to Multi →</a></p></div>
+<div class="section-title"><span class="index">01 / FREE DOWNLOADS</span><h2 id="apps-title">Standalone releases</h2><p>Standalone apps for Mac, Windows &amp; Linux.<br><a href="#multi">Go to Multi →</a></p></div>
 <article class="edition" aria-labelledby="single-title">
 <div class="edition-info"><p class="edition-number">A / ONE PAIR OF GOGGLES</p><h3 id="single-title">Goggle 3<br>LiveView</h3><p class="version">Mac &amp; Windows v0.3.2 · Linux v0.3.3</p><p>One video feed, in a window or fullscreen. Local MP4 recording and video statistics, with simple controls.</p>
 <div class="download-list" aria-label="Downloads by platform">
@@ -38,7 +107,7 @@
 <details class="architecture"><summary>Español · previous version 0.3.1</summary><p>The Spanish-language app remains available:</p><p><a lang="es" href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.3.1/Goggle-3-LiveView-Mac-Apple-Silicon.dmg">Mac · Español ↓</a></p><p><a lang="es" href="https://github.com/knpuma/goggle-3-liveview/releases/download/mac-intel-v0.3.2/Goggle-3-LiveView-Mac-Intel.dmg">Mac Intel · Español ↓</a></p><p><a lang="es" href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.3.1/Goggle-3-LiveView-Windows-x64.zip">Windows x64 · Español ↓</a></p><p><a lang="es" href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.3.1/Goggle-3-LiveView-Windows-arm64.zip">Windows ARM64 · Español ↓</a></p></details>
 <a class="secondary-link" href="#instalar">Installation &amp; first launch →</a>
 </div>
-<div class="edition-visual"><figure><a href="assets/app-mac-en.png" aria-label="Enlarge Goggle 3 LiveView screenshot"><img src="assets/app-mac-en.png" alt="English Mac app with Connect, Tutorial, Record and fullscreen controls" width="2360" height="1440" fetchpriority="high"></a><figcaption><span>GOGGLE 3 LIVEVIEW / MAC</span><span>English interface</span></figcaption></figure><dl class="specs"><div><dt>VIDEO</dt><dd>Window or fullscreen</dd></div><div><dt>RECORDING</dt><dd>Local MP4, no audio</dd></div><div><dt>STATISTICS</dt><dd>FPS · resolution · bitrate</dd></div></dl><details class="tutorial-preview"><summary>View the Linux interface</summary><figure><a href="assets/app-linux-en.png"><img src="assets/app-linux-en.png" alt="Goggle 3 LiveView on Ubuntu, with Connect, Record, fullscreen and language controls" width="1180" height="720" loading="lazy"></a><figcaption>Linux interface · English / Español</figcaption></figure></details></div>
+<div class="edition-visual"><figure><a href="assets/app-mac-en.png" aria-label="Enlarge Goggle 3 LiveView screenshot"><img src="assets/app-mac-en.png" alt="English Mac app with Connect, Tutorial, Record and fullscreen controls" width="2360" height="1440" loading="lazy"></a><figcaption><span>GOGGLE 3 LIVEVIEW / MAC</span><span>English interface</span></figcaption></figure><dl class="specs"><div><dt>VIDEO</dt><dd>Window or fullscreen</dd></div><div><dt>RECORDING</dt><dd>Local MP4, no audio</dd></div><div><dt>STATISTICS</dt><dd>FPS · resolution · bitrate</dd></div></dl><details class="tutorial-preview"><summary>View the Linux interface</summary><figure><a href="assets/app-linux-en.png"><img src="assets/app-linux-en.png" alt="Goggle 3 LiveView on Ubuntu, with Connect, Record, fullscreen and language controls" width="1180" height="720" loading="lazy"></a><figcaption>Linux interface · English / Español</figcaption></figure></details></div>
 </article>
 </section>
 <section id="multi" class="multi-band" aria-labelledby="multi-title"><div class="shell edition">
@@ -54,11 +123,11 @@
 </div></section>
 <section id="instalar" class="installation shell" aria-labelledby="install-title"><div class="section-title"><span class="index">02 / INSTALLATION</span><h2 id="install-title">The first launch.</h2></div><div class="install-columns">
 <article><h3>On Mac</h3><ol><li>Open the <strong>DMG</strong> file.</li><li>Drag the app to <strong>Applications</strong>.</li><li>Open it from Applications.</li></ol><p>The app is not notarized by Apple. If macOS blocks it, verify the download source and check the individual app-opening option in Privacy &amp; Security: <a href="https://support.apple.com/en-us/102445">Apple’s official guide</a>. Do not disable Gatekeeper.</p></article>
-<article><h3>On Windows</h3><ol><li>Right-click the ZIP and choose <strong>Extract All</strong>.</li><li>Open <strong>Goggle 3 LiveView.exe</strong> or <strong>Goggle 3 LiveView Multi.exe</strong>.</li><li>Keep all included files and folders beside the executable.</li></ol><p>No .NET or developer tools need to be installed. If an unknown-publisher warning appears, verify the source and SHA-256 checksum. Do not disable your antivirus.</p></article>
+<article><h3>On Windows</h3><ol><li>Right-click the ZIP and choose <strong>Extract All</strong>.</li><li>Open <strong>FPV Studio.exe</strong>.</li><li>Keep all included files and folders beside the executable.</li></ol><p>No .NET or developer tools need to be installed. If an unknown-publisher warning appears, verify the source and SHA-256 checksum. Do not disable your antivirus.</p></article>
 <article><h3>On Linux</h3><ol><li>Download the <strong>DEB</strong> for Ubuntu 24.04 x64.</li><li>In its folder, run <code>sudo apt install ./Goggle-3-LiveView-Linux-x64-0.3.3.deb</code>.</li><li>Open <strong>Goggle 3 LiveView</strong> from the applications menu.</li></ol><p>Run the app as your normal user, not with sudo. On a Wayland desktop, XWayland is required. <a href="https://github.com/knpuma/goggle-3-liveview/blob/main/Linux/README.md">Linux setup and portable instructions →</a></p></article>
-</div><details class="architecture"><summary>Which download is right for my computer?</summary><p><strong>Mac:</strong> Apple menu → About This Mac. For the original viewer, choose Mac for Apple M1 or later, or Mac Intel for an Intel processor. Both require macOS 14 or later. Multi for Mac requires Apple Silicon.</p><p><strong>Windows:</strong> Settings → System → About. Choose ARM64 for an ARM-based system, or x64 for Intel / AMD.</p><p><strong>Linux:</strong> tested only on Ubuntu 24.04 on Intel / AMD x64. Other distributions have not been tested. No Linux ARM64 package yet.</p><p><strong>Language:</strong> Mac and Windows have separate English and Spanish downloads. Linux includes an ES / EN language switch.</p></details></section>
+</div><details class="architecture"><summary>Which download is right for my computer?</summary><p><strong>Mac:</strong> Apple menu → About This Mac. For the original viewer, choose Mac for Apple M1 or later, or Mac Intel for an Intel processor. Both require macOS 14 or later. Standalone Multi for Mac requires Apple Silicon.</p><p><strong>Windows:</strong> Settings → System → About. Choose ARM64 for an ARM-based system, or x64 for Intel / AMD.</p><p><strong>Linux:</strong> tested only on Ubuntu 24.04 on Intel / AMD x64. Other distributions have not been tested. No Linux ARM64 package yet.</p><p><strong>Language:</strong> The original viewer for Mac and Windows has separate English and Spanish downloads. Linux and Multi for Windows include an ES / EN switch.</p></details></section>
 <section id="configurar" class="manual shell" aria-labelledby="manual-title">
-<div class="manual-index"><span class="index">03 / SETUP</span><h2 id="manual-title">From USB <br>to live video.</h2><p>The same goggles settings work with both applications.</p><a href="https://dl.djicdn.com/downloads/DJI_Goggles_3/DJI_Goggles_3_User_Manual_EN.pdf">Official DJI manual ↗</a></div>
+<div class="manual-index"><span class="index">03 / SETUP</span><h2 id="manual-title">From USB <br>to live video.</h2><p>Use these settings with LiveView and Multi. SimView has its own setup guide.</p><a href="https://dl.djicdn.com/downloads/DJI_Goggles_3/DJI_Goggles_3_User_Manual_EN.pdf">Official DJI manual ↗</a></div>
 <div class="manual-content"><ol class="instructions">
 <li><span class="step">01</span><div><h3>Connect a data cable</h3><p>Power on the goggles and connect them to your computer. A charge-only cable will not work. If you have trouble, try a direct connection without a hub.</p></div></li>
 <li><span class="step">02</span><div><h3>Enable OTG Wired Connection</h3><p>On the goggles, open:</p><p class="menu-path">Settings <span>›</span> About <span>›</span><br><strong>OTG Wired Connection</strong></p></div></li>
@@ -73,12 +142,12 @@
 <details open><summary>The app stays on “Waiting for video”</summary><div><ol><li>Click <strong>Disconnect</strong> in the app.</li><li>Turn LiveView sharing off and on again on the goggles.</li><li>Check OTG, then click <strong>Connect</strong> again.</li></ol><p>Close other viewers using the goggles. If necessary, reconnect the cable. Without an aircraft, check Camera View Recording as well.</p></div></details>
 <details><summary>Windows does not detect the goggles</summary><div><p>Check the data cable and OTG. Microsoft’s RNDIS adapter should appear in Device Manager. Do not replace its driver with Zadig or WinUSB.</p><p>In a virtual machine, assign the goggles to Windows through the virtualization software’s USB menu. Only one system can use them at a time.</p></div></details>
 <details><summary>Linux does not detect the goggles</summary><div><p>Check OTG, the USB data cable and the standard Linux rndis_host / usbnet driver. The USB ID is 2ca3:0020. Resolve any 192.168.60.x network conflict before connecting. Do not disable your firewall or change other adapters. <a href="https://github.com/knpuma/goggle-3-liveview/blob/main/Linux/README.md#if-no-picture-arrives">Linux troubleshooting →</a></p></div></details>
-<details><summary>Where are my recordings?</summary><div><p><strong>Original viewer:</strong> Movies → Goggle 3 LiveView on Mac; Videos → Goggle 3 LiveView on Windows and Linux.</p><p><strong>Multi:</strong> Movies → Goggle 3 LiveView Multi on Mac; Videos → Goggle 3 LiveView Multi on Windows.</p><p>Click Stop and wait for the MP4 to finish saving. Recordings have no audio. Older Goggles3Mac recordings remain in their original folder.</p></div></details>
-<details><summary>How do I exit fullscreen?</summary><div><p>Press <strong>Esc</strong>. Windows and Linux also support F11. The fullscreen button is beside Record. In Multi, expanding a panel does not change the recorded mosaic.</p></div></details>
+<details><summary>Where are my recordings?</summary><div><p><strong>FPV Studio and LiveView</strong> Movies → Goggle 3 LiveView on Mac or Videos → Goggle 3 LiveView on Windows and Linux.</p><p><strong>Standalone Multi</strong> Movies → Goggle 3 LiveView Multi on Mac or Videos → Goggle 3 LiveView Multi on Windows.</p><p>Click Stop and wait for the MP4 to finish saving. Recordings have no audio. Older Goggles3Mac recordings remain in their original folder.</p></div></details>
+<details><summary>How do I exit fullscreen?</summary><div><p>Press <strong>Esc</strong>. Windows and Linux also support F11. In Multi, expanding a panel does not change the recorded mosaic.</p></div></details>
 <details><summary>What do FPS and bitrate mean?</summary><div><p>They describe video processed by your computer, not the goggles display refresh rate or the aircraft radio link. Bitrate is a measurement, not a quality control.</p><p>Multi shows decoded FPS. Hover over the counter to see displayed FPS too.</p></div></details>
 <details><summary>Do I need RC Pro or a linked aircraft?</summary><div><p>No RC Pro is required. You can show the goggles screen without an aircraft using the settings above. To display a drone camera, the goggles must be receiving that camera’s signal.</p></div></details>
-<details><summary>Are my videos uploaded to the Internet?</summary><div><p>No. The apps receive video from the goggles and save recordings locally. This website does not include third-party analytics or trackers.</p></div></details>
+<details><summary>Are my videos uploaded to the Internet?</summary><div><p>No. LiveView and Multi save recordings locally. This website does not include third-party analytics or trackers.</p></div></details>
 </div><aside class="report"><span class="index">CONTACT / GITHUB</span><h3>Found <br>a problem?</h3><p>Tell us what happened, your app version and how to reproduce it. Include your computer, operating system and number of goggles.</p><a class="report-link" href="https://github.com/knpuma/goggle-3-liveview/issues/new?template=multi-error.yml">Report a Multi issue ↗</a><a class="report-link" href="https://github.com/knpuma/goggle-3-liveview/issues">Original viewer support ↗</a><p class="privacy">Do not post serial numbers or private information.</p></aside></div></section>
 </main>
-<footer class="footer shell"><div><strong>GOGGLE 3 LIVEVIEW</strong><p>A free project for the FPV community.</p><p>Thanks to Álvaro for his contribution to the Intel Mac version (<a href="https://github.com/alantoad">@alantoad</a>).</p></div><div class="footer-links"><a href="https://github.com/knpuma/goggle-3-liveview">Source code ↗</a><a href="https://github.com/knpuma/goggle-3-liveview/blob/main/LICENSE">MIT license</a><a href="https://github.com/knpuma/goggle-3-liveview/releases">Releases &amp; SHA-256</a><a href="https://github.com/knpuma/goggle-3-liveview/blob/main/THIRD_PARTY_NOTICES.md">Third-party licenses</a></div><p class="legal">Independent project, not affiliated with or endorsed by DJI. DJI and Goggles are trademarks of their respective owners. Always use the goggles as your primary display when flying.</p><span class="mono">2026</span></footer>
+<footer class="footer shell"><div><strong>FPV STUDIO</strong><p>A free project for the FPV community.</p><p>Thanks to Álvaro for his contribution to the Intel Mac version (<a href="https://github.com/alantoad">@alantoad</a>).</p></div><div class="footer-links"><a href="https://github.com/knpuma/goggle-3-liveview">Source code ↗</a><a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL v3 · FPV Studio</a><a href="https://github.com/knpuma/goggle-3-liveview/releases">Releases &amp; SHA-256</a><a href="https://github.com/knpuma/goggle-3-liveview/blob/main/THIRD_PARTY_NOTICES.md">Third-party licenses</a></div><p class="legal">Independent project, not affiliated with or endorsed by DJI. DJI and Goggles are trademarks of their respective owners. Always use the goggles as your primary display when flying.</p><span class="mono">2026</span></footer>
 </body></html>

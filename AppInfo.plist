@@ -5,25 +5,39 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Goggle 3 LiveView</string>
+    <string>FPV Studio</string>
     <key>CFBundleExecutable</key>
-    <string>Goggle3LiveView</string>
+    <string>FPVStudio</string>
     <key>CFBundleIdentifier</key>
     <string>org.goggles3mac.app</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>es</string>
+    </array>
     <key>CFBundleName</key>
-    <string>Goggle 3 LiveView</string>
+    <string>FPV Studio</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.3.2</string>
+    <string>0.6.0</string>
     <key>CFBundleVersion</key>
-    <string>5</string>
+    <string>6</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
+    <key>LSFileQuarantineEnabled</key>
+    <true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>FPV Studio reads lap times from the local timer you select. Consulta los tiempos del cronómetro local que elijas.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>

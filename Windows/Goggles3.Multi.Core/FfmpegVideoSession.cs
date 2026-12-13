@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Threading.Channels;
 
 namespace Goggles3.Core;
 
@@ -19,7 +18,25 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
     public event Action<string>? Ended;
     public event Action<RecordingResult>? RecordingEnded;
 
-    public FfmpegVideoSession(string decoderPath) => this.decoderPath = decoderPath;
+    private readonly bool lowLatency;
+    private readonly InstantReplay? replay;
+    public bool ReplayEnabled => replay != null;
+
+    public FfmpegVideoSession(string decoderPath, bool lowLatency = false, bool instantReplay = false)
+    {
+        this.decoderPath = decoderPath;
+        this.lowLatency = lowLatency;
+        if (instantReplay) replay = new InstantReplay();
+    }
+
+    public Task SaveReplayAsync(string path)
+        => replay?.SaveAsync(decoderPath, path) ?? throw new InvalidOperationException("Instant replay is off.");
+
+    internal static string[] DecoderArguments(bool lowLatency) =>
+        ["-hide_banner","-loglevel","error","-filter_threads","1","-flags2","+showall",
+         "-threads","2", .. (lowLatency ? new[] { "-thread_type", "slice" } : Array.Empty<string>()),
+         "-probesize","65536","-analyzeduration","0","-f","h264","-r","60","-i","pipe:0",
+         "-an","-pix_fmt","bgra","-vf","scale=1920:1080","-fps_mode","passthrough","-threads","1","-f","rawvideo","pipe:1"];
 
     public void Start(UdpVideoReceiver receiver)
     {
@@ -28,6 +45,7 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
         Begin((input, token) => receiver.RunAsync(async (data, ct) =>
         {
             await input.WriteAsync(data, ct).ConfigureAwait(false);
+            replay?.Append(data);
         }, token));
     }
 
@@ -35,15 +53,23 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
     public void StartReplay(string path) => Begin(async (input, token) =>
     {
         await using var file = File.OpenRead(path);
-        await file.CopyToAsync(input, token).ConfigureAwait(false);
+        if (replay == null) await file.CopyToAsync(input, token).ConfigureAwait(false);
+        else
+        {
+            byte[] data = new byte[16384];
+            int count;
+            while ((count = await file.ReadAsync(data, token).ConfigureAwait(false)) > 0)
+            {
+                await input.WriteAsync(data.AsMemory(0, count), token).ConfigureAwait(false);
+                replay.Append(data.AsSpan(0, count));
+            }
+        }
     }, paced: true);
 
     private void Begin(Func<Stream, CancellationToken, Task> source, bool paced = false)
     {
         if (worker != null) throw new InvalidOperationException("The session is already running.");
-        decoder = CreateProcess(decoderPath, ["-hide_banner","-loglevel","error","-filter_threads","1","-flags2","+showall",
-            "-threads","2","-probesize","65536","-analyzeduration","0","-f","h264","-r","60","-i","pipe:0",
-            "-an","-pix_fmt","bgra","-vf","scale=1920:1080","-fps_mode","passthrough","-threads","1","-f","rawvideo","pipe:1"]);
+        decoder = CreateProcess(decoderPath, DecoderArguments(lowLatency));
         decoder.Start();
         Process active = decoder;
         worker = Task.Run(async () =>
@@ -62,7 +88,10 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
                 var watch = Stopwatch.StartNew(); long frames = 0;
                 while (!lifetime.IsCancellationRequested)
                 {
-                    byte[] pixels = new byte[FrameSize];
+                    // Each immutable frame is shared by the preview, mosaic and
+                    // recorder. Only publish complete reads, avoiding a second
+                    // 8 MiB write to clear memory for every frame and channel.
+                    byte[] pixels = GC.AllocateUninitializedArray<byte>(FrameSize);
                     int offset = 0;
                     while (offset < pixels.Length)
                     {
@@ -99,13 +128,13 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
         });
     }
 
-    public void StartRecording(string path, int frameRate = 60)
+    public void StartRecording(string path, int frameRate = 60, RecordingProfile profile = default)
     {
         lock (recordingLock)
         {
             if (recorder != null || !recordingFinalization.IsCompleted) throw new InvalidOperationException("A recording is already in progress or being saved.");
             Mp4Recorder? active = null;
-            active = new Mp4Recorder(decoderPath, path, frameRate, result =>
+            active = new Mp4Recorder(path, frameRate, profile, result =>
             {
                 lock (recordingLock) if (ReferenceEquals(recorder, active)) recorder = null;
                 RecordingEnded?.Invoke(result);
@@ -151,61 +180,5 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
         try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
         catch (InvalidOperationException) { /* Already exited before Kill. */ }
         catch (System.ComponentModel.Win32Exception) when (process.HasExited) { }
-    }
-}
-
-public sealed record RecordingResult(string Path, long Frames, long Dropped, string? Error);
-
-internal sealed class Mp4Recorder
-{
-    private readonly Process process;
-    private readonly Channel<byte[]> pending = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(4)
-    { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.Wait });
-    private readonly Task worker;
-    private readonly CancellationTokenSource shutdown = new();
-    private long dropped;
-    public Mp4Recorder(string executable, string path, int fps, Action<RecordingResult> finished)
-    {
-        // Native LGPL MPEG-4 encoder: works without proprietary GPU drivers or
-        // a GPL x264 dependency. MP4 remains playable; H.264 MF can be added later.
-        // The bundled x64 build's SIMD BGRA-to-YUV path corrupts colors under
-        // Windows ARM x64 emulation. Use the portable conversion/encoder path;
-        // decoding and the live preview retain their normal CPU acceleration.
-        process = FfmpegVideoSession.CreateProcess(executable, ["-hide_banner","-loglevel","error","-cpuflags","0",
-            "-use_wallclock_as_timestamps","1","-f","rawvideo","-pixel_format","bgra","-video_size","1920x1080","-framerate",fps.ToString(),
-            "-i","pipe:0","-an","-c:v","mpeg4","-threads","2","-filter_threads","1","-q:v","2","-g",fps.ToString(),
-            "-pix_fmt","yuv420p","-fps_mode","vfr","-movflags","+faststart","-f","mp4",path]);
-        process.Start();
-        worker = Task.Run(async () =>
-        {
-            string? failure = null; long frames = 0;
-            var errors = FfmpegVideoSession.DrainErrorsAsync(process, line => failure = line);
-            try
-            {
-                await foreach (byte[] pixels in pending.Reader.ReadAllAsync(shutdown.Token).ConfigureAwait(false))
-                { await process.StandardInput.BaseStream.WriteAsync(pixels, shutdown.Token).ConfigureAwait(false); frames++; }
-                process.StandardInput.Close();
-                await process.WaitForExitAsync(shutdown.Token).ConfigureAwait(false);
-                if (process.ExitCode == 0 && frames > 0) failure = null;
-                else failure ??= "No frames were received or the encoder could not finalize the MP4.";
-            }
-            catch (Exception error)
-            {
-                failure = error.Message; pending.Writer.TryComplete(error);
-                FfmpegVideoSession.StopProcess(process);
-            }
-            finally
-            {
-                await errors.ConfigureAwait(false);
-                finished(new RecordingResult(path, frames, Interlocked.Read(ref dropped), failure));
-                process.Dispose(); shutdown.Dispose();
-            }
-        });
-    }
-    public void Append(byte[] pixels) { if (!pending.Writer.TryWrite(pixels)) Interlocked.Increment(ref dropped); }
-    public Task FinishAsync()
-    {
-        if (pending.Writer.TryComplete()) shutdown.CancelAfter(TimeSpan.FromSeconds(30));
-        return worker;
     }
 }

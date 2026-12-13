@@ -7,6 +7,8 @@
 #include <time.h>
 #include <unistd.h>
 #include <signal.h>
+#include <errno.h>
+#include <stdlib.h>
 
 // Text diagnostics are separate from the optional binary H.264 pipe.
 #define printf(...) fprintf(stderr, __VA_ARGS__)
@@ -571,6 +573,19 @@ static int listenForRNDISFrames(IOUSBInterfaceInterface300 **interface, UInt8 in
 }
 
 int main(int argc, const char *argv[]) {
+    // Mandatory identity for streaming: never open the first matching goggles.
+    uint64_t selectedID = 0;
+    if (argc == 4 && strcmp(argv[2], "--device-id") == 0) {
+        char *end = NULL;
+        errno = 0;
+        selectedID = strtoull(argv[3], &end, 10);
+        if (errno || !end || *end || !selectedID || argv[3][0] == '-') return 2;
+        argc = 2;
+    }
+    if (argc > 1 && !selectedID) {
+        fprintf(stderr, "Selecciona una interfaz concreta: --stream --device-id ID\n");
+        return 2;
+    }
     signal(SIGINT, requestStop);
     signal(SIGTERM, requestStop);
     signal(SIGPIPE, SIG_IGN);
@@ -601,6 +616,9 @@ int main(int argc, const char *argv[]) {
         const uint32_t vendor = unsignedProperty(service, CFSTR("idVendor"));
         const uint32_t product = unsignedProperty(service, CFSTR("idProduct"));
         const uint32_t number = unsignedProperty(service, CFSTR("bInterfaceNumber"));
+        uint64_t registryID = 0;
+        IORegistryEntryGetRegistryEntryID(service, &registryID);
+        if (selectedID && registryID != selectedID) { IOObjectRelease(service); continue; }
         if (vendor != kDJIVendorID || product != kGoggles3ProductID || number != kRNDISDataInterfaceNumber) {
             IOObjectRelease(service);
             continue;

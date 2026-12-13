@@ -2,7 +2,7 @@
 set -euo pipefail
 
 project_root="${0:A:h:h}"
-app_path="$project_root/outputs/mac-intel/Goggle 3 LiveView.app"
+app_path="$project_root/outputs/mac-intel/FPV Studio.app"
 
 cd "$project_root"
 build_flags=(-Xswiftc -file-prefix-map -Xswiftc "$project_root=/src" -Xcc "-ffile-prefix-map=$project_root=/src")
@@ -17,14 +17,16 @@ fi
 rm -rf "$app_path"
 mkdir -p "$app_path/Contents/MacOS"
 mkdir -p "$app_path/Contents/Resources/Licenses"
-cp "$bin_path/Goggles3Mac" "$app_path/Contents/MacOS/Goggle3LiveView"
+cp "$bin_path/Goggles3Mac" "$app_path/Contents/MacOS/FPVStudio"
 cp "$bin_path/goggles-rndis-probe" "$app_path/Contents/MacOS/goggles-rndis-probe"
 cp "third_party/ffmpeg/ffmpeg-intel" "$app_path/Contents/MacOS/g3-decoder"
 cp "third_party/ffmpeg/COPYING.LGPLv2.1" "$app_path/Contents/Resources/Licenses/FFmpeg-LGPL-2.1.txt"
-cp "THIRD_PARTY_NOTICES.md" "LICENSE" "$app_path/Contents/Resources/Licenses/"
-cp "assets/AppIcon.icns" "$app_path/Contents/Resources/AppIcon.icns"
+cp "THIRD_PARTY_NOTICES.md" "LICENSE" "LICENSE-MIT-legacy.txt" "LICENSING.md" "$app_path/Contents/Resources/Licenses/"
+cp "assets/FPVStudio.icns" "$app_path/Contents/Resources/AppIcon.icns"
+cp "assets/Modes.png" "$app_path/Contents/Resources/Modes.png"
+cp docs/assets/{studio,live,multi,sim}-icon.webp "$app_path/Contents/Resources/"
 cp "AppInfo.plist" "$app_path/Contents/Info.plist"
-strip -S "$app_path/Contents/MacOS/Goggle3LiveView" "$app_path/Contents/MacOS/goggles-rndis-probe"
+strip -S "$app_path/Contents/MacOS/FPVStudio" "$app_path/Contents/MacOS/goggles-rndis-probe"
 codesign --force --sign - "$app_path/Contents/MacOS/goggles-rndis-probe"
 codesign --force --sign - "$app_path/Contents/MacOS/g3-decoder"
 codesign --force --sign - "$app_path"

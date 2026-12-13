@@ -30,7 +30,7 @@ Menu names follow the [official DJI Goggles 3 manual](https://dl.djicdn.com/down
 ## Use
 
 - **Record / Stop:** saves a silent MP4 under your Videos directory → Goggle 3 LiveView. Wait for “Saved” before closing. Closing/disconnecting finalizes the recording.
-- **Fullscreen icon**, next to Record, or **F11:** fills the screen and hides controls/statistics. **Esc** returns. Aspect ratio is preserved; letterboxing is intentional.
+- **Fullscreen icon** or **F11:** fills the screen and hides controls/statistics. **Esc** returns. Aspect ratio is preserved; letterboxing is intentional.
 - **FPS:** frames decoded by this app. **1920 × 1080:** preview/recording size after scaling, not a claim about the original stream resolution. **Mb/s:** received video payload, not the aircraft radio-link bitrate.
 
 ## If no picture arrives

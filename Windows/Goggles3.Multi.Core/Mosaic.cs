@@ -34,7 +34,7 @@ public sealed class Mosaic
         long tick = now ?? Stopwatch.GetTimestamp();
         Sample?[] snapshot;
         lock (gate) snapshot = (Sample?[])latest.Clone();
-        byte[] canvas = new byte[FfmpegVideoSession.FrameSize];
+        byte[] canvas = GC.AllocateUninitializedArray<byte>(FfmpegVideoSession.FrameSize);
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(canvas.AsSpan());
         output.Fill(0xff000000);
         for (int slot = 0; slot < 4; slot++)
@@ -58,9 +58,9 @@ public sealed class MosaicRecording : IAsyncDisposable
     private readonly Mp4Recorder recorder;
     private readonly object disposeGate = new();
     private Task? shutdown;
-    public MosaicRecording(Mosaic mosaic, string encoder, string path, Action<RecordingResult> finished)
+    public MosaicRecording(Mosaic mosaic, string encoder, string path, Action<RecordingResult> finished, RecordingProfile profile = default)
     {
-        recorder = new Mp4Recorder(encoder, path, 30, result =>
+        recorder = new Mp4Recorder(path, 30, profile, result =>
         {
             lifetime.Cancel();
             finished(result);

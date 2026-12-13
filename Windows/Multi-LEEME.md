@@ -29,7 +29,7 @@ El USB debe aparecer como adaptador de red operativo en el Administrador de disp
 - Ambas grabaciones pueden funcionar a la vez. El rendimiento depende del procesador, el USB y el disco.
 - Los vídeos se guardan en **Vídeos / Goggle 3 LiveView Multi**.
 - Para la grabación y espera a **Guardado** antes de desconectar las gafas o cerrar la aplicación.
-- **⛶**, junto a Grabar, muestra el canal a pantalla completa sin controles. El botón de la barra inferior muestra el mosaico completo. **Esc** o **F11** permite salir.
+- **⛶** muestra el canal a pantalla completa sin controles. El mosaico también admite pantalla completa. **Esc** o **F11** permite salir.
 
 Si no llega imagen, desconecta ese canal, reinicia LiveView en esas gafas y vuelve a conectar. Cierra otros visores que estén usando las mismas gafas.
 

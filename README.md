@@ -1,8 +1,24 @@
-<p align="center"><img src="docs/assets/icon.png" width="112" alt="Goggle 3 LiveView icon"></p>
+<p align="center"><img src="docs/assets/studio-icon.webp" width="112" alt="FPV Studio"></p>
 
-# Goggle 3 LiveView
+# FPV Studio · Goggle 3 LiveView
 
-> **Official repository and releases** — Download Goggle 3 LiveView only from this repository's [official releases](https://github.com/knpuma/goggle-3-liveview/releases) or the [project website](https://knpuma.github.io/goggle-3-liveview/). Community forks are welcome under the MIT license, but their downloads, changes and support are maintained independently.
+> Download FPV Studio and earlier Goggle 3 LiveView versions from this repository's [official releases](https://github.com/knpuma/goggle-3-liveview/releases) or the [project website](https://knpuma.github.io/goggle-3-liveview/). Community forks of FPV Studio are welcome under the GNU AGPL v3, but their downloads, changes and support are maintained independently.
+
+## FPV Studio for Mac and Windows · 0.6.0
+
+FPV Studio updates the original viewer on macOS 14+ and Windows x64 and ARM64. It retains the Mac application identifier. **LiveView** and **Multi** share the same channels. Switching views or returning home keeps active recordings running. Record H.264 or H.265 MP4 files at three quality levels, take PNG snapshots or use clean output for OBS. Windows recording depends on the encoders available through Media Foundation.
+
+On Apple Silicon Macs, **SimView** includes the original 0.3.3 application unchanged. Disconnect all channels and wait for saving to finish before launching SimView. Its first stream installs a receiver on the goggles and may request macOS screen recording access. SimView is unavailable on Intel Macs and Windows.
+
+[**Mac universal**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Mac-Universal.dmg) · [**Windows x64**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-x64.zip) · [**Windows ARM64**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.0/FPV-Studio-Windows-arm64.zip) · [Release notes and checksums](https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.6.0)
+
+**Upgrading from LiveView or Multi?** Install FPV Studio manually once. Future releases can be downloaded from within FPV Studio. The Mac app is ad hoc signed and has not been notarized by Apple.
+
+[English guide](FPV-STUDIO.md) · [Guía en español](FPV-STUDIO.es.md) · [Windows setup](Windows/README.md) · [Windows en español](Windows/LEEME.md)
+
+![FPV Studio for Mac](docs/assets/studio-en.webp)
+
+## Standalone and earlier releases
 
 ### Your DJI Goggles 3 screen, on your computer.
 
@@ -87,13 +103,13 @@ Setting names follow the [official DJI manual](https://dl.djicdn.com/downloads/D
 
 **Connect / Disconnect** opens or closes the session. **Tutorial** shows setup instructions. **Record / Stop** saves a silent MP4 in Movies → Goggle 3 LiveView on Mac or Videos → Goggle 3 LiveView on Windows and Linux. Wait for saving to finish before quitting.
 
-The fullscreen icon is beside Record. **Esc** returns to the window; Windows and Linux also support **F11**. FPS, resolution and bitrate describe the video processed by the computer, not the aircraft radio link. Linux displays its scaled preview size, 1920×1080.
+**Esc** returns to the window; Windows and Linux also support **F11**. FPS, resolution and bitrate describe the video processed by the computer, not the aircraft radio link. Linux displays its scaled preview size, 1920×1080.
 
 If the app waits for video, disconnect, restart LiveView sharing on the goggles and reconnect. Close other apps using the goggles USB device. See the [help page](https://knpuma.github.io/goggle-3-liveview/#ayuda).
 
 ## Build from source
 
-macOS uses SwiftUI, IOKit and a separate FFmpeg decoder. Windows uses WPF/.NET and Microsoft’s RNDIS driver. Linux uses Avalonia/.NET, the kernel's RNDIS/USB network driver and system FFmpeg. The apps do not modify firmware, send flight commands or upload video.
+macOS uses SwiftUI, IOKit and a separate FFmpeg decoder. Windows uses WPF/.NET and Microsoft’s RNDIS driver. Linux uses Avalonia/.NET, the kernel's RNDIS/USB network driver and system FFmpeg. The LiveView and Multi viewers receive video locally. SimView is a separate sender with its own receiver setup.
 
 With Swift 6 and Apple developer tools:
 
@@ -101,10 +117,10 @@ With Swift 6 and Apple developer tools:
 swift build
 swift test
 zsh scripts/make-app.sh
-open "outputs/Goggle 3 LiveView.app"
+open "outputs/FPV Studio.app"
 ```
 
-For the original viewer on Intel Macs, use `zsh scripts/make-intel-dmg.sh`. This builds the app, USB receiver and FFmpeg for `x86_64`; the existing Apple Silicon scripts and downloads are unchanged.
+For a universal Mac DMG run `zsh scripts/make-universal.sh` on Apple Silicon. For Intel only run `zsh scripts/make-intel-dmg.sh`.
 
 [Windows build guide](Windows/README.md) · [Linux build guide](Linux/README.md#build) · [Multi project and build guide](Multi/README.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
@@ -116,7 +132,7 @@ Thanks to **Álvaro ([@alantoad](https://github.com/alantoad))** for his contrib
 
 ## License and support
 
-Project code is licensed under [MIT](LICENSE). Mac/Windows FFmpeg is distributed as a separate program under LGPL 2.1 or later, with matching source and license notices. Linux packages do not redistribute FFmpeg; they use the distribution's executable. .NET and UI components retain their own licenses.
+FPV Studio 0.6.0 is licensed under [GNU AGPL v3 only](LICENSE). See [scope, earlier MIT releases and source distribution](LICENSING.md). Mac/Windows FFmpeg is distributed as a separate program under LGPL 2.1 or later, with matching source and license notices. Linux packages do not redistribute FFmpeg; they use the distribution's executable. .NET and UI components retain their own licenses.
 
 Independent community project, not affiliated with or endorsed by DJI. DJI and Goggles are trademarks of their respective owners. Always use the goggles as your primary display when flying.
 

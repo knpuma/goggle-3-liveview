@@ -1,0 +1,26 @@
+<Project>
+  <!-- Both published project entry points now build the same application. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <RootNamespace>Goggles3.Multi.Windows</RootNamespace>
+    <AssemblyName>FPV Studio</AssemblyName>
+    <Product>FPV Studio</Product>
+    <Title>FPV Studio</Title>
+    <Version>0.6.0</Version>
+    <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
+    <ApplicationIcon>../../assets/FPVStudio.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="../Goggles3.Multi.Windows/App.xaml" Link="App.xaml"/>
+    <Compile Include="../Goggles3.Multi.Windows/*.cs" Link="%(Filename)%(Extension)" />
+    <ProjectReference Include="../Goggles3.Multi.Core/Goggles3.Multi.Core.csproj"/>
+    <Resource Include="../../assets/FPVStudio.png;../../assets/AppIcon.png;../../assets/Multi.png;../../assets/Modes.png;../../assets/SimIcon.png" Link="%(Filename)%(Extension)"/>
+    <Content Include="../scripts/Prepare-MultiUsb.ps1;../scripts/Prepare-Usb.ps1" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+</Project>

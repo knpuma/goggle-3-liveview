@@ -34,7 +34,7 @@ Setting names follow the [official DJI manual](https://dl.djicdn.com/downloads/D
 - **Record mosaic** saves all four panels as one 1920×1080 MP4 at approximately 30 fps. Panels without a signal remain black.
 - Individual and mosaic recording can run together; this increases system load.
 - Recordings have no audio and are saved in **Movies → Goggle 3 LiveView Multi** on Mac or **Videos → Goggle 3 LiveView Multi** on Windows. Click **Stop** and wait for confirmation that the file was saved.
-- The icon beside Record opens clean fullscreen. **Esc** returns to the window. Expanding a panel does not alter the recorded mosaic.
+- Fullscreen hides the controls. **Esc** returns to the window. Expanding a panel does not alter the recorded mosaic.
 
 **FPS** measures decoded frames per second, not the goggles display refresh rate. Hover over it for displayed FPS. Bitrate is received USB video throughput, not the drone radio link bitrate.
 

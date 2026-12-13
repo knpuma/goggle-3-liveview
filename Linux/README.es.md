@@ -28,7 +28,7 @@ Los menús siguen el [manual oficial de DJI](https://dl.djicdn.com/downloads/DJI
 ## Controles
 
 - **Grabar / Detener:** MP4 sin audio en Vídeos → Goggle 3 LiveView. Espera al mensaje de guardado. Desconectar o cerrar finaliza la grabación.
-- **Pantalla completa**, junto a Grabar, o **F11:** oculta controles y estadísticas. **Esc** vuelve a la ventana. Se conserva la proporción de imagen.
+- **Pantalla completa** o **F11:** oculta controles y estadísticas. **Esc** vuelve a la ventana. Se conserva la proporción de imagen.
 - FPS mide fotogramas decodificados; 1920 × 1080 es el tamaño de vista/grabación tras escalar, no necesariamente la resolución de origen. Mb/s mide vídeo recibido, no el enlace de radio.
 
 ## Si no conecta

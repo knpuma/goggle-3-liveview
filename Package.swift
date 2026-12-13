@@ -11,6 +11,9 @@ let package = Package(
     ],
     targets: [
         .target(name: "GogglesUSBSupport"),
+        .target(name: "MultiCore", path: "Multi/Sources/MultiCore"),
+        .testTarget(name: "MultiCoreTests", dependencies: ["MultiCore"], path: "Multi/Tests/MultiCoreTests"),
+        .testTarget(name: "LiveViewTests", dependencies: ["Goggles3Mac"]),
         .executableTarget(
             name: "GogglesUSB",
             dependencies: ["GogglesUSBSupport"]
@@ -24,7 +27,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "Goggles3Mac",
-            dependencies: ["GogglesUSBSupport"]
+            dependencies: ["GogglesUSBSupport", "MultiCore"]
         ),
         .testTarget(
             name: "GogglesUSBSupportTests",

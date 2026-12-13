@@ -29,7 +29,7 @@ The USB connection must appear as a working network adapter in Windows Device Ma
 - Both recording modes can run together. Recording performance depends on CPU speed, USB bandwidth and disk speed.
 - Files are saved in **Videos / Goggle 3 LiveView Multi**.
 - Stop recording and wait for **Saved** before unplugging devices or closing the app.
-- **⛶** beside Record shows a clean fullscreen view without controls. The bottom toolbar's fullscreen button shows the full mosaic. Press **Esc** or **F11** to leave fullscreen.
+- **⛶** shows a clean fullscreen view without controls. The mosaic also supports fullscreen. Press **Esc** or **F11** to leave fullscreen.
 
 If video does not arrive, disconnect the affected channel, restart LiveView sharing on those goggles, then reconnect. Close any other viewer using the same goggles.
 
