@@ -55,7 +55,7 @@ final class USBVideoStream: @unchecked Sendable {
             return url
         }.value
     }
-    var onFrame: (@Sendable (CGImage) -> Void)?
+    var onFrame: (@Sendable (CGImage, CFData?) -> Void)?
     var onLog: (@Sendable (String) -> Void)?
     var onBitrate: (@Sendable (Double) -> Void)?
     var onDecodedFPS: (@Sendable (Int) -> Void)?
@@ -110,7 +110,7 @@ final class USBVideoStream: @unchecked Sendable {
             captureFrames = 0
         }
         active?.append(image, capturedAt: now)
-        onFrame?(image)
+        onFrame?(image, nil)
     }
 
     func start() throws {
@@ -249,42 +249,52 @@ final class USBVideoStream: @unchecked Sendable {
         if statsBuffer.count > 8192 { statsBuffer = String(statsBuffer.suffix(8192)) }
     }
 
+    // Fill one allocation across partial pipe reads. The image provider and any
+    // asynchronous recorder keep that immutable allocation alive independently.
+    static func readFrame(_ reader: FileHandle, size: Int) -> NSData? {
+        guard size > 0, let buffer = malloc(size) else { return nil }
+        var offset = 0
+        while offset < size {
+            let count = Darwin.read(reader.fileDescriptor, buffer.advanced(by: offset), size - offset)
+            if count < 0 && errno == EINTR { continue }
+            guard count > 0 else {
+                free(buffer)
+                return nil
+            }
+            offset += count
+        }
+        return NSData(bytesNoCopy: buffer, length: size, freeWhenDone: true)
+    }
+
     private func readFrames() {
         var frameCount = 0
         var measuredAt = ProcessInfo.processInfo.systemUptime
         let frameSize = width * height * 4
-        var bytes = Data()
-        bytes.reserveCapacity(frameSize)
+        let reader = rawVideo.fileHandleForReading
         while true {
             let received = autoreleasepool { () -> Bool in
-                let count = frameSize - bytes.count
-                guard let chunk = try? rawVideo.fileHandleForReading.read(upToCount: count), !chunk.isEmpty else { return false }
-                bytes.append(chunk)
-                if bytes.count == frameSize {
-                    frameCount += 1
-                    let now = ProcessInfo.processInfo.systemUptime
-                    if now - measuredAt >= 1 {
-                        onDecodedFPS?(Int((Double(frameCount) / (now - measuredAt)).rounded()))
-                        frameCount = 0
-                        measuredAt = now
-                    }
-                    lock.lock()
-                    let activeRecorder = recorder
-                    lock.unlock()
-                    activeRecorder?.append(bytes)
-                    // The provider retains its immutable frame data until AppKit
-                    // releases the image; the next frame uses a new buffer.
-                    if let provider = CGDataProvider(data: bytes as CFData),
-                        let image = CGImage(
-                            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
-                            bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue).union(.byteOrder32Little),
-                            provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-                    {
-                        onFrame?(image)
-                    }
-                    bytes = Data()
-                    bytes.reserveCapacity(frameSize)
+                guard let storage = Self.readFrame(reader, size: frameSize) else { return false }
+                frameCount += 1
+                let now = ProcessInfo.processInfo.systemUptime
+                if now - measuredAt >= 1 {
+                    onDecodedFPS?(Int((Double(frameCount) / (now - measuredAt)).rounded()))
+                    frameCount = 0
+                    measuredAt = now
+                }
+                lock.lock()
+                let activeRecorder = recorder
+                lock.unlock()
+                activeRecorder?.append(Data(referencing: storage))
+                // The provider retains its immutable frame data until AppKit
+                // releases the image; the next frame uses a new buffer.
+                if let provider = CGDataProvider(data: storage),
+                    let image = CGImage(
+                        width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                        bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue).union(.byteOrder32Little),
+                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+                {
+                    onFrame?(image, storage)
                 }
                 return true
             }

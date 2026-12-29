@@ -3,14 +3,19 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+# The synthetic decoder is available only in the debug app. Use the same
+# optimized Rust object as the shipping build.
+tiles="mac-$(uname -m)"
+zsh scripts/build-tiles.sh "$tiles"
+test_flags=(-c debug -Xswiftc -DFPV_RUST -Xlinker "$PWD/work/tiles/$tiles/tiles.o" --no-parallel)
 for n in 1 2 3 4; do
   ffmpeg -v error -f lavfi -i "testsrc2=size=1920x1080:rate=30" -vf "hue=h=$((n * 70))" \
     -t 5 -c:v libx264 -preset veryfast -tune zerolatency -b:v 12M -maxrate 13M -bufsize 12M \
     -g 30 -f h264 "$tmp/channel-$n.h264"
 done
-LIVEVIEW_TEST_DIR="$tmp" STUDIO_MOSAIC_TEST=1 swift test --no-parallel --filter measureFullHDMosaic
+LIVEVIEW_TEST_DIR="$tmp" STUDIO_MOSAIC_TEST=1 swift test "${test_flags[@]}" --filter measureFullHDMosaic
 mkdir "$tmp/pal"
-LIVEVIEW_TEST_DIR="$tmp/pal" STUDIO_PAL_TEST=1 swift test --no-parallel --filter measureFourPALInputs
+LIVEVIEW_TEST_DIR="$tmp/pal" STUDIO_PAL_TEST=1 swift test "${test_flags[@]}" --skip-build --filter measureFourPALInputs
 python3 - "$tmp" <<'PY'
 import json
 from pathlib import Path

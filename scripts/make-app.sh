@@ -5,8 +5,10 @@ project_root="${0:A:h:h}"
 app_path="$project_root/outputs/FPV Studio.app"
 
 cd "$project_root"
+tiles="mac-$(uname -m)"
+zsh scripts/build-tiles.sh "$tiles"
 build_flags=(-Xswiftc -file-prefix-map -Xswiftc "$project_root=/src" -Xcc "-ffile-prefix-map=$project_root=/src")
-swift build -c release --product Goggles3Mac "${build_flags[@]}"
+swift build -c release --product Goggles3Mac -Xswiftc -DFPV_RUST -Xlinker "$PWD/work/tiles/$tiles/tiles.o" "${build_flags[@]}"
 swift build -c release --product goggles-rndis-probe "${build_flags[@]}"
 if [[ ! -x "$project_root/third_party/ffmpeg/ffmpeg" ]]; then
   zsh "$project_root/scripts/build-decoder.sh"

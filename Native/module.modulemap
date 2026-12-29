@@ -1,0 +1,4 @@
+module StudioPixels {
+    header "tiles.h"
+    export *
+}

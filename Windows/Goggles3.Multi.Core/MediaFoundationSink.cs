@@ -8,7 +8,7 @@ namespace Goggles3.Core;
 internal sealed class MediaFoundationSink : IVideoSink
 {
     private const int Width = FfmpegVideoSession.Width, Height = FfmpegVideoSession.Height;
-    private readonly byte[] converted = new byte[Width * Height * 3 / 2];
+    private const int FrameBytes = Width * Height * 3 / 2;
     private IMFSinkWriter? writer;
     private int stream;
     private bool started, initialized;
@@ -88,14 +88,13 @@ internal sealed class MediaFoundationSink : IVideoSink
 
     public void Write(byte[] pixels, long timestamp, long duration)
     {
-        Nv12.Convert(pixels, converted, Width, Height);
-        MFCreateMemoryBuffer(converted.Length, out var buffer);
+        MFCreateMemoryBuffer(FrameBytes, out var buffer);
         try
         {
-            buffer.Lock(out var address, out _, out _);
-            try { Marshal.Copy(converted, 0, address, converted.Length); }
+            buffer.Lock(out var address, out int capacity, out _);
+            try { Nv12.WriteLocked(pixels, address, capacity, Width, Height); }
             finally { buffer.Unlock(); }
-            buffer.SetCurrentLength(converted.Length);
+            buffer.SetCurrentLength(FrameBytes);
 
             MFCreateSample(out var sample);
             try

@@ -125,7 +125,7 @@ From the repository root with the .NET 10 SDK, choose the desired target. The Po
 .\Windows\scripts\Publish.ps1 -Runtime win-arm64
 ```
 
-On macOS, use the cross-build scripts.
+Both packaging methods require [Rust targets and LLVM lld-link](../Native/README.md). On macOS, use the cross-build scripts.
 
 ```sh
 dotnet test Windows/Goggles3.Multi.Tests -c Release

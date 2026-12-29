@@ -8,6 +8,14 @@ dotnet test (Join-Path $project 'Windows/Goggles3.Multi.Tests') -c Release
 if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 dotnet publish (Join-Path $project 'Windows/Goggles3.Windows') -c Release -r $Runtime --self-contained true -p:DebugType=None -o $Output
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+$target = if ($architecture -eq 'arm64') { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
+$object = Join-Path $project "work/tiles/$Runtime/tiles.o"
+New-Item -ItemType Directory -Force (Split-Path $object) | Out-Null
+rustc --edition=2024 --target $target --crate-type=lib --emit=obj -C opt-level=3 -C panic=abort -C codegen-units=1 (Join-Path $project 'Native/tiles.rs') -o $object
+if ($LASTEXITCODE -ne 0) { throw 'Tile compilation failed.' }
+$dll = Join-Path $Output 'StudioPixels.dll'
+lld-link /dll /noentry /nodefaultlib /brepro /export:fpv_tile "/out:$dll" "/implib:$object.lib" $object
+if ($LASTEXITCODE -ne 0) { throw 'Tile linking failed.' }
 Copy-Item (Join-Path $project "Windows/third_party/ffmpeg-$architecture/ffmpeg.exe") $Output
 Copy-Item (Join-Path $project 'LICENSE') $Output
 Copy-Item (Join-Path $project "LICENSE-MIT-legacy.txt") $Output

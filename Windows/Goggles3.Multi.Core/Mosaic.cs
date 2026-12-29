@@ -52,15 +52,19 @@ public sealed class Mosaic
         return pixels;
     }
 
-    internal void RenderInto(byte[] canvas, long? now = null)
+    internal int RenderInto(byte[] canvas, long? now = null, bool useNative = true)
     {
+        int visible = 0;
         var snapshot = new VideoFrame?[4];
         lock (gate)
         {
             long tick = now ?? Stopwatch.GetTimestamp();
             for (int i = 0; i < snapshot.Length; i++)
                 if (latest[i] is { } sample && Fresh(sample.Timestamp, tick))
+                {
                     snapshot[i] = sample.Image.Retain();
+                    visible++;
+                }
         }
         try
         {
@@ -68,6 +72,7 @@ public sealed class Mosaic
             for (int slot = 0; slot < snapshot.Length; slot++)
             {
                 var image = snapshot[slot];
+                if (useNative && image != null && StudioPixels.TryDraw(image.Pixels, canvas, slot)) continue;
                 int x0 = slot % 2 * 960, y0 = slot / 2 * 540;
                 var source = MemoryMarshal.Cast<byte, ulong>(image == null ? Span<byte>.Empty : image.Pixels.AsSpan());
                 for (int y = 0; y < 540; y++)
@@ -95,6 +100,7 @@ public sealed class Mosaic
             }
         }
         finally { foreach (var image in snapshot) image?.Dispose(); }
+        return visible;
     }
 }
 
@@ -115,13 +121,16 @@ public sealed class MosaicRecording : IAsyncDisposable
         worker = Task.Run(async () =>
         {
             var pool = new VideoFramePool();
+            var choice = StudioPixels.Available ? new TileChoice() : null;
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1.0 / 30));
             try
             {
                 while (await timer.WaitForNextTickAsync(lifetime.Token).ConfigureAwait(false))
                 {
                     using var frame = pool.Rent();
-                    mosaic.RenderInto(frame.Pixels);
+                    long start = choice?.Measuring == true ? Stopwatch.GetTimestamp() : 0;
+                    int visible = mosaic.RenderInto(frame.Pixels, useNative: choice?.UseNative == true);
+                    if (choice?.Measuring == true) choice.Observe(visible, Stopwatch.GetTimestamp() - start);
                     recorder.AppendFrame(frame);
                 }
             }

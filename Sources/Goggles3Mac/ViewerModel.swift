@@ -159,8 +159,8 @@ final class ViewerModel: ObservableObject, Identifiable {
         let delivery = LatestFrame<CGImage>()
         let mosaic = self.mosaic
         let channel = id
-        session.onFrame = { [weak self] frame in
-            mosaic?.update(channel, token: token, image: frame)
+        session.onFrame = { [weak self] frame, storage in
+            mosaic?.update(channel, token: token, image: frame, storage: storage)
             let send = delivery.offer(frame)
             meter.frame(omitted: !send)
             guard send else { return }

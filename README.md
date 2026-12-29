@@ -51,7 +51,7 @@ If the app waits for video, disconnect, restart LiveView sharing on the goggles 
 
 macOS uses SwiftUI, IOKit, AVFoundation, Network and a separate FFmpeg decoder. Windows uses WPF/.NET, Media Foundation and Microsoft’s RNDIS driver. The LiveView and Multi viewers receive video locally. SimView is a separate sender with its own receiver setup.
 
-With Swift 6 and Apple developer tools:
+Packaging requires Swift 6, Apple developer tools and [Rust for the native video module](Native/README.md).
 
 ```sh
 swift build

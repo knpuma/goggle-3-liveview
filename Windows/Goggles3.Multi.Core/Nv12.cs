@@ -8,6 +8,16 @@ namespace Goggles3.Core;
 // so the MFT cannot interpret RGB scan lines as a bottom-up Windows bitmap.
 internal static class Nv12
 {
+    // The MF buffer must remain locked for this synchronous call. The unmanaged
+    // span is scoped here and never stored or handed to a background task.
+    internal static unsafe void WriteLocked(ReadOnlySpan<byte> bgra, nint address, int capacity, int width, int height)
+    {
+        int length = checked(width * height * 3 / 2);
+        if (address == 0 || capacity < length || width <= 0 || height <= 0)
+            throw new ArgumentException("Invalid encoder buffer.");
+        Convert(bgra, new Span<byte>((void*)address, length), width, height);
+    }
+
     internal static void Convert(ReadOnlySpan<byte> bgra, Span<byte> destination, int width, int height)
     {
         if (width <= 0 || height <= 0 || (width & 1) != 0 || (height & 1) != 0)

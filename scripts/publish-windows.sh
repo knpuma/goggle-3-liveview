@@ -8,12 +8,14 @@ dotnet_command="${GOGGLES_DOTNET:-$PWD/work/microsoft-dotnet/dotnet}"
 mkdir -p outputs work
 stage="$(mktemp -d "$PWD/work/win.XXXXXXXX")"
 trap 'rm -rf "$stage"' EXIT
+zsh scripts/build-tiles.sh "win-$architecture"
 base="FPV-Studio-Windows-$architecture"
 output="$stage/$base"
 "$dotnet_command" publish Windows/Goggles3.Windows -c Release -r "win-$architecture" --self-contained true \
   -p:PublishSingleFile=false -p:DebugType=None -o "$output"
 version="$(sed -n 's|.*<RuntimeFrameworkVersion>\(.*\)</RuntimeFrameworkVersion>.*|\1|p' Windows/Studio.props)"
 mkdir -p "$output/Licenses"
+cp "work/tiles/win-$architecture/StudioPixels.dll" "$output/"
 cp "Windows/third_party/ffmpeg-$architecture/ffmpeg.exe" "$output/"
 cp "Windows/third_party/ffmpeg-$architecture/COPYING.LGPLv2.1" "$output/Licenses/"
 cp LICENSE LICENSE-MIT-legacy.txt LICENSING.md Windows/README.md Windows/LEEME.md "$output/"

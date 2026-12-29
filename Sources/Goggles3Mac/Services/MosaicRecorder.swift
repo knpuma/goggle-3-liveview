@@ -1,6 +1,9 @@
 import CoreGraphics
 import CoreText
 import Foundation
+#if FPV_RUST
+import StudioPixels
+#endif
 
 /// Composite independent latest frames, not a screen capture. Fullscreen and
 /// window visibility never change the 2x2 recorded layout. Missing/stale feeds
@@ -9,6 +12,7 @@ final class MosaicRecorder: @unchecked Sendable {
     private struct Feed {
         var token = UUID()
         var image: CGImage?
+        var storage: CFData?
         var updated = 0.0
         var demo = false
         var input = "USB"
@@ -26,11 +30,12 @@ final class MosaicRecorder: @unchecked Sendable {
         defer { lock.unlock() }
         feeds[index] = Feed(token: token, image: nil, updated: 0, demo: demo, input: input)
     }
-    func update(_ index: Int, token: UUID, image: CGImage) {
+    func update(_ index: Int, token: UUID, image: CGImage, storage: CFData?) {
         lock.lock()
         defer { lock.unlock() }
         guard feeds[index].token == token else { return }
         feeds[index].image = image
+        feeds[index].storage = storage
         feeds[index].updated = ProcessInfo.processInfo.systemUptime
     }
     func start(url: URL, onEnd: @escaping @Sendable (URL, String?) -> Void) throws {
@@ -66,9 +71,22 @@ final class MosaicRecorder: @unchecked Sendable {
         return line
     }
 
-    // Only immutable image references and Core Text lines cross to the encoder queue.
+    // The decoder and CGImage share immutable BGRA storage until the snapshot is released.
     struct Snapshot: @unchecked Sendable {
-        let tiles: [(image: CGImage?, title: CTLine)]
+        let tiles: [(image: CGImage?, storage: CFData?, title: CTLine)]
+
+        func writeTile(_ storage: CFData?, index: Int, context: CGContext) -> Bool {
+            #if FPV_RUST
+            guard let storage, context.width == 1920, context.height == 1080,
+                  context.bitsPerPixel == 32, context.bitmapInfo.rawValue == CameraFrame.flags,
+                  let dst = context.data else { return false }
+            return fpv_tile(CFDataGetBytePtr(storage), CFDataGetLength(storage),
+                            dst.assumingMemoryBound(to: UInt8.self), context.bytesPerRow * context.height,
+                            context.bytesPerRow, UInt32(index), 1) == 1
+            #else
+            return false
+            #endif
+        }
 
         func draw(in context: CGContext) {
             // Bilinear sampling uses all four source pixels for a 2:1 reduction.
@@ -80,12 +98,17 @@ final class MosaicRecorder: @unchecked Sendable {
                 let y = CGFloat(1 - index / 2) * 540
                 let bounds = CGRect(x: x, y: y, width: 960, height: 540)
                 if let image = tile.image {
-                    let rect = CameraFrame.fit(image, in: bounds)
-                    if rect != bounds {
-                        context.setFillColor(black)
-                        context.fill(bounds)
+                    // UVC frames can have arbitrary stride and pixel aspect ratio.
+                    // Keep the aspect-fit renderer for those and for non-HD inputs.
+                    if image.width != 1920 || image.height != 1080 ||
+                        !writeTile(tile.storage, index: index, context: context) {
+                        let rect = CameraFrame.fit(image, in: bounds)
+                        if rect != bounds {
+                            context.setFillColor(black)
+                            context.fill(bounds)
+                        }
+                        context.draw(image, in: rect)
                     }
-                    context.draw(image, in: rect)
                 } else {
                     context.setFillColor(black)
                     context.fill(bounds)
@@ -105,7 +128,7 @@ final class MosaicRecorder: @unchecked Sendable {
         let tiles = snapshot.enumerated().map { index, feed in
             let image = now - feed.updated < 3 ? feed.image : nil
             let status = image == nil ? offlineLabel : (feed.demo ? "DEMO · NOT USB" : feed.input)
-            return (image, title("\(channelLabel) \(index + 1) · \(status)"))
+            return (image, image == nil ? nil : feed.storage, title("\(channelLabel) \(index + 1) · \(status)"))
         }
         recorder.appendMosaic(Snapshot(tiles: tiles), capturedAt: now)
     }
