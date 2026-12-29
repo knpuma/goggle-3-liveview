@@ -343,7 +343,7 @@ struct ChannelView: View {
             }
             if !single {
                 if case .walksnail(let config) = slot.source {
-                    Text("Wi-Fi · " + config.interface).tag(slot.source)
+                    Text("Wi-Fi · " + config.interface + (config.port == 554 ? "" : " · \(config.port)")).tag(slot.source)
                 }
                 Divider()
                 Text(slot.source?.isWiFi == true ? tr("Editar Wi-Fi…", "Edit Wi-Fi…") : "Walksnail Goggles X · Wi-Fi…")

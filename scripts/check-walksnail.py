@@ -54,11 +54,24 @@ def simulate(server, index, stopped):
 
 with tempfile.TemporaryDirectory() as root:
     servers, stopped = [], set()
-    for channel in range(4):
-        listener = socket.socket()
-        listener.bind(('127.0.0.1', 0))
-        listener.listen()
-        servers.append(listener)
+    # Reserve four consecutive ports to simulate one router on a private network.
+    for attempt in range(50):
+        try:
+            for channel in range(4):
+                listener = socket.socket()
+                servers.append(listener)
+                listener.bind(('127.0.0.1', base + channel if channel else 0))
+                listener.listen()
+                if channel == 0:
+                    base = listener.getsockname()[1]
+            break
+        except (OSError, OverflowError):
+            for listener in servers:
+                listener.close()
+            servers.clear()
+    else:
+        raise RuntimeError("Could not reserve four consecutive loopback ports")
+    for channel, listener in enumerate(servers):
         threading.Thread(target=simulate, args=(listener, channel, stopped), daemon=True).start()
     ports = ','.join(str(s.getsockname()[1]) for s in servers)
     subprocess.run(['swift', 'test', '--no-parallel', '--filter', 'fourWiFiSessions'], check=True,

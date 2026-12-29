@@ -292,6 +292,53 @@ final class MultiModel: ObservableObject {
                 "Esa fuente ya está asignada.", "Each input can only be assigned to one channel.")
         }
     }
+    enum RouterIssue: Error {
+        case invalidRange, occupied(Int), duplicate(Int)
+
+        var hint: String {
+            switch self {
+            case .invalidRange:
+                tr("Revisa la IPv4 privada y el rango de puertos.", "Check the private IPv4 address and port range.")
+            case .occupied(let n):
+                tr("Libera el canal \(n) o elige menos pilotos.", "Free channel \(n) or select fewer pilots.")
+            case .duplicate(let port):
+                tr("El puerto \(port) ya está asignado en esta conexión.", "Port \(port) is already assigned on this connection.")
+            }
+        }
+    }
+
+    // Validate a copy so a collision in the last channel leaves every pilot untouched.
+    func routerPlan(_ first: WalksnailEndpoint, from index: Int, count: Int) -> Result<SlotAssignments, RouterIssue> {
+        guard layout == .multi, first.isValid, (2...SlotAssignments.capacity).contains(count),
+              slots.indices.contains(index), index + count <= slots.count,
+              Int(first.port) + count - 1 <= Int(UInt16.max) else { return .failure(.invalidRange) }
+        var plan = assignments
+        for offset in 0..<count {
+            let channel = slots[index + offset]
+            guard channel.source == nil, !channel.running, !channel.recording, !channel.finalizingRecording else {
+                return .failure(.occupied(channel.id + 1))
+            }
+            let port = first.port + UInt16(offset)
+            let endpoint = WalksnailEndpoint(interface: first.interface, address: first.address, port: port)
+            do { try plan.assign(.walksnail(endpoint), to: channel.id) }
+            catch { return .failure(.duplicate(Int(port))) }
+        }
+        return .success(plan)
+    }
+
+    @discardableResult
+    func assignRouter(_ first: WalksnailEndpoint, from index: Int, count: Int) -> Bool {
+        guard case .success(let plan) = routerPlan(first, from: index, count: count) else { return false }
+        assignments = plan
+        for channel in slots[index..<(index + count)] {
+            channel.source = plan.sources[channel.id]
+            channel.clearLostSignal()
+            channel.status = ""
+        }
+        objectWillChange.send()
+        return true
+    }
+
     func available(_ source: InputSelection, slot: Int) -> Bool {
         assignments.available(source, for: slot)
     }

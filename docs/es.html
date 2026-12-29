@@ -33,7 +33,7 @@
     <div class="hero">
       <div class="art aircraft" aria-hidden="true"></div>
       <div>
-        <span class="eyebrow">v0.7.1 · MAC Y WINDOWS</span>
+        <span class="eyebrow">v0.7.2 · MAC Y WINDOWS</span>
         <h1 id="intro-title">FPV <em>Studio</em></h1>
         <p class="brief">Combina DJI, Walksnail y vídeo analógico en un mismo mosaico. Sigue a cuatro pilotos, graba la carrera y prepara la señal para OBS.</p>
         <div class="actions">
@@ -68,18 +68,18 @@
   </section>
   <section class="shell preview" id="studio" aria-labelledby="studio-title">
     <div>
-      <span class="eyebrow">FPV STUDIO · v0.7.1</span>
+      <span class="eyebrow">FPV STUDIO · v0.7.2</span>
       <h2 id="studio-title">Descargas gratuitas</h2>
-      <p><strong>Nuevo en 0.7.1</strong> · Multi incorpora capturadoras UVC de HDMI y AV/CVBS, Wi-Fi experimental para Goggles X y nombres de piloto para OBS.</p>
+      <p><strong>Nuevo en 0.7.2</strong> · Asigna de dos a cuatro pilotos Walksnail de una vez si tu router ya entrega sus señales en puertos consecutivos. Revisa los nombres y los puertos antes de conectar.</p>
       <div class="studio-downloads" id="descargar">
-        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.1/FPV-Studio-Mac-Universal.dmg"><span><strong>Mac Universal</strong><small>Intel · Apple Silicon · macOS 14+</small></span><b>DMG ↓</b></a>
-        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.1/FPV-Studio-Windows-x64.zip"><span><strong>Windows x64</strong><small>Intel · AMD · Windows 11</small></span><b>ZIP ↓</b></a>
-        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.1/FPV-Studio-Windows-arm64.zip"><span><strong>Windows ARM64</strong><small>ARM · Windows 11</small></span><b>ZIP ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Mac-Universal.dmg"><span><strong>Mac Universal</strong><small>Intel · Apple Silicon · macOS 14+</small></span><b>DMG ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-x64.zip"><span><strong>Windows x64</strong><small>Intel · AMD · Windows 11</small></span><b>ZIP ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-arm64.zip"><span><strong>Windows ARM64</strong><small>ARM · Windows 11</small></span><b>ZIP ↓</b></a>
       </div>
       <p>Graba en MP4 con H.264 o H.265 si el equipo admite HEVC. Consulta tiempos en directo y repite hasta 30 segundos de vídeo de las entradas DJI por USB.</p>
       <p class="note"><a href="#configurar">Entradas de Multi</a> · <a href="#walksnail">Goggles X por Wi-Fi</a> · <a href="#obs">Rótulos para OBS</a></p>
       <p class="note">Si ya tienes FPV Studio, pulsa <strong>Actualizar</strong> en Inicio. La primera actualización desde LiveView o Multi requiere instalación manual. La app de Mac tiene firma local y carece de notarización de Apple.</p>
-      <p class="note"><a href="https://github.com/knpuma/goggle-3-liveview/blob/v0.7.1/FPV-STUDIO.es.md">Guía de FPV Studio</a> · <a href="https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.7.1">Novedades y SHA-256</a></p>
+      <p class="note"><a href="https://github.com/knpuma/goggle-3-liveview/blob/v0.7.2/FPV-STUDIO.es.md">Guía de FPV Studio</a> · <a href="https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.7.2">Novedades y SHA-256</a></p>
     </div>
     <figure>
       <a href="assets/studio-es.webp"><img src="assets/studio-es.webp" alt="Selector de LiveView, Multi y SimView en la pantalla de inicio de FPV Studio para Mac" width="2360" height="1440" loading="lazy"></a>
@@ -110,6 +110,8 @@
         <p>En el panel del piloto, elige <strong>Walksnail Goggles X · Wi-Fi…</strong> en Mac o <strong>Walksnail X · Wi-Fi…</strong> en Windows. Selecciona el <strong>Adaptador de red</strong> que acabas de conectar y comprueba la dirección.</p>
         <p class="menu-path">IPv4 privada <strong>192.168.42.1</strong> · Puerto <strong>554</strong><br>Asignar <span>›</span> Conectar</p>
         <p><strong>Varias gafas a la vez.</strong> Usa un adaptador Wi-Fi por cada conexión directa. Conecta cada uno a la red de sus gafas y selecciónalo en su panel. También puedes usar puentes con NAT que asignen a cada señal una combinación distinta de IP y puerto en tu red privada.</p>
+        <p><strong>Router · varios pilotos.</strong> Si ya recibes cada señal en una IP común y puertos consecutivos, abre el primer canal libre, elige el adaptador de la red privada, la IP, el primer puerto y el número de pilotos. Por ejemplo, con cuatro pilotos y el puerto 8551 se asignan los puertos 8551 a 8554. Comprueba la vista previa y pulsa <strong>Asignar</strong>. Después inicia el vídeo. Se necesitan canales libres consecutivos. <a href="assets/studio-router-es.webp">Ver ejemplo en Mac ↗</a></p>
+        <p class="note">FPV Studio solo asigna las entradas. El router debe tener una conexión independiente a cada red de gafas y reenviar cada señal. El modo repetidor habitual puede ser insuficiente.</p>
         <p class="note">La recepción RTSP por TCP en H.264 es experimental. Falta validarla con gafas reales. Prueba el montaje antes de la carrera.</p>
       </div></li>
       <li><span class="step">03</span><div>

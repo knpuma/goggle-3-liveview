@@ -40,10 +40,9 @@ import Testing
     let model = MultiModel(preferences: prefs)
     model.layout = .multi
     defer { model.stopAll() }
-    for i in 0..<4 {
-        let port = try #require(UInt16(ports[i]))
-        model.select(.walksnail(.init(interface: "lo0", address: "127.0.0.1", port: port)), slot: i)
-    }
+    let first = WalksnailEndpoint(interface: "lo0", address: "127.0.0.1", port: try #require(UInt16(ports[0])))
+    try #require(model.assignRouter(first, from: 0, count: 4))
+    #expect(!model.slots.contains { $0.running })
     model.startAll()
     for _ in 0..<150 {
         if model.slots.allSatisfy({ $0.image != nil && $0.bitrate > 0 }) { break }
@@ -63,4 +62,41 @@ import Testing
     }
     #expect(!model.finalizing)
     try await Task.sleep(for: .milliseconds(250))
+}
+
+@Test @MainActor func routerAssignmentsAreAtomic() throws {
+    let model = MultiModel()
+    func address(_ port: UInt16) -> WalksnailEndpoint {
+        WalksnailEndpoint(interface: "en0", address: "192.168.10.1", port: port)
+    }
+    let first = address(8551)
+    model.layout = .single
+    #expect(!model.assignRouter(first, from: 0, count: 2))
+    model.layout = .multi
+    for (start, count) in [(-1, 2), (0, 0), (0, 1), (0, 5), (1, 4), (3, 2), (4, 2)] {
+        #expect(!model.assignRouter(first, from: start, count: count))
+    }
+    for value in [address(0), address(65533), WalksnailEndpoint(interface: "en0", address: "8.8.8.8")] {
+        #expect(!model.assignRouter(value, from: 0, count: 4))
+    }
+    _ = try model.routerPlan(first, from: 0, count: 4).get()
+    model.select(.capture("test"), slot: 3)
+    #expect(!model.assignRouter(first, from: 0, count: 4))
+    #expect(model.slots.map(\.source) == [nil, nil, nil, .capture("test")])
+    model.select(nil, slot: 3)
+    for busy in [\ViewerModel.running, \ViewerModel.recording, \ViewerModel.finalizingRecording] {
+        model.slots[2][keyPath: busy] = true
+        #expect(!model.assignRouter(first, from: 0, count: 4))
+        model.slots[2][keyPath: busy] = false
+    }
+    model.select(.walksnail(address(8553)), slot: 0)
+    #expect(!model.assignRouter(first, from: 1, count: 3))
+    #expect(model.slots.dropFirst().allSatisfy { $0.source == nil })
+    #expect(model.available(.walksnail(first), slot: 0))
+    model.select(.usb(10), slot: 0)
+    #expect(!model.assignRouter(first, from: 0, count: 2))
+    #expect(model.assignRouter(address(65533), from: 1, count: 3))
+    #expect(model.slots.map(\.source) == [.usb(10), .walksnail(address(65533)), .walksnail(address(65534)), .walksnail(address(65535))])
+    #expect(!model.slots.contains { $0.running })
+    #expect(!model.available(.walksnail(address(65535)), slot: 0))
 }

@@ -1,4 +1,4 @@
-# FPV Studio 0.7.1 for Windows
+# FPV Studio 0.7.2 for Windows
 
 [Español](LEEME.md) · [Visual USB guide](https://knpuma.github.io/goggle-3-liveview/#configurar) · [Official releases](https://github.com/knpuma/goggle-3-liveview/releases)
 
@@ -33,13 +33,22 @@ Windows Media Foundation must deliver progressive RGB32 video, directly or throu
 ## Walksnail Goggles X over Wi-Fi in Multi
 
 1. Enable Wi-Fi streaming on the goggles and join their network in Windows. Close other viewers using those goggles.
-2. Choose **Walksnail X · Wi-Fi…** for the pilot. Select the **Network adapter** connected to these goggles. Click **Refresh adapters** if it is missing.
+2. Choose **Walksnail X · Wi-Fi…** for the pilot. In **Individual**, select the **Network adapter** connected to these goggles. Click **Refresh adapters** if it is missing.
 3. For a direct connection, keep **Private IPv4** `192.168.42.1` and **Port** `554`. Click **Assign**, then **Connect**. The app requests `/live.ch01` and receives H.264 video. Use **Record** to save the feed.
 4. If the connection drops, verify the network, wait a few seconds and reconnect. To change the adapter or destination, disconnect that channel and choose **Walksnail X · Wi-Fi…** again.
 
 For several goggles with the same address, join each network with **a separate Wi-Fi adapter** and select the corresponding adapter for each channel. The app binds each connection to the selected adapter and will not switch to another if it disappears. Some Windows drivers limit simultaneous connections. Verify each pilot’s feed before broadcasting.
 
-Alternatively, set up a client router per pair of goggles and forward TCP port 554 to distinct destinations on the private production network, for example `192.168.10.21:8554` and `192.168.10.22:8554`. Select the production network adapter and the matching destination on each channel. Keep RTSP on a trusted network. Reserve a separate connection such as Ethernet for internet streaming.
+### Router · multiple pilots
+
+This requires a **preconfigured compatible router** with a separate input for each pair of goggles. It must handle simultaneous links, isolate them if the goggles share an IP address, and forward each RTSP feed to a distinct TCP port on one private IPv4 address. A home router with only one Wi-Fi client connection may not support this setup.
+
+1. On the first free channel in the group, open **Walksnail X · Wi-Fi…** and choose **Router · multiple pilots**. Select the adapter connected to the router’s network.
+2. Enter the router’s **Private IPv4**, the **First port** and the number of **Pilots**. The initial values are examples. With `192.168.10.1`, port `8551` and three pilots starting at channel 2, channel 2 uses port 8551, channel 3 uses 8552 and channel 4 uses 8553.
+3. Check each pilot and destination in the preview. **Assign** reserves two to four consecutive free channels, including the selected channel. If any channel is assigned, busy or saving video, a destination is already in use or the last port exceeds 65535, the entire group is rejected.
+4. Click **Connect** for each channel or **Connect all** to open all assigned inputs. Assignment alone does not open streams or change your network or router settings.
+
+For different addresses or nonconsecutive ports, choose **Individual** for each channel, for example `192.168.10.21:8554` and `192.168.10.22:8554` with two client routers. Keep RTSP on a trusted network. Reserve a separate connection such as Ethernet for internet streaming.
 
 Wi-Fi mode is experimental. It has been tested with simulated RTSP servers. Physical goggles and simultaneous connections over multiple adapters still need verification on Windows.
 

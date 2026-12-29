@@ -1,4 +1,4 @@
-# FPV Studio 0.7.1 para Mac y Windows
+# FPV Studio 0.7.2 para Mac y Windows
 
 ![Selector de FPV Studio](docs/assets/studio-es.webp)
 
@@ -6,9 +6,9 @@ Cierra los visores anteriores y descarga el paquete que corresponda a tu equipo.
 
 | Equipo | Archivo en GitHub | Modos |
 | --- | --- | --- |
-| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.1/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.1/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.1/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
+| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
 
 **En Mac**, abre el DMG y arrastra FPV Studio a Aplicaciones. Se conserva el identificador de Goggle 3 LiveView. Por el cambio de nombre, Finder puede conservar también el visor anterior. Abre FPV Studio en adelante.
 
@@ -43,6 +43,15 @@ Comprueba el modelo de Walksnail antes de conectar. Las Avatar Goggles L carecen
 4. Si el ordenador carece de suficientes adaptadores, usa un router por gafa que reenvíe el puerto TCP de vídeo a una IP o puerto distinto en una LAN privada. Elige el adaptador de esa LAN e introduce el destino de cada router. Mantén el vídeo dentro de la red local.
 
 Esta entrada es experimental. Requiere firmware con vídeo RTSP H.264 en `/live.ch01`. Si se pierde la señal, comprueba la red y espera unos segundos antes de reconectar. Las pruebas se realizaron con fuentes simuladas.
+
+### Router · varios pilotos
+
+Esta opción requiere una red privada que ya entregue una señal independiente por gafa en una misma IPv4 y en puertos TCP consecutivos. FPV Studio asigna las entradas dentro de Multi. La configuración de radio y el reenvío del vídeo se hacen en el router. La posibilidad de recibir varias redes Wi-Fi simultáneamente depende de las radios, los canales y el firmware.
+
+1. Abre Walksnail Wi-Fi en el primer canal libre del grupo y elige **Router · varios pilotos**.
+2. Selecciona el adaptador de la red privada, la IP del router, el primer puerto y el número de pilotos. Con la IP de ejemplo `192.168.10.1` y cuatro pilotos, el primer puerto `8551` asigna los puertos `8551`, `8552`, `8553` y `8554`.
+3. Revisa los pilotos y pulsa **Asignar**. Si falta un canal libre, un puerto supera 65535 o el destino ya está asignado, se conserva la configuración anterior. Para puertos separados o direcciones distintas, usa **Individual**.
+4. Pulsa **Conectar** para comprobar cada imagen antes del directo. Con cuatro señales idénticas o una señal repetida, revisa cómo reenvía el router las distintas redes de las gafas.
 
 ### Configuración del mosaico
 

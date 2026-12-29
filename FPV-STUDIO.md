@@ -1,4 +1,4 @@
-# FPV Studio 0.7.1 · Mac and Windows
+# FPV Studio 0.7.2 · Mac and Windows
 
 ![FPV Studio](docs/assets/studio-en.webp)
 
@@ -6,9 +6,9 @@ Upgrading from LiveView or Multi requires a manual installation. Quit earlier vi
 
 | Platform | Release asset | Modes |
 | --- | --- | --- |
-| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.1/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.1/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.1/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
+| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
 
 **Mac.** Drag FPV Studio to Applications. It keeps the LiveView bundle ID `org.goggles3mac.app`. Finder may keep both files because the name changed. Open FPV Studio going forward. New recordings and snapshots go to Movies → Goggle 3 LiveView.
 
@@ -47,6 +47,15 @@ Check the receiver model. Avatar Goggles L lack HDMI output. Ascent VRX Pro work
 4. Alternatively use one router per headset to forward its TCP video port to a distinct IP or port on a private LAN. Select the LAN adapter and enter each router’s destination. Keep the stream on the local network.
 
 This input is experimental. It requires firmware providing RTSP H.264 video at `/live.ch01`. If the feed drops, check the network and wait a few seconds before reconnecting. Tests used simulated sources.
+
+### Router · multiple pilots
+
+This option requires a private network already providing one independent feed per headset on one IPv4 address and consecutive TCP ports. FPV Studio assigns inputs in Multi. Configure the radio links and video forwarding on your router. Simultaneous Wi-Fi reception depends on the radios, channels and firmware.
+
+1. Open Walksnail Wi-Fi in the first free channel of the group and select **Router · multiple pilots**.
+2. Choose the private network adapter, router address, first port and pilot count. For example, four pilots at `192.168.10.1` starting at `8551` use ports `8551`, `8552`, `8553` and `8554`.
+3. Review the pilots and select **Assign**. If a channel is occupied, a port exceeds 65535 or a destination is already assigned, the existing configuration stays intact. Use single assignments for separate addresses or nonconsecutive ports.
+4. Select **Connect** to verify each feed before broadcasting. If two pilots receive the same image, check the router’s forwarding rules for each goggles network.
 
 ### Mosaic setup
 

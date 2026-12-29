@@ -1,4 +1,4 @@
-# FPV Studio 0.7.1 para Windows
+# FPV Studio 0.7.2 para Windows
 
 [English](README.md) · [Guía visual de conexión](https://knpuma.github.io/goggle-3-liveview/es.html#configurar) · [Versiones oficiales](https://github.com/knpuma/goggle-3-liveview/releases)
 
@@ -33,13 +33,22 @@ Windows Media Foundation debe poder entregar vídeo progresivo RGB32, directamen
 ## Walksnail Goggles X por Wi-Fi en Multi
 
 1. Activa la emisión Wi-Fi de las gafas y conecta Windows a su red. Cierra otros visores que estén usando esas gafas.
-2. En la entrada del piloto, elige **Walksnail X · Wi-Fi…**. Selecciona el **Adaptador de red** conectado a esas gafas. Pulsa **Actualizar adaptadores** si aún no aparece.
+2. En la entrada del piloto, elige **Walksnail X · Wi-Fi…**. En **Individual**, selecciona el **Adaptador de red** conectado a esas gafas. Pulsa **Actualizar adaptadores** si aún no aparece.
 3. Para conexión directa conserva la **IPv4 privada** `192.168.42.1` y el **Puerto** `554`. Pulsa **Asignar** y después **Conectar**. La aplicación solicita `/live.ch01` y recibe vídeo H.264. Usa **Grabar** para guardar la señal.
 4. Si pierdes la conexión, comprueba la red, espera unos segundos y vuelve a conectar. Para cambiar el adaptador o el destino, desconecta el canal y vuelve a elegir **Walksnail X · Wi-Fi…**.
 
 Para varias gafas con la misma dirección, conecta **un adaptador Wi-Fi independiente por cada red** y elige el correspondiente en cada canal. Cada conexión queda vinculada al adaptador elegido. Si desaparece, el programa no cambia a otro automáticamente. Algunos controladores de Windows limitan las conexiones simultáneas. Comprueba qué piloto aparece en cada canal antes de emitir.
 
-Otra opción es conectar un router en modo cliente a cada par de gafas y redirigir su puerto TCP 554 a un destino distinto de la red privada de producción, por ejemplo `192.168.10.21:8554` y `192.168.10.22:8554`. Selecciona el adaptador de esa red y el destino correspondiente en cada canal. Mantén RTSP dentro de una red de confianza. Para emitir a internet, reserva una conexión separada, por ejemplo Ethernet.
+### Router · varios pilotos
+
+Necesitas un router compatible **ya configurado** con una entrada independiente por cada par de gafas. Debe mantener los enlaces simultáneos, aislarlos si las gafas comparten IP y ofrecer cada señal RTSP en la misma IPv4 privada con un puerto TCP distinto. Un router doméstico con una sola conexión Wi-Fi como cliente puede no admitirlo.
+
+1. En el primer canal libre del grupo abre **Walksnail X · Wi-Fi…** y elige **Router · varios pilotos**. Selecciona el adaptador conectado a la red del router.
+2. Introduce la **IPv4 privada** del router, el **Primer puerto** y el número de **Pilotos**. Los valores iniciales son ejemplos. Con `192.168.10.1`, puerto `8551` y tres pilotos desde el canal 2, el canal 2 recibirá el puerto 8551, el 3 el 8552 y el 4 el 8553.
+3. Comprueba los pilotos y destinos de la vista previa. **Asignar** reserva entre dos y cuatro canales libres consecutivos, incluido el canal elegido. Si alguna entrada está reservada, ocupada o guardando vídeo, o si un destino se repite o supera el puerto 65535, se cancela todo el grupo.
+4. Pulsa **Conectar** por canal o **Conectar todas** para abrir las entradas asignadas. La asignación por sí sola no inicia conexiones ni modifica la red o el router.
+
+Para direcciones distintas o puertos no consecutivos, elige **Individual** en cada canal, por ejemplo `192.168.10.21:8554` y `192.168.10.22:8554` con dos routers en modo cliente. Mantén RTSP dentro de una red de confianza. Para emitir a internet, reserva una conexión separada, por ejemplo Ethernet.
 
 El modo Wi-Fi es experimental. Se ha probado con servidores RTSP simulados. Falta validar las gafas físicas y las conexiones simultáneas con varios adaptadores en Windows.
 

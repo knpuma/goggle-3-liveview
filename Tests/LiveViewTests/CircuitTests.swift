@@ -100,7 +100,8 @@ import Testing
     try capture(Workspace(model: model, showHome: false), "offline-live", 960, 620)
     model.layout = .multi
     try capture(Workspace(model: model, showHome: false), "offline-multi", 960, 620)
-    try capture(WalksnailSetup(model: model, slot: model.slots[0]), "wifi-setup", 530, 400)
+    try capture(WalksnailSetup(model: model, slot: model.slots[0]), "wifi-setup", 530, 450)
+    try capture(WalksnailSetup(model: model, slot: model.slots[0], router: true), "router-setup", 530, 570)
     let blank = try capture(OutputCanvas(model: model), "obs-empty", 640, 360)
     for y in stride(from: 0, to: blank.pixelsHigh, by: 4) {
         for x in stride(from: 0, to: blank.pixelsWide, by: 4) {
