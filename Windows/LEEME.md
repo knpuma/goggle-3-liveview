@@ -1,8 +1,19 @@
-# FPV Studio 0.7.3 para Windows
+# FPV Studio 0.7.4 para Windows
 
 [English](README.md) · [Guía visual de conexión](https://knpuma.github.io/goggle-3-liveview/es.html#configurar) · [Versiones oficiales](https://github.com/knpuma/goggle-3-liveview/releases)
 
 FPV Studio reúne **LiveView** y **Multi**. La tarjeta de SimView aparece desactivada en Windows. SimView requiere un Mac con Apple Silicon.
+
+## Equipo para cuatro pilotos · 0.7.4
+
+| Equipo | Mínimo orientativo · 4 pilotos y OBS a 1080p30 | Recomendado · emisión y grabaciones simultáneas |
+| --- | --- | --- |
+| Windows x64 | Windows 11 · Core i5-12500H o Ryzen 7 6800H · 16 GB · gráfica integrada con D3D11VA y codificación H.264 | Windows 11 · Core i7-13700H o Ryzen 7 7840HS · 32 GB · RTX 4060 con D3D11VA y NVENC |
+| Almacenamiento y red | SSD de 512 GB · 15 Mb/s de subida estable | SSD de 1 TB · 30 Mb/s de subida estable · Ethernet |
+
+Estas referencias corresponden a cuatro entradas y una emisión. El rendimiento depende de los formatos, los controladores y las sesiones de vídeo simultáneas. Windows ARM64 tiene su propio paquete.
+
+**H.264 en directo** · LiveView y Multi intentan usar VideoToolbox en Mac o Direct3D 11 Video Acceleration (D3D11VA) en Windows. Si el equipo no ofrece aceleración compatible, la CPU puede asumir la decodificación. Si aparecen cortes, desactiva **Aceleración H.264** en Vídeo y vuelve a conectar la señal. El ajuste no afecta a las capturadoras UVC ni al códec elegido para grabar.
 
 ## Primera instalación
 
@@ -118,7 +129,7 @@ Get-NetAdapter | Select-Object Name, ifIndex, InterfaceGuid
 
 ## Compilación
 
-Desde la raíz del repositorio y con el SDK de .NET 10, elige la arquitectura deseada. El script de PowerShell ejecuta las pruebas de Multi y requiere una carpeta de salida nueva o vacía para cada arquitectura.
+Para empaquetar la aplicación necesitas el SDK de .NET 10, Rust 1.85 o posterior con los destinos de Windows y lld-link de LLVM. Consulta la guía del módulo de vídeo en Native/README.md. Desde la raíz del repositorio, elige la arquitectura deseada. El script de PowerShell ejecuta las pruebas de Multi y requiere una carpeta de salida nueva o vacía para cada arquitectura.
 
 ```powershell
 .\Windows\scripts\Publish.ps1 -Runtime win-x64

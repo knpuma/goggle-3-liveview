@@ -1,4 +1,4 @@
-# FPV Studio 0.7.3 · Mac and Windows
+# FPV Studio 0.7.4 · Mac and Windows
 
 ![FPV Studio](docs/assets/studio-en.webp)
 
@@ -6,9 +6,9 @@ Upgrading from LiveView or Multi requires a manual installation. Quit earlier vi
 
 | Platform | Release asset | Modes |
 | --- | --- | --- |
-| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
+| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
 
 **Mac.** Drag FPV Studio to Applications. It keeps the LiveView bundle ID `org.goggles3mac.app`. Finder may keep both files because the name changed. Open FPV Studio going forward. New recordings and snapshots go to Movies → Goggle 3 LiveView.
 
@@ -59,7 +59,15 @@ This option requires a private network already providing one independent feed pe
 
 ### Laptop, USB and OBS performance
 
-For a single 1080p30 broadcast mosaic, start with a laptop with 16 GB RAM, SSD and a Core i5-12500H, Ryzen 7 6800H or Apple M2. To also record each channel, consider a Core i7-13700H or Ryzen 7 7840HS with 32 GB and an RTX 4060, or a MacBook Pro with M4 Pro and 24 GB. These estimates are for planning tests and carry no hardware certification.
+| Platform | Suggested minimum · 4 pilots and OBS at 1080p30 | Recommended · simultaneous streaming and recording |
+| --- | --- | --- |
+| Mac | macOS 14 · M2 · 16 GB · VideoToolbox | macOS 15+ · M4 Pro with 24 GB or M3 Pro with 36 GB · VideoToolbox |
+| Windows x64 | Windows 11 · Core i5-12500H or Ryzen 7 6800H · 16 GB · integrated graphics with D3D11VA and H.264 encoding | Windows 11 · Core i7-13700H or Ryzen 7 7840HS · 32 GB · RTX 4060 with D3D11VA and NVENC |
+| Storage and network | 512 GB SSD · stable 15 Mbps upload | 1 TB SSD · stable 30 Mbps upload · Ethernet |
+
+These estimates cover four inputs and one broadcast. Performance varies with input formats, drivers and concurrent video sessions. Windows ARM64 has a separate download.
+
+**Live H.264** · LiveView and Multi try VideoToolbox on Mac or Direct3D 11 Video Acceleration (D3D11VA) on Windows. CPU decoding is available when compatible hardware is unavailable. If playback stutters, turn off **H.264 acceleration** in Video and reconnect the feed. This setting does not affect UVC capture or the recording codec.
 
 - **Four DJI inputs.** Your computer decodes four H.264 feeds. Use AC power, keep the cooling vents clear and select hardware H.264 encoding in OBS.
 - **Four analog inputs.** At 720 × 576, 25 FPS and 16 bits per pixel (YUY2), each capture device needs 166 Mbps. Four total 664 Mbps before overhead. USB 2.0 devices sharing a single USB 2.0 upstream link on a USB 3 hub still share a 480 Mbps limit. Use independent buses or verify actual MJPEG use. The number of physical connectors does not indicate the number of buses.

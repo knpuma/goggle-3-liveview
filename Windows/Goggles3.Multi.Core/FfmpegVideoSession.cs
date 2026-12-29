@@ -19,22 +19,25 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
     public event Action<string>? Ended;
     public event Action<RecordingResult>? RecordingEnded;
 
-    private readonly bool lowLatency;
+    private readonly bool lowLatency, hardwareDecoding;
     private InstantReplay? replay;
     public bool ReplayEnabled => replay != null;
 
-    public FfmpegVideoSession(string decoderPath, bool lowLatency = false, bool instantReplay = false)
+    public FfmpegVideoSession(string decoderPath, bool lowLatency = false, bool instantReplay = false, bool hardwareDecoding = true)
     {
         this.decoderPath = decoderPath;
         this.lowLatency = lowLatency;
+        this.hardwareDecoding = hardwareDecoding;
         if (instantReplay) replay = new InstantReplay();
     }
 
     public Task SaveReplayAsync(string path)
         => replay?.SaveAsync(decoderPath, path) ?? throw new InvalidOperationException("Instant replay is off.");
 
-    internal static string[] DecoderArguments(bool lowLatency) =>
-        ["-hide_banner","-loglevel","error","-filter_threads","1","-flags2","+showall",
+    // D3D11VA is the only accelerated H.264 backend in the Windows build.
+    // Using auto instead of forcing a device retains the CPU negotiation path.
+    internal static string[] DecoderArguments(bool lowLatency, bool hardware = true) =>
+        ["-hide_banner","-loglevel","error","-filter_threads","1","-hwaccel",hardware ? "auto" : "none","-flags2","+showall",
          "-threads","2", .. (lowLatency ? new[] { "-thread_type", "slice" } : Array.Empty<string>()),
          "-probesize","65536","-analyzeduration","0","-f","h264","-r","60","-i","pipe:0",
          "-an","-pix_fmt","bgra","-vf","scale=1920:1080","-fps_mode","passthrough","-threads","1","-f","rawvideo","pipe:1"];
@@ -135,10 +138,22 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
         }
     }, paced: true);
 
+    internal static async ValueTask<bool> ReadFrameAsync(Stream stream, VideoFrame frame, CancellationToken token)
+    {
+        int offset = 0;
+        while (offset < frame.Pixels.Length)
+        {
+            int read = await stream.ReadAsync(frame.Pixels.AsMemory(offset), token).ConfigureAwait(false);
+            if (read == 0) return false;
+            offset += read;
+        }
+        return true;
+    }
+
     private void Begin(Func<Stream, CancellationToken, Task> source, bool paced = false, string sourceName = "USB")
     {
         if (worker != null) throw new InvalidOperationException("The session is already running.");
-        decoder = CreateProcess(decoderPath, DecoderArguments(lowLatency));
+        decoder = CreateProcess(decoderPath, DecoderArguments(lowLatency, hardwareDecoding));
         decoder.Start();
         Process active = decoder;
         worker = Task.Run(async () =>
@@ -154,28 +169,20 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
             });
             try
             {
+                var pool = new VideoFramePool();
                 var watch = Stopwatch.StartNew(); long frames = 0;
                 while (!lifetime.IsCancellationRequested)
                 {
-                    // Each immutable frame is shared by the preview, mosaic and
-                    // recorder. Only publish complete reads, avoiding a second
-                    // 8 MiB write to clear memory for every frame and channel.
-                    byte[] pixels = GC.AllocateUninitializedArray<byte>(FrameSize);
-                    int offset = 0;
-                    while (offset < pixels.Length)
-                    {
-                        int read = await active.StandardOutput.BaseStream.ReadAsync(pixels.AsMemory(offset), lifetime.Token).ConfigureAwait(false);
-                        if (read == 0) break;
-                        offset += read;
-                    }
-                    if (offset != pixels.Length) break;
+                    // Return the buffer only when all preview and recorder leases end.
+                    using var frame = pool.Rent();
+                    if (!await ReadFrameAsync(active.StandardOutput.BaseStream, frame, lifetime.Token).ConfigureAwait(false)) break;
                     if (paced)
                     {
                         double delay = frames / 60.0 - watch.Elapsed.TotalSeconds;
                         if (delay > 0) await Task.Delay(TimeSpan.FromSeconds(delay), lifetime.Token).ConfigureAwait(false);
                     }
                     frames++;
-                    Publish(pixels);
+                    Publish(frame);
                 }
                 await active.WaitForExitAsync(lifetime.Token).ConfigureAwait(false);
                 if (sourceFailure != null) throw new IOException($"{sourceName} reception: " + sourceFailure.Message, sourceFailure);

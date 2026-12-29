@@ -12,7 +12,7 @@
     <AssemblyName>FPV Studio</AssemblyName>
     <Product>FPV Studio</Product>
     <Title>FPV Studio</Title>
-    <Version>0.7.3</Version>
+    <Version>0.7.4</Version>
     <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
     <ApplicationIcon>../../assets/FPVStudio.ico</ApplicationIcon>
   </PropertyGroup>

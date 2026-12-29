@@ -33,10 +33,12 @@ cd "$source_directory"
   --host-ldflags="-isysroot $(xcrun --sdk macosx --show-sdk-path)" \
   --disable-everything --disable-autodetect --disable-network --disable-doc --disable-debug \
   --disable-shared --enable-static --disable-ffplay --disable-ffprobe --enable-ffmpeg \
+  --enable-d3d11va --enable-hwaccel=h264_d3d11va,h264_d3d11va2 \
   --disable-x86asm --enable-decoder=h264,rawvideo --enable-parser=h264 \
   --enable-demuxer=h264,rawvideo --enable-encoder=mpeg4,rawvideo --enable-muxer=rawvideo,mp4 \
   --enable-protocol=pipe,file --enable-filter=scale,format --enable-swscale --enable-w32threads
-make -j4
+grep -qx 'CONFIG_H264_D3D11VA2_HWACCEL=yes' ffbuild/config.mak
+make -j"${FPV_JOBS:-4}"
 mkdir -p "$project_root/Windows/third_party/ffmpeg-$architecture"
 cp ffmpeg.exe "$project_root/Windows/third_party/ffmpeg-$architecture/ffmpeg.exe"
 cp "$source_directory/COPYING.LGPLv2.1" "$project_root/Windows/third_party/ffmpeg-$architecture/"

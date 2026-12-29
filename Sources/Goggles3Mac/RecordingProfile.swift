@@ -53,6 +53,7 @@ struct VideoOptions: View {
     @ObservedObject var model: MultiModel
     @AppStorage("recordingCodec") private var codec = RecordingCodec.avc
     @AppStorage("recordingQuality") private var quality = RecordingQuality.standard
+    @AppStorage("hardwareDecoding") private var hardwareDecoding = true
     @AppStorage("lowLatency") private var lowLatency = false
     @AppStorage("autoRecord") private var autoRecord = false
     @AppStorage("instantReplay") private var instantReplay = false
@@ -89,6 +90,10 @@ struct VideoOptions: View {
                 tr("Grabar al recibir vídeo", "Record when video starts"), isOn: $autoRecord)
             Divider()
             Text(tr("Vídeo en directo", "Live video")).font(.headline)
+            Toggle(tr("Aceleración H.264 · VideoToolbox", "H.264 acceleration · VideoToolbox"), isOn: $hardwareDecoding)
+            Text(tr("Al reconectar, usa hardware si está disponible. Desactívala para usar la CPU. No afecta a las capturadoras UVC.",
+                    "On reconnect, use hardware when available. Turn off to use the CPU. UVC inputs are unaffected."))
+                .font(.caption).foregroundStyle(.secondary)
             Toggle(tr("Baja latencia", "Low latency"), isOn: $lowLatency)
             Toggle(tr("Repetición instantánea", "Instant replay"), isOn: $instantReplay)
             Text(

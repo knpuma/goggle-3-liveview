@@ -306,7 +306,10 @@ private struct VideoOptionsPanel: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
-            VideoOptions(model: model)
+            ScrollView {
+                VideoOptions(model: model)
+            }
+            .frame(width: 396, height: min(660, max(360, (NSScreen.main?.visibleFrame.height ?? 800) - 160)))
             Button(tr("Cerrar", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
                 .padding([.horizontal, .bottom], 20)
         }

@@ -26,10 +26,11 @@ export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
   --enable-decoder=h264,rawvideo --enable-parser=h264 --enable-demuxer=h264,rawvideo \
   --enable-encoder=rawvideo,h264_videotoolbox --enable-muxer=rawvideo,mp4 \
   --enable-protocol=pipe,file --enable-filter=scale,format,fps \
-  --enable-videotoolbox --enable-swscale --enable-pthreads --cc="$(xcrun -f clang)" \
+  --enable-videotoolbox --enable-hwaccel=h264_videotoolbox --enable-swscale --enable-pthreads --cc="$(xcrun -f clang)" \
   --extra-cflags=-mmacosx-version-min=14.0 --extra-ldflags=-mmacosx-version-min=14.0
+grep -qx 'CONFIG_H264_VIDEOTOOLBOX_HWACCEL=yes' ffbuild/config.mak
 make clean
-make -j8 ffmpeg
+make -j"${FPV_JOBS:-4}" ffmpeg
 mkdir -p "$project_root/third_party/ffmpeg"
 cp ffmpeg "$project_root/third_party/ffmpeg/ffmpeg"
 cp COPYING.LGPLv2.1 LICENSE.md "$project_root/third_party/ffmpeg/"

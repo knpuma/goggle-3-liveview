@@ -12,12 +12,13 @@ namespace Goggles3.Multi.Windows;
 
 public sealed partial class MainWindow
 {
+    private bool hardwareDecoding = true;
     private readonly Queue<string> logs = new();
     private readonly string?[] names = new string?[4];
     private static readonly string SettingsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Goggle 3 LiveView");
     private static readonly string SettingsFile = Path.Combine(SettingsDir, "studio.json");
     private sealed record Preferences(bool Spanish, RecordingProfile Profile, bool LowLatency, bool AutoRecord, string?[] Names,
-        bool InstantReplay = false, Pilot[]? Current = null, PilotLayout[]? Layouts = null);
+        bool InstantReplay = false, Pilot[]? Current = null, PilotLayout[]? Layouts = null, bool? HardwareDecoding = null);
 
     private void ReadPreferences()
     {
@@ -27,6 +28,7 @@ public sealed partial class MainWindow
             var saved = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(SettingsFile));
             if (saved?.Names is not { Length: 4 } || !Enum.IsDefined(saved.Profile.Codec) || !Enum.IsDefined(saved.Profile.Quality)) return;
             profile = saved.Profile.SegmentMinutes is 0 or 5 or 10 ? saved.Profile : saved.Profile with { SegmentMinutes = 0 }; spanish = saved.Spanish; lowLatency = saved.LowLatency; autoRecord = saved.AutoRecord;
+            hardwareDecoding = saved.HardwareDecoding ?? true;
             instantReplay = saved.InstantReplay;
             if (saved.Current != null && PilotLayout.Valid(new("Active", saved.Current))) currentLayout = saved.Current;
             if (saved.Layouts != null) layouts.AddRange(saved.Layouts.Where(PilotLayout.Valid));
@@ -40,7 +42,7 @@ public sealed partial class MainWindow
         try
         {
             Directory.CreateDirectory(SettingsDir);
-            var saved = new Preferences(spanish, profile, lowLatency, autoRecord, tiles.Select(t => (string?)PilotName(t)).ToArray(), instantReplay, CurrentPilots(), layouts.ToArray());
+            var saved = new Preferences(spanish, profile, lowLatency, autoRecord, tiles.Select(t => (string?)PilotName(t)).ToArray(), instantReplay, CurrentPilots(), layouts.ToArray(), hardwareDecoding);
             File.WriteAllText(SettingsFile + ".new", JsonSerializer.Serialize(saved));
             File.Move(SettingsFile + ".new", SettingsFile, true);
         }
@@ -87,7 +89,13 @@ public sealed partial class MainWindow
             "Se aplica a la próxima grabación. Requiere un codificador compatible en Windows."));
         var auto = new CheckBox { Content = T("Record on first video after connecting", "Grabar al recibir imagen tras conectar"), Foreground = Brushes.White, IsChecked = autoRecord };
         var latency = new CheckBox { Content = T("Low latency", "Baja latencia"), Foreground = Brushes.White, IsChecked = lowLatency, Margin = new Thickness(0, 16, 0, 0) };
-        stack.Children.Add(auto); stack.Children.Add(latency);
+        stack.Children.Add(auto);
+        var hardware = new CheckBox { Content = T("H.264 acceleration · Direct3D 11", "Aceleración H.264 · Direct3D 11"),
+            Foreground = Brushes.White, IsChecked = hardwareDecoding, Margin = new Thickness(0, 16, 0, 0) };
+        stack.Children.Add(hardware);
+        Note(T("On reconnect, use hardware when available. Turn off to use the CPU. UVC inputs are unaffected.",
+            "Al reconectar, usa hardware si está disponible. Desactívala para usar la CPU. No afecta a las capturadoras UVC."));
+        stack.Children.Add(latency);
         Note(single ? T("Applies on reconnect.", "Se aplica al reconectar.") :
             T("Applies to DJI and Wi-Fi when reconnected. If FPS drops, disable this option and reconnect.",
             "Se aplica a DJI y Wi-Fi al reconectar. Si bajan los FPS, desactívala y vuelve a conectar."));
@@ -102,6 +110,7 @@ public sealed partial class MainWindow
         var apply = Button(T("Apply", "Aplicar"), true); apply.IsDefault = true;
         apply.Click += (_, _) => dialog.DialogResult = true; stack.Children.Add(apply);
         if (dialog.ShowDialog() != true) return;
+        hardwareDecoding = hardware.IsChecked == true;
         instantReplay = replayCheck.IsChecked == true;
         profile = Selection(); autoRecord = auto.IsChecked == true; lowLatency = latency.IsChecked == true;
         SavePreferences(); Refresh();

@@ -290,7 +290,7 @@ public sealed partial class MainWindow : Window
     private void StartSession(Tile tile, UdpVideoReceiver? usb, string? replay, string? captureId = null, WalksnailAdapter? wifiAdapter = null)
     {
         if (captureId == null && !File.Exists(encoder)) throw new FileNotFoundException("ffmpeg.exe is missing. Extract the complete ZIP.");
-        var session = new FfmpegVideoSession(encoder, lowLatency, captureId == null && wifiAdapter == null && instantReplay);
+        var session = new FfmpegVideoSession(encoder, lowLatency, captureId == null && wifiAdapter == null && instantReplay, hardwareDecoding);
         int position = tile.Position;
         long generation = ++tile.Generation;
         long mosaicGeneration = mosaic.Reset(position);

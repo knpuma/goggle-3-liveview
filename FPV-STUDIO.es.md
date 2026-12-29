@@ -1,4 +1,4 @@
-# FPV Studio 0.7.3 para Mac y Windows
+# FPV Studio 0.7.4 para Mac y Windows
 
 ![Selector de FPV Studio](docs/assets/studio-es.webp)
 
@@ -6,9 +6,9 @@ Cierra los visores anteriores y descarga el paquete que corresponda a tu equipo.
 
 | Equipo | Archivo en GitHub | Modos |
 | --- | --- | --- |
-| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
+| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
 
 **En Mac**, abre el DMG y arrastra FPV Studio a Aplicaciones. Se conserva el identificador de Goggle 3 LiveView. Por el cambio de nombre, Finder puede conservar también el visor anterior. Abre FPV Studio en adelante.
 
@@ -55,7 +55,15 @@ Esta opción requiere una red privada que ya entregue una señal independiente p
 
 ### Portátil, USB y emisión con OBS
 
-Para emitir un único mosaico 1080p30, toma como referencia un portátil con 16 GB de RAM, SSD y Core i5-12500H, Ryzen 7 6800H o Apple M2. Si además grabas cada canal, considera un Core i7-13700H o Ryzen 7 7840HS con 32 GB y RTX 4060, o un MacBook Pro con M4 Pro y 24 GB. Son estimaciones para planificar pruebas, sin certificación de hardware.
+| Equipo | Mínimo orientativo · 4 pilotos y OBS a 1080p30 | Recomendado · emisión y grabaciones simultáneas |
+| --- | --- | --- |
+| Mac | macOS 14 · M2 · 16 GB · VideoToolbox | macOS 15+ · M4 Pro con 24 GB o M3 Pro con 36 GB · VideoToolbox |
+| Windows x64 | Windows 11 · Core i5-12500H o Ryzen 7 6800H · 16 GB · gráfica integrada con D3D11VA y codificación H.264 | Windows 11 · Core i7-13700H o Ryzen 7 7840HS · 32 GB · RTX 4060 con D3D11VA y NVENC |
+| Almacenamiento y red | SSD de 512 GB · 15 Mb/s de subida estable | SSD de 1 TB · 30 Mb/s de subida estable · Ethernet |
+
+Estas referencias corresponden a cuatro entradas y una emisión. El rendimiento depende de los formatos, los controladores y las sesiones de vídeo simultáneas. Windows ARM64 tiene su propio paquete.
+
+**H.264 en directo** · LiveView y Multi intentan usar VideoToolbox en Mac o Direct3D 11 Video Acceleration (D3D11VA) en Windows. Si el equipo no ofrece aceleración compatible, la CPU puede asumir la decodificación. Si aparecen cortes, desactiva **Aceleración H.264** en Vídeo y vuelve a conectar la señal. El ajuste no afecta a las capturadoras UVC ni al códec elegido para grabar.
 
 - **Cuatro DJI.** El ordenador decodifica cuatro señales H.264. Conecta el portátil a la corriente, deja libres las rejillas de ventilación y selecciona codificación H.264 por hardware en OBS.
 - **Cuatro analógicas.** A 720 × 576, 25 FPS y 16 bits por píxel (YUY2), cada capturadora requiere 166 Mb/s. Cuatro suman 664 Mb/s antes de la sobrecarga del bus. Si todas funcionan en USB 2.0, un hub USB 3 conectado por un único enlace USB 2.0 para esos dispositivos sigue limitado a 480 Mb/s. Utiliza buses independientes o comprueba el uso real de MJPEG. El número de conectores físicos no indica cuántos buses hay.

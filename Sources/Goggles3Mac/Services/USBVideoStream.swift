@@ -113,6 +113,20 @@ final class USBVideoStream: @unchecked Sendable {
         onFrame?(image, nil)
     }
 
+    // Only H.264 VideoToolbox is compiled into the Mac decoder. Auto lets
+    // FFmpeg negotiate software decoding if hardware initialization fails.
+    static func decoderArguments(input: [String], lowLatency: Bool, hardware: Bool) -> [String] {
+        let threading = lowLatency ? ["-thread_type", "slice"] : []
+        return [
+            "-hide_banner", "-loglevel", "error", "-filter_threads", "1",
+            "-hwaccel", hardware ? "auto" : "none", "-flags2", "+showall",
+            "-threads", "2", "-probesize", "65536", "-analyzeduration", "0"
+        ] + threading + input + [
+            "-an", "-pix_fmt", "bgra", "-vf", "scale=1920:1080",
+            "-fps_mode", "passthrough", "-threads", "1", "-f", "rawvideo", "pipe:1"
+        ]
+    }
+
     func start() throws {
         if case .capture(let id) = source {
             guard let capture else { throw CocoaError(.fileReadUnknown) }
@@ -151,15 +165,10 @@ final class USBVideoStream: @unchecked Sendable {
         } else {
             inputArguments = ["-f", "h264", "-i", "pipe:0"]
         }
-        let threading = UserDefaults.standard.bool(forKey: "lowLatency") ? ["-thread_type", "slice"] : []
-        decoder.arguments =
-            [
-                "-hide_banner", "-loglevel", "error", "-flags2", "+showall",
-                "-threads", "2", "-probesize", "65536", "-analyzeduration", "0",
-            ] + threading + inputArguments + [
-                "-an", "-pix_fmt", "bgra",
-                "-vf", "scale=1920:1080", "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1",
-            ]
+        let settings = UserDefaults.standard
+        decoder.arguments = Self.decoderArguments(
+            input: inputArguments, lowLatency: settings.bool(forKey: "lowLatency"),
+            hardware: settings.object(forKey: "hardwareDecoding") as? Bool ?? true)
         decoder.standardInput = compressedVideo
         decoder.standardOutput = rawVideo
         decoder.standardError = decoderErrors

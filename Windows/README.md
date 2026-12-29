@@ -1,8 +1,19 @@
-# FPV Studio 0.7.3 for Windows
+# FPV Studio 0.7.4 for Windows
 
 [Español](LEEME.md) · [Visual USB guide](https://knpuma.github.io/goggle-3-liveview/#configurar) · [Official releases](https://github.com/knpuma/goggle-3-liveview/releases)
 
 FPV Studio brings **LiveView** and **Multi** together. The grey SimView card is disabled on Windows. SimView requires a Mac with Apple Silicon.
+
+## Hardware for four pilots · 0.7.4
+
+| Platform | Suggested minimum · 4 pilots and OBS at 1080p30 | Recommended · simultaneous streaming and recording |
+| --- | --- | --- |
+| Windows x64 | Windows 11 · Core i5-12500H or Ryzen 7 6800H · 16 GB · integrated graphics with D3D11VA and H.264 encoding | Windows 11 · Core i7-13700H or Ryzen 7 7840HS · 32 GB · RTX 4060 with D3D11VA and NVENC |
+| Storage and network | 512 GB SSD · stable 15 Mbps upload | 1 TB SSD · stable 30 Mbps upload · Ethernet |
+
+These estimates cover four inputs and one broadcast. Performance varies with input formats, drivers and concurrent video sessions. Windows ARM64 has a separate download.
+
+**Live H.264** · LiveView and Multi try VideoToolbox on Mac or Direct3D 11 Video Acceleration (D3D11VA) on Windows. CPU decoding is available when compatible hardware is unavailable. If playback stutters, turn off **H.264 acceleration** in Video and reconnect the feed. This setting does not affect UVC capture or the recording codec.
 
 ## First installation
 

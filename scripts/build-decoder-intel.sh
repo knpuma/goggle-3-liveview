@@ -41,11 +41,12 @@ for architecture in x86_64; do
     --enable-decoder=h264,rawvideo --enable-parser=h264 --enable-demuxer=h264,rawvideo \
     --enable-encoder=rawvideo,h264_videotoolbox --enable-muxer=rawvideo,mp4 \
     --enable-protocol=pipe,file --enable-filter=scale,format,fps \
-    --enable-videotoolbox --enable-swscale --enable-pthreads \
+    --enable-videotoolbox --enable-hwaccel=h264_videotoolbox --enable-swscale --enable-pthreads \
     "${architecture_options[@]}" --cc="$(xcrun -f clang)" \
     --extra-cflags="-arch $architecture -mmacosx-version-min=14.0" \
     --extra-ldflags="-arch $architecture -mmacosx-version-min=14.0"
-  make -j"$(sysctl -n hw.logicalcpu)" ffmpeg
+  grep -qx 'CONFIG_H264_VIDEOTOOLBOX_HWACCEL=yes' ffbuild/config.mak
+  make -j"${FPV_JOBS:-4}" ffmpeg
   cp ffmpeg "$build_directory/ffmpeg"
 done
 mkdir -p "$project_root/third_party/ffmpeg"
