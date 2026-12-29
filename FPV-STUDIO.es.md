@@ -1,4 +1,4 @@
-# FPV Studio 0.7.2 para Mac y Windows
+# FPV Studio 0.7.3 para Mac y Windows
 
 ![Selector de FPV Studio](docs/assets/studio-es.webp)
 
@@ -6,9 +6,9 @@ Cierra los visores anteriores y descarga el paquete que corresponda a tu equipo.
 
 | Equipo | Archivo en GitHub | Modos |
 | --- | --- | --- |
-| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
+| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
 
 **En Mac**, abre el DMG y arrastra FPV Studio a Aplicaciones. Se conserva el identificador de Goggle 3 LiveView. Por el cambio de nombre, Finder puede conservar también el visor anterior. Abre FPV Studio en adelante.
 
@@ -52,6 +52,14 @@ Esta opción requiere una red privada que ya entregue una señal independiente p
 2. Selecciona el adaptador de la red privada, la IP del router, el primer puerto y el número de pilotos. Con la IP de ejemplo `192.168.10.1` y cuatro pilotos, el primer puerto `8551` asigna los puertos `8551`, `8552`, `8553` y `8554`.
 3. Revisa los pilotos y pulsa **Asignar**. Si falta un canal libre, un puerto supera 65535 o el destino ya está asignado, se conserva la configuración anterior. Para puertos separados o direcciones distintas, usa **Individual**.
 4. Pulsa **Conectar** para comprobar cada imagen antes del directo. Con cuatro señales idénticas o una señal repetida, revisa cómo reenvía el router las distintas redes de las gafas.
+
+### Portátil, USB y emisión con OBS
+
+Para emitir un único mosaico 1080p30, toma como referencia un portátil con 16 GB de RAM, SSD y Core i5-12500H, Ryzen 7 6800H o Apple M2. Si además grabas cada canal, considera un Core i7-13700H o Ryzen 7 7840HS con 32 GB y RTX 4060, o un MacBook Pro con M4 Pro y 24 GB. Son estimaciones para planificar pruebas, sin certificación de hardware.
+
+- **Cuatro DJI.** El ordenador decodifica cuatro señales H.264. Conecta el portátil a la corriente, deja libres las rejillas de ventilación y selecciona codificación H.264 por hardware en OBS.
+- **Cuatro analógicas.** A 720 × 576, 25 FPS y 16 bits por píxel (YUY2), cada capturadora requiere 166 Mb/s. Cuatro suman 664 Mb/s antes de la sobrecarga del bus. Si todas funcionan en USB 2.0, un hub USB 3 conectado por un único enlace USB 2.0 para esos dispositivos sigue limitado a 480 Mb/s. Utiliza buses independientes o comprueba el uso real de MJPEG. El número de conectores físicos no indica cuántos buses hay.
+- **Prueba de carrera.** Conecta las entradas de una en una. Comprueba los cuatro pilotos en movimiento y captura en OBS la ventana de salida de FPV Studio. Prueba la emisión durante al menos 30 minutos con las grabaciones previstas. Revisa el informe de sesión, las estadísticas de OBS y cada MP4. Compara los resultados con la misma carga de fondo y los mismos ajustes de energía y grabación. Cuatro archivos H.264 en calidad equilibrada requieren aproximadamente 21,6 GB por hora, más 5,4 GB si también guardas el mosaico.
 
 ### Configuración del mosaico
 

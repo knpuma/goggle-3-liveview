@@ -195,3 +195,59 @@ private final class SimulatedCapture: CaptureSource, @unchecked Sendable {
     #expect(model.slots[1].image == nil && model.slots[1].running)
 }
 #endif
+
+#if DEBUG
+/// Synthetic PAL frames start at the camera callback. This benchmark excludes
+/// the USB transport, hardware drivers, and any external broadcast software.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["STUDIO_PAL_TEST"] == "1"))
+@MainActor func measureFourPALInputs() async throws {
+    _ = try #require(ProcessInfo.processInfo.environment["LIVEVIEW_TEST_DIR"])
+    let suite = UUID().uuidString
+    let prefs = try #require(UserDefaults(suiteName: suite))
+    let defaults = UserDefaults.standard
+    let oldCodec = defaults.object(forKey: "recordingCodec")
+    let oldQuality = defaults.object(forKey: "recordingQuality")
+    defer {
+        prefs.removePersistentDomain(forName: suite)
+        defaults.set(oldCodec, forKey: "recordingCodec")
+        defaults.set(oldQuality, forKey: "recordingQuality")
+    }
+    defaults.set(RecordingCodec.avc.rawValue, forKey: "recordingCodec")
+    defaults.set(RecordingQuality.standard.rawValue, forKey: "recordingQuality")
+    let model = MultiModel(preferences: prefs)
+    model.layout = .multi
+    defer { model.stopAll() }
+    let cameras = (0..<4).map { _ in SimulatedCapture() }
+    let colors: [UInt32] = [0xffe00000, 0xff00e000, 0xff0000e0, 0xffe0e000]
+    model.updateCaptures(CaptureDevice.labels((0..<4).map { ("pal-\($0)", "USB Video") }))
+    try #require(Set(model.captures.map(\.label)).count == 4)
+    for (index, camera) in cameras.enumerated() {
+        model.select(.capture("pal-\(index)"), slot: index)
+        model.slots[index].start(capture: camera)
+        camera.send(try sampleImage(width: 720, height: 576, color: colors[index]))
+    }
+    try await Task.sleep(for: .milliseconds(150))
+    try #require(model.slots.allSatisfy { $0.image?.width == 768 && $0.image?.height == 576 })
+    for slot in model.slots { slot.toggleRecording() }
+    model.toggleMosaicRecording()
+    try #require(model.mosaicRecording && model.slots.allSatisfy(\.recording))
+    let start = ProcessInfo.processInfo.systemUptime
+    for frame in 0..<300 {
+        for (index, camera) in cameras.enumerated() {
+            let color = colors[index] ^ UInt32(frame % 32) * 0x010101
+            camera.send(try sampleImage(width: 720, height: 576, color: color))
+        }
+        let wait = start + Double(frame + 1) / 25 - ProcessInfo.processInfo.systemUptime
+        if wait > 0 { try await Task.sleep(for: .seconds(wait)) }
+    }
+    let elapsed = ProcessInfo.processInfo.systemUptime - start
+    print("PAL input FPS per source", 300 / elapsed, "preview skips",
+          model.slots.compactMap { $0.connection?.meter.read().previewDropped })
+    model.stopAll()
+    for _ in 0..<150 {
+        if !model.finalizing { break }
+        try await Task.sleep(for: .milliseconds(100))
+    }
+    #expect(!model.finalizing)
+}
+#endif

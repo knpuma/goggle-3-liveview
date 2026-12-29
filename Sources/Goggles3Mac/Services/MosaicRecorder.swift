@@ -18,6 +18,7 @@ final class MosaicRecorder: @unchecked Sendable {
     private let queue = DispatchQueue(label: "org.goggles3mac.multi.mosaic", qos: .userInitiated)
     private var channelLabel = "CHANNEL"
     private var offlineLabel = "NO SIGNAL"
+    private var titles = [String: CTLine]()
     private var recorder: VideoRecorder?
     private var timer: DispatchSourceTimer?
     func reset(_ index: Int, token: UUID, demo: Bool, input: String = "USB") {
@@ -40,7 +41,7 @@ final class MosaicRecorder: @unchecked Sendable {
             offlineLabel = tr("SIN IMAGEN", "NO SIGNAL")
             recorder = recording
             let timer = DispatchSource.makeTimerSource(queue: queue)
-            timer.schedule(deadline: .now(), repeating: .milliseconds(33), leeway: .milliseconds(3))
+            timer.schedule(deadline: .now(), repeating: .nanoseconds(1_000_000_000 / 30), leeway: .milliseconds(3))
             timer.setEventHandler { [weak self] in self?.render() }
             self.timer = timer
             timer.resume()
@@ -52,43 +53,60 @@ final class MosaicRecorder: @unchecked Sendable {
             timer = nil
             recorder?.finish()
             recorder = nil
+            titles.removeAll()
         }
     }
-    private func render() {
-        guard let recorder else { return }
-        lock.lock()
-        let snapshot = feeds
-        lock.unlock()
-        autoreleasepool {
-            guard
-                let context = CGContext(
-                    data: nil, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 1920 * 4,
-                    space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-            else { return }
-            context.setFillColor(CGColor(gray: 0, alpha: 1))
-            context.fill(CGRect(x: 0, y: 0, width: 1920, height: 1080))
-            context.interpolationQuality = .medium
-            let now = ProcessInfo.processInfo.systemUptime
-            for (index, feed) in snapshot.enumerated() {
+    private func title(_ text: String) -> CTLine {
+        if let line = titles[text] { return line }
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+            NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName("Helvetica" as CFString, 18, nil),
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1)
+        ]))
+        titles[text] = line
+        return line
+    }
+
+    // Only immutable image references and Core Text lines cross to the encoder queue.
+    struct Snapshot: @unchecked Sendable {
+        let tiles: [(image: CGImage?, title: CTLine)]
+
+        func draw(in context: CGContext) {
+            // Bilinear sampling uses all four source pixels for a 2:1 reduction.
+            context.interpolationQuality = .low
+            let black = CGColor(gray: 0, alpha: 1)
+            let shade = CGColor(gray: 0, alpha: 0.75)
+            for (index, tile) in tiles.enumerated() {
                 let x = CGFloat(index % 2) * 960
                 let y = CGFloat(1 - index / 2) * 540
-                let visible = feed.image != nil && now - feed.updated < 3
-                if visible, let image = feed.image { context.draw(image, in: CameraFrame.fit(image, in: CGRect(x: x, y: y, width: 960, height: 540))) }
-                let label = "\(channelLabel) \(index + 1) · \(visible ? (feed.demo ? "DEMO · NOT USB" : feed.input) : offlineLabel)"
-                context.setFillColor(CGColor(gray: 0, alpha: 0.75))
+                let bounds = CGRect(x: x, y: y, width: 960, height: 540)
+                if let image = tile.image {
+                    let rect = CameraFrame.fit(image, in: bounds)
+                    if rect != bounds {
+                        context.setFillColor(black)
+                        context.fill(bounds)
+                    }
+                    context.draw(image, in: rect)
+                } else {
+                    context.setFillColor(black)
+                    context.fill(bounds)
+                }
+                context.setFillColor(shade)
                 context.fill(CGRect(x: x, y: y + 506, width: 960, height: 34))
-                let text = NSAttributedString(
-                    string: label,
-                    attributes: [
-                        NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName(
-                            "Helvetica" as CFString, 18, nil),
-                        NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1),
-                    ])
                 context.textPosition = CGPoint(x: x + 12, y: y + 516)
-                CTLineDraw(CTLineCreateWithAttributedString(text), context)
+                CTLineDraw(tile.title, context)
             }
-            if let bytes = context.data { recorder.append(Data(bytes: bytes, count: 1920 * 1080 * 4)) }
         }
+    }
+
+    private func render() {
+        guard let recorder else { return }
+        let snapshot = lock.withLock { feeds }
+        let now = ProcessInfo.processInfo.systemUptime
+        let tiles = snapshot.enumerated().map { index, feed in
+            let image = now - feed.updated < 3 ? feed.image : nil
+            let status = image == nil ? offlineLabel : (feed.demo ? "DEMO · NOT USB" : feed.input)
+            return (image, title("\(channelLabel) \(index + 1) · \(status)"))
+        }
+        recorder.appendMosaic(Snapshot(tiles: tiles), capturedAt: now)
     }
 }

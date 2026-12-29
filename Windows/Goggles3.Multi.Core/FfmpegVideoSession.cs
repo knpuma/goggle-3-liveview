@@ -13,6 +13,7 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
     private Mp4Recorder? recorder;
     private Task recordingFinalization = Task.CompletedTask;
     public event Action<byte[]>? Frame;
+    public event Action<VideoFrame>? BorrowedFrame;
     public event Action<double>? Bitrate;
     public event Action<string>? Log;
     public event Action<string>? Ended;
@@ -42,10 +43,13 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
     public void StartCapture(string id)
     {
         if (!CaptureDevice.IsCapture(id)) throw new ArgumentException("Expected a video capture device.", nameof(id));
-        StartCapture((deliver, token) => CaptureSource.Run(id, deliver, token));
+        RunCapture((deliver, token) => CaptureSource.Run(id, deliver, token));
     }
 
-    internal void StartCapture(Action<Action<byte[]>, CancellationToken> capture)
+    internal void StartCapture(Action<Action<byte[]>, CancellationToken> capture) =>
+        RunCapture((_, token) => capture(Publish, token));
+
+    private void RunCapture(Action<Action<VideoFrame>, CancellationToken> capture)
     {
         if (worker != null) throw new InvalidOperationException("The session is already running.");
         replay = null; // Captured BGRX has no H.264 stream to retain.
@@ -71,8 +75,16 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
 
     private void Publish(byte[] pixels)
     {
-        lock (recordingLock) recorder?.Append(pixels);
-        Frame?.Invoke(pixels);
+        using var frame = new VideoFrame(pixels);
+        Publish(frame);
+    }
+
+    private void Publish(VideoFrame frame)
+    {
+        lock (recordingLock) recorder?.AppendFrame(frame);
+        BorrowedFrame?.Invoke(frame);
+        // Raw event handlers can retain their array indefinitely.
+        Frame?.Invoke(frame.Export());
     }
 
     public void Start(UdpVideoReceiver receiver)

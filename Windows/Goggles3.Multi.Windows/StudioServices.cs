@@ -201,7 +201,8 @@ public sealed partial class MainWindow
     private async void Snapshot(Tile tile)
     {
         if (tile.Displayed == null || closing || !tile.HasVideo) return;
-        var task = SaveImage(tile.Index, tile.Displayed.Pixels);
+        using var frame = tile.Displayed.Image.Retain();
+        var task = SaveImage(tile.Index, frame.Pixels);
         snapshots.Add(task);
         try { await task; }
         finally { snapshots.Remove(task); }

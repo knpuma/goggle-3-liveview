@@ -40,7 +40,7 @@ internal interface IVideoSink : IDisposable
 // gets its own MTA thread. COM startup, writes and release stay on that thread.
 internal sealed class Mp4Recorder
 {
-    private readonly record struct Frame(byte[] Pixels, long Captured);
+    private readonly record struct Frame(VideoFrame Image, long Captured);
     private readonly Channel<Frame> pending = Channel.CreateBounded<Frame>(new BoundedChannelOptions(4)
     { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
     private readonly Task worker;
@@ -59,6 +59,7 @@ internal sealed class Mp4Recorder
             string temp = "", target = path;
             bool opening = true;
             IVideoSink? active = null;
+            VideoFrame? previous = null;
 
             void OpenSegment()
             {
@@ -86,19 +87,20 @@ internal sealed class Mp4Recorder
                 OpenSegment();
                 try
                 {
-                    byte[]? previous = null;
                     long origin = 0, timestamp = 0;
                     while (pending.Reader.WaitToReadAsync().AsTask().GetAwaiter().GetResult())
                     {
                         while (pending.Reader.TryRead(out var frame))
                         {
-                            if (previous == null) origin = frame.Captured;
+                            using var ready = previous;
+                            previous = frame.Image;
+                            if (ready == null) origin = frame.Captured;
                             else
                             {
                                 // Arrival timestamps, not encode times or a fixed 60 fps.
                                 long elapsed = Stopwatch.GetElapsedTime(origin, frame.Captured).Ticks;
                                 long next = Math.Max(timestamp + 1, elapsed);
-                                active!.Write(previous, timestamp, Math.Min(next, limit) - timestamp);
+                                active!.Write(ready.Pixels, timestamp, Math.Min(next, limit) - timestamp);
                                 frames++;
                                 if (next >= limit)
                                 {
@@ -109,7 +111,6 @@ internal sealed class Mp4Recorder
                                 }
                                 else timestamp = next;
                             }
-                            previous = frame.Pixels;
                         }
                     }
                     if (previous == null)
@@ -117,7 +118,7 @@ internal sealed class Mp4Recorder
                         spanish = "No se recibieron fotogramas.";
                         throw new IOException("No video frames were received.");
                     }
-                    active!.Write(previous, timestamp, TimeSpan.TicksPerSecond / fps);
+                    active!.Write(previous.Pixels, timestamp, TimeSpan.TicksPerSecond / fps);
                     frames++;
                     CloseSegment();
                 }
@@ -144,6 +145,11 @@ internal sealed class Mp4Recorder
                 try { if (temp.Length != 0) File.Delete(temp); }
                 catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
             }
+            finally
+            {
+                previous?.Dispose();
+                while (pending.Reader.TryRead(out var pendingFrame)) pendingFrame.Image.Dispose();
+            }
             finished(new RecordingResult(path, frames, Interlocked.Read(ref dropped), error) { ErrorSpanish = spanish, Segments = completed });
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
@@ -154,8 +160,17 @@ internal sealed class Mp4Recorder
 
     internal void Append(byte[] pixels, long? captured = null)
     {
-        if (!pending.Writer.TryWrite(new Frame(pixels, captured ?? Stopwatch.GetTimestamp())))
+        using var image = new VideoFrame(pixels);
+        AppendFrame(image, captured);
+    }
+
+    internal void AppendFrame(VideoFrame image, long? captured = null)
+    {
+        if (!pending.Writer.TryWrite(new Frame(image.Retain(), captured ?? Stopwatch.GetTimestamp())))
+        {
+            image.Dispose();
             Interlocked.Increment(ref dropped);
+        }
     }
 
     internal Task FinishAsync()

@@ -53,7 +53,7 @@ internal static class CaptureSource
 
     // One source, reader and MTA worker per selected input. No frame queue
     // is shared between cameras, including cameras with identical names.
-    internal static void Run(string id, Action<byte[]> deliver, CancellationToken token)
+    internal static void Run(string id, Action<VideoFrame> deliver, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         using var platform = new Platform();
@@ -87,6 +87,7 @@ internal static class CaptureSource
                 reader.SetStreamSelection(AllStreams, false);
                 reader.SetStreamSelection(FirstVideo, true);
                 var frame = Configure(reader, token);
+                var pool = new VideoFramePool();
                 while (!token.IsCancellationRequested)
                 {
                     reader.ReadSample(FirstVideo, 0, out _, out int flags, out _, out var sample);
@@ -96,7 +97,12 @@ internal static class CaptureSource
                         if ((flags & (ReaderError | EndOfStream)) != 0)
                             throw new IOException("USB video capture stopped.");
                         if ((flags & CurrentTypeChanged) != 0) frame = CurrentFrame(reader);
-                        if (sample != null) deliver(ReadFrame(sample, frame));
+                        if (sample != null)
+                        {
+                            using var output = pool.Rent();
+                            ReadFrame(sample, frame, output.Pixels);
+                            deliver(output);
+                        }
                     }
                     finally { if (sample != null) Marshal.ReleaseComObject(sample); }
                 }
@@ -187,7 +193,7 @@ internal static class CaptureSource
         finally { Marshal.ReleaseComObject(type); }
     }
 
-    private static byte[] ReadFrame(IMFSample sample, CaptureFrame frame)
+    private static void ReadFrame(IMFSample sample, CaptureFrame frame, byte[] pixels)
     {
         sample.ConvertToContiguousBuffer(out var buffer);
         try
@@ -195,11 +201,11 @@ internal static class CaptureSource
             if (buffer is IMF2DBuffer2 twoDimensional)
             {
                 twoDimensional.Lock2DSize(1, out var first, out int pitch, out var start, out int size);
-                try { return frame.Copy(start, size, first - start, pitch); }
+                try { frame.Copy(start, size, first - start, pitch, pixels); return; }
                 finally { twoDimensional.Unlock2D(); }
             }
             buffer.Lock(out var address, out _, out int length);
-            try { return frame.CopyPacked(address, length); }
+            try { frame.CopyPacked(address, length, pixels); }
             finally { buffer.Unlock(); }
         }
         finally { Marshal.ReleaseComObject(buffer); }

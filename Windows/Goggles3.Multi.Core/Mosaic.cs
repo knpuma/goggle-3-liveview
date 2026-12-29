@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Goggles3.Core;
@@ -8,20 +9,35 @@ namespace Goggles3.Multi;
 // retained by reference; each render takes one consistent snapshot per tile.
 public sealed class Mosaic
 {
-    private sealed record Sample(byte[] Pixels, long Timestamp, long Generation);
+    private sealed record Sample(VideoFrame Image, long Timestamp);
     private readonly Sample?[] latest = new Sample?[4];
     private readonly long[] generations = new long[4];
     private readonly object gate = new();
     public long Reset(int slot)
     {
-        lock (gate) { latest[slot] = null; return ++generations[slot]; }
+        lock (gate)
+        {
+            latest[slot]?.Image.Dispose();
+            latest[slot] = null;
+            return ++generations[slot];
+        }
     }
     public void Update(int slot, long generation, byte[] pixels, long? timestamp = null)
     {
-        if (pixels.Length != FfmpegVideoSession.FrameSize) throw new ArgumentException("Expected 1920x1080 BGRA.", nameof(pixels));
+        using var image = new VideoFrame(pixels);
+        UpdateFrame(slot, generation, image, timestamp);
+    }
+
+    public void UpdateFrame(int slot, long generation, VideoFrame image, long? timestamp = null)
+    {
+        if (image.Pixels.Length != FfmpegVideoSession.FrameSize) throw new ArgumentException("Expected 1920x1080 BGRA.", nameof(image));
         lock (gate)
-            if (generation == generations[slot])
-                latest[slot] = new Sample(pixels, timestamp ?? Stopwatch.GetTimestamp(), generation);
+        {
+            if (generation != generations[slot]) return;
+            var previous = latest[slot];
+            latest[slot] = new Sample(image.Retain(), timestamp ?? Stopwatch.GetTimestamp());
+            previous?.Image.Dispose();
+        }
     }
     public bool HasFrames(long? now = null)
     {
@@ -31,23 +47,54 @@ public sealed class Mosaic
     private static bool Fresh(long then, long now) => now >= then && (now - then) / (double)Stopwatch.Frequency < 3;
     public byte[] Render(long? now = null)
     {
-        long tick = now ?? Stopwatch.GetTimestamp();
-        Sample?[] snapshot;
-        lock (gate) snapshot = (Sample?[])latest.Clone();
-        byte[] canvas = GC.AllocateUninitializedArray<byte>(FfmpegVideoSession.FrameSize);
-        Span<uint> output = MemoryMarshal.Cast<byte, uint>(canvas.AsSpan());
-        output.Fill(0xff000000);
-        for (int slot = 0; slot < 4; slot++)
+        var pixels = GC.AllocateUninitializedArray<byte>(FfmpegVideoSession.FrameSize);
+        RenderInto(pixels, now);
+        return pixels;
+    }
+
+    internal void RenderInto(byte[] canvas, long? now = null)
+    {
+        var snapshot = new VideoFrame?[4];
+        lock (gate)
         {
-            Sample? sample = snapshot[slot];
-            if (sample == null || !Fresh(sample.Timestamp, tick)) continue;
-            ReadOnlySpan<uint> input = MemoryMarshal.Cast<byte, uint>(sample.Pixels);
-            int x0 = slot % 2 * 960, y0 = slot / 2 * 540;
-            for (int y = 0; y < 540; y++)
-                for (int x = 0; x < 960; x++)
-                    output[(y + y0) * 1920 + x + x0] = input[y * 2 * 1920 + x * 2];
+            long tick = now ?? Stopwatch.GetTimestamp();
+            for (int i = 0; i < snapshot.Length; i++)
+                if (latest[i] is { } sample && Fresh(sample.Timestamp, tick))
+                    snapshot[i] = sample.Image.Retain();
         }
-        return canvas;
+        try
+        {
+            Span<uint> output = MemoryMarshal.Cast<byte, uint>(canvas.AsSpan());
+            for (int slot = 0; slot < snapshot.Length; slot++)
+            {
+                var image = snapshot[slot];
+                int x0 = slot % 2 * 960, y0 = slot / 2 * 540;
+                var source = MemoryMarshal.Cast<byte, ulong>(image == null ? Span<byte>.Empty : image.Pixels.AsSpan());
+                for (int y = 0; y < 540; y++)
+                {
+                    var row = output.Slice((y + y0) * 1920 + x0, 960);
+                    if (image == null)
+                    {
+                        row.Fill(0xff000000);
+                        continue;
+                    }
+                    // Select the first BGRA pixel of each pair, just as in the
+                    // scalar 2:1 decimator. Narrow truncates the upper 32 bits.
+                    var pairs = source.Slice(y * 1920, 960);
+                    int x = 0;
+                    if (Vector.IsHardwareAccelerated && BitConverter.IsLittleEndian)
+                        for (; x <= row.Length - Vector<uint>.Count; x += Vector<uint>.Count)
+                        {
+                            var first = new Vector<ulong>(pairs[x..]);
+                            var next = new Vector<ulong>(pairs[(x + Vector<ulong>.Count)..]);
+                            Vector.Narrow(first, next).CopyTo(row[x..]);
+                        }
+                    for (; x < row.Length; x++)
+                        row[x] = BitConverter.IsLittleEndian ? (uint)pairs[x] : (uint)(pairs[x] >> 32);
+                }
+            }
+        }
+        finally { foreach (var image in snapshot) image?.Dispose(); }
     }
 }
 
@@ -67,11 +114,16 @@ public sealed class MosaicRecording : IAsyncDisposable
         });
         worker = Task.Run(async () =>
         {
+            var pool = new VideoFramePool();
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1.0 / 30));
             try
             {
                 while (await timer.WaitForNextTickAsync(lifetime.Token).ConfigureAwait(false))
-                    recorder.Append(mosaic.Render());
+                {
+                    using var frame = pool.Rent();
+                    mosaic.RenderInto(frame.Pixels);
+                    recorder.AppendFrame(frame);
+                }
             }
             catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         });

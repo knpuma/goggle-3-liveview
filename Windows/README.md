@@ -1,4 +1,4 @@
-# FPV Studio 0.7.2 for Windows
+# FPV Studio 0.7.3 for Windows
 
 [Español](LEEME.md) · [Visual USB guide](https://knpuma.github.io/goggle-3-liveview/#configurar) · [Official releases](https://github.com/knpuma/goggle-3-liveview/releases)
 
@@ -29,6 +29,12 @@ Select the **UVC** entry by its short identifier. Windows may list other cameras
 If a capture device does not work, check camera access for desktop apps in Windows and close any application using it. Each simultaneous video feed needs a separate input visible to Windows. If frames drop, try separate USB controllers and confirm the capture devices support the input signal. The HDMI or composite output and the capture device determine the video quality and delay.
 
 Windows Media Foundation must deliver progressive RGB32 video, directly or through conversion. Multi prefers modes at 24 FPS or higher and up to 1080p. For otherwise equivalent modes it prefers MJPEG to reduce USB traffic. Devices that provide interlaced video without a compatible converter may fail.
+
+### Four capture devices and OBS streaming
+
+- Four PAL inputs at 720 × 576 and 25 FPS in [16-bit YUY2](https://learn.microsoft.com/en-us/windows/win32/medfound/recommended-8-bit-yuv-formats-for-video-rendering) require approximately **664 Mb/s** for video alone. A [high-speed USB 2.0](https://www.usb.org/node/214) link has a theoretical limit of 480 Mb/s.
+- Spread capture devices across independent USB buses or controllers. Multiple ports can share a single link. A powered hub helps with power delivery but cannot increase available bandwidth. To reduce USB traffic, choose devices offering Windows-compatible MJPEG at the resolution and frame rate you need.
+- In OBS start with **1920 × 1080 at 30 FPS** and [hardware encoding](https://obsproject.com/kb/hardware-encoding) if supported by your GPU. Test all four feeds with the planned recordings enabled. Check OBS statistics and the dropped frame count in the session report.
 
 ## Walksnail Goggles X over Wi-Fi in Multi
 

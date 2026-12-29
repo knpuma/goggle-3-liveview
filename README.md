@@ -4,19 +4,21 @@
 
 > Download FPV Studio from the [latest official release](https://github.com/knpuma/goggle-3-liveview/releases/latest) or the [project website](https://knpuma.github.io/goggle-3-liveview/). Community forks of FPV Studio are welcome under the GNU AGPL v3, but their downloads, changes and support are maintained independently.
 
-## New in Multi 0.7.2
+## New in Multi 0.7.3
+
+Multi improves mosaic recording performance for four pilots. Read the [laptop, USB and OBS setup notes](FPV-STUDIO.md#laptop-usb-and-obs-performance) before your event.
 
 The **Router · multiple pilots** option assigns two to four Walksnail feeds on consecutive ports of a preconfigured private router. Check the preview before assigning. Occupied channels and duplicate endpoints block the whole group.
 
 Multi mixes up to four independent DJI USB, Walksnail Goggles X Wi-Fi and UVC feeds. Connect HDMI or composite AV/CVBS sources through compatible capture devices. Experimental Wi-Fi video requires RTSP H.264 over TCP and a separate adapter per direct goggles network, or distinct private endpoints via routers. Receivers with UVC video output can connect directly. Edit pilot names during a session and choose video only, names only or full data for OBS and TV. See the [input guide](FPV-STUDIO.md#multi--four-video-inputs) for cabling, limitations and setup.
 
-## FPV Studio for Mac and Windows · 0.7.2
+## FPV Studio for Mac and Windows · 0.7.3
 
 FPV Studio is a free app for macOS 14+ and Windows x64 and ARM64. **LiveView** displays one pair of DJI Goggles 3. **Multi** supports up to four pilots. Use **Home** to switch between them without interrupting recordings. Record H.264 or H.265 MP4 files at three quality levels, take PNG snapshots or use clean output for OBS. Windows recording depends on the encoders available through Media Foundation.
 
 On Apple Silicon Macs, FPV Studio also includes **SimView** for streaming a simulator to the goggles. Disconnect all channels and wait for saving to finish before launching SimView. Its first stream installs a receiver on the goggles and may request macOS screen recording access. SimView is unavailable on Intel Macs and Windows.
 
-[**Mac universal**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Mac-Universal.dmg) · [**Windows x64**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-x64.zip) · [**Windows ARM64**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-arm64.zip) · [Release notes and checksums](https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.7.2)
+[**Mac universal**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Mac-Universal.dmg) · [**Windows x64**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Windows-x64.zip) · [**Windows ARM64**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Windows-arm64.zip) · [Release notes and checksums](https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.7.3)
 
 **Upgrading from LiveView or Multi?** Install FPV Studio manually once. Future releases can be downloaded from within FPV Studio. The Mac app is ad hoc signed and has not been notarized by Apple.
 
@@ -70,7 +72,7 @@ Thanks to **Álvaro ([@alantoad](https://github.com/alantoad))** for his contrib
 
 ## License and support
 
-FPV Studio 0.7.2 is licensed under [GNU AGPL v3 only](LICENSE). See [scope, earlier MIT releases and source distribution](LICENSING.md). Mac/Windows FFmpeg is distributed as a separate program under LGPL 2.1 or later, with matching source and license notices. .NET and UI components retain their own licenses.
+FPV Studio 0.7.3 is licensed under [GNU AGPL v3 only](LICENSE). See [scope, earlier MIT releases and source distribution](LICENSING.md). Mac/Windows FFmpeg is distributed as a separate program under LGPL 2.1 or later, with matching source and license notices. .NET and UI components retain their own licenses.
 
 Independent community project, not affiliated with or endorsed by DJI. DJI and Goggles are trademarks of their respective owners. Always use the goggles as your primary display when flying.
 

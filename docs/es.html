@@ -33,7 +33,7 @@
     <div class="hero">
       <div class="art aircraft" aria-hidden="true"></div>
       <div>
-        <span class="eyebrow">v0.7.2 · MAC Y WINDOWS</span>
+        <span class="eyebrow">v0.7.3 · MAC Y WINDOWS</span>
         <h1 id="intro-title">FPV <em>Studio</em></h1>
         <p class="brief">Combina DJI, Walksnail y vídeo analógico en un mismo mosaico. Sigue a cuatro pilotos, graba la carrera y prepara la señal para OBS.</p>
         <div class="actions">
@@ -68,18 +68,18 @@
   </section>
   <section class="shell preview" id="studio" aria-labelledby="studio-title">
     <div>
-      <span class="eyebrow">FPV STUDIO · v0.7.2</span>
+      <span class="eyebrow">FPV STUDIO · v0.7.3</span>
       <h2 id="studio-title">Descargas gratuitas</h2>
-      <p><strong>Nuevo en 0.7.2</strong> · Asigna de dos a cuatro pilotos Walksnail de una vez si tu router ya entrega sus señales en puertos consecutivos. Revisa los nombres y los puertos antes de conectar.</p>
+      <p><strong>Nuevo en 0.7.3</strong> · Mejoras de rendimiento en Multi para grabar el mosaico de cuatro pilotos. Consulta la <a href="#equipo">guía de portátiles, capturadoras y OBS</a> antes del directo.</p>
       <div class="studio-downloads" id="descargar">
-        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Mac-Universal.dmg"><span><strong>Mac Universal</strong><small>Intel · Apple Silicon · macOS 14+</small></span><b>DMG ↓</b></a>
-        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-x64.zip"><span><strong>Windows x64</strong><small>Intel · AMD · Windows 11</small></span><b>ZIP ↓</b></a>
-        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-arm64.zip"><span><strong>Windows ARM64</strong><small>ARM · Windows 11</small></span><b>ZIP ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Mac-Universal.dmg"><span><strong>Mac Universal</strong><small>Intel · Apple Silicon · macOS 14+</small></span><b>DMG ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Windows-x64.zip"><span><strong>Windows x64</strong><small>Intel · AMD · Windows 11</small></span><b>ZIP ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Windows-arm64.zip"><span><strong>Windows ARM64</strong><small>ARM · Windows 11</small></span><b>ZIP ↓</b></a>
       </div>
       <p>Graba en MP4 con H.264 o H.265 si el equipo admite HEVC. Consulta tiempos en directo y repite hasta 30 segundos de vídeo de las entradas DJI por USB.</p>
       <p class="note"><a href="#configurar">Entradas de Multi</a> · <a href="#walksnail">Goggles X por Wi-Fi</a> · <a href="#obs">Rótulos para OBS</a></p>
       <p class="note">Si ya tienes FPV Studio, pulsa <strong>Actualizar</strong> en Inicio. La primera actualización desde LiveView o Multi requiere instalación manual. La app de Mac tiene firma local y carece de notarización de Apple.</p>
-      <p class="note"><a href="https://github.com/knpuma/goggle-3-liveview/blob/v0.7.2/FPV-STUDIO.es.md">Guía de FPV Studio</a> · <a href="https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.7.2">Novedades y SHA-256</a></p>
+      <p class="note"><a href="https://github.com/knpuma/goggle-3-liveview/blob/v0.7.3/FPV-STUDIO.es.md">Guía de FPV Studio</a> · <a href="https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.7.3">Novedades y SHA-256</a></p>
     </div>
     <figure>
       <a href="assets/studio-es.webp"><img src="assets/studio-es.webp" alt="Selector de LiveView, Multi y SimView en la pantalla de inicio de FPV Studio para Mac" width="2360" height="1440" loading="lazy"></a>
@@ -141,7 +141,13 @@
 <p class="source-note">Los nombres de los ajustes proceden del manual de DJI. La recepción por USB y el uso sin dron son funciones independientes de este proyecto. DJI no ofrece soporte para estas funciones en la app.</p>
 </div></section>
 <section id="ayuda" class="support shell" aria-labelledby="support-title"><div class="section-title"><span class="index">04 / AYUDA</span><h2 id="support-title">¿No llega el vídeo?</h2><p>Comprueba la entrada de cada piloto.</p></div><div class="help-grid"><div class="faq">
-<details open><summary>DJI por USB sigue esperando vídeo</summary><div><ol><li>Pulsa <strong>Desconectar</strong> en la app.</li><li>Desactiva la vista compartida en las gafas y vuelve a activarla.</li><li>Comprueba OTG y pulsa <strong>Conectar</strong> de nuevo.</li></ol><p>Cierra otros visores que estén usando las gafas. Si hace falta, vuelve a conectar el cable. Si no usas un dron, revisa también la grabación de la vista de cámara.</p></div></details>
+<details id="equipo" open><summary>¿Qué portátil necesito para cuatro pilotos y OBS?</summary><div>
+<p>Para una emisión a 1080p y 30 fps, parte de un Core i5-12500H, Ryzen 7 6800H o Apple M2 con 16 GB de memoria y SSD. Para grabar los cuatro pilotos mientras emites, busca un Core i7-13700H o Ryzen 7 7840HS con 32 GB y RTX 4060, o un MacBook Pro M4 Pro con 24 GB. Son referencias orientativas. El rendimiento depende de las entradas, la refrigeración y el codificador.</p>
+<p>Usa el codificador H.264 por hardware de OBS y una conexión Ethernet. Ensaya al menos 30 minutos con las entradas, grabaciones y escenas del evento. Revisa los fotogramas perdidos en OBS, los FPS por piloto y la fluidez de los archivos guardados.</p></div></details>
+<details><summary>¿Puedo conectar cuatro capturadoras a un mismo hub USB?</summary><div>
+<p>Multi asigna un código UVC a cada dispositivo que el sistema identifica por separado. Conecta las capturadoras de una en una para saber qué código corresponde a cada piloto. Cuatro conectores en una capturadora solo sirven para cuatro pilotos si entrega cuatro señales simultáneas independientes.</p>
+<p>Cuatro entradas PAL en YUY2 sin comprimir requieren unos 664 Mb/s, por encima de los 480 Mb/s de un único enlace USB 2.0. Un hub con alimentación ayuda con la corriente. Para disponer de más ancho de banda, reparte las capturadoras entre buses independientes o comprueba que admitan vídeo comprimido como MJPEG y que el sistema lo utilice.</p></div></details>
+<details><summary>DJI por USB sigue esperando vídeo</summary><div><ol><li>Pulsa <strong>Desconectar</strong> en la app.</li><li>Desactiva la vista compartida en las gafas y vuelve a activarla.</li><li>Comprueba OTG y pulsa <strong>Conectar</strong> de nuevo.</li></ol><p>Cierra otros visores que estén usando las gafas. Si hace falta, vuelve a conectar el cable. Si no usas un dron, revisa también la grabación de la vista de cámara.</p></div></details>
 <details><summary>Windows no detecta las gafas DJI</summary><div><p>Revisa el cable de datos y la conexión OTG. El adaptador RNDIS de Microsoft debe aparecer en el Administrador de dispositivos. Evita sustituir el controlador por Zadig o WinUSB.</p><p>Si usas una máquina virtual, asigna las gafas a Windows desde el menú USB de la máquina virtual. Solo puede usarlas un sistema a la vez.</p></div></details>
 <details><summary>¿Dónde se guardan mis grabaciones?</summary><div><p>FPV Studio guarda los archivos en Películas → Goggle 3 LiveView en Mac y en Vídeos → Goggle 3 LiveView en Windows. Las grabaciones MP4 no tienen audio.</p></div></details>
 <details><summary>¿Cómo salgo de pantalla completa?</summary><div><p>Pulsa <strong>Esc</strong>. En Windows también puedes usar F11. En Multi, ampliar un panel no cambia la grabación del mosaico.</p></div></details>

@@ -1,4 +1,4 @@
-# FPV Studio 0.7.2 para Windows
+# FPV Studio 0.7.3 para Windows
 
 [English](README.md) · [Guía visual de conexión](https://knpuma.github.io/goggle-3-liveview/es.html#configurar) · [Versiones oficiales](https://github.com/knpuma/goggle-3-liveview/releases)
 
@@ -29,6 +29,12 @@ Selecciona la entrada **UVC** por su identificador corto. Windows puede mostrar 
 Si falla una capturadora, revisa el permiso de cámara para aplicaciones de escritorio en Windows y cierra otros programas que la utilicen. Cada señal simultánea necesita una entrada independiente visible en Windows. Si se pierden fotogramas, prueba a repartir las capturadoras entre distintos controladores USB y comprueba que admitan la señal. La calidad y el retardo dependen de la salida HDMI o de vídeo compuesto y de la capturadora.
 
 Windows Media Foundation debe poder entregar vídeo progresivo RGB32, directamente o mediante conversión. Multi da preferencia a modos de al menos 24 FPS y hasta 1080p. En igualdad de condiciones prefiere MJPEG para reducir el tráfico USB. Las capturadoras que solo ofrecen vídeo entrelazado sin conversión compatible pueden fallar.
+
+### Cuatro capturadoras y emisión con OBS
+
+- Cuatro entradas PAL de 720 × 576 a 25 FPS en [YUY2 de 16 bits por píxel](https://learn.microsoft.com/es-es/windows/win32/medfound/recommended-8-bit-yuv-formats-for-video-rendering) suman unos **664 Mb/s** solo de vídeo. Un enlace [USB 2.0 de alta velocidad](https://www.usb.org/node/214) tiene un máximo teórico de 480 Mb/s.
+- Reparte las capturadoras entre buses o controladores USB independientes. Varios puertos pueden compartir el mismo enlace. Un concentrador alimentado ayuda con la corriente, pero no amplía el ancho de banda. Para reducir el tráfico elige capturadoras que ofrezcan MJPEG compatible con Windows en la resolución y frecuencia que necesitas.
+- En OBS empieza con **1920 × 1080 a 30 FPS** y [codificación por hardware](https://obsproject.com/kb/hardware-encoding) si tu GPU la admite. Prueba las cuatro señales junto con las grabaciones previstas. Revisa las estadísticas de OBS y los fotogramas omitidos en el informe de sesión.
 
 ## Walksnail Goggles X por Wi-Fi en Multi
 

@@ -1,3 +1,4 @@
+using System.Runtime.Intrinsics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -20,7 +21,24 @@ internal static class Nv12
         for (int row = 0; row < height; row += 2)
         {
             int end = (row + 1) * width;
-            for (int i = row * width; i < end; i += 2)
+            int i = row * width;
+            // Each vector covers four chroma samples and both 8-pixel rows.
+            // Retain full signed precision until the same final rounding as the scalar tail.
+            if (Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian)
+                for (; i <= end - 8; i += 8)
+                {
+                    ConvertRow(source[i..], destination[i..], out var r0, out var g0, out var b0);
+                    ConvertRow(source[(i + width)..], destination[(i + width)..], out var r1, out var g1, out var b1);
+                    var red = r0 + r1;
+                    var green = g0 + g1;
+                    var blueSum = b0 + b1;
+                    var bias = Vector128.Create((128 << 16) + 32768);
+                    var u = (bias - red * 1649 - green * 5547 + blueSum * 7196) >> 16;
+                    var v = (bias + red * 7196 - green * 6536 - blueSum * 660) >> 16;
+                    Vector128.Narrow(u | (v << 8), Vector128<int>.Zero).AsByte().GetLower().CopyTo(destination[chroma..]);
+                    chroma += 8;
+                }
+            for (; i < end; i += 2)
             {
                 uint a = source[i], b = source[i + 1], c = source[i + width], d = source[i + width + 1];
                 destination[i] = Luma(a);
@@ -37,6 +55,30 @@ internal static class Nv12
                 destination[chroma++] = (byte)(128 + ((7196 * r - 6536 * g - 660 * blue + 32768) >> 16));
             }
         }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void ConvertRow(ReadOnlySpan<uint> source, Span<byte> luma,
+        out Vector128<int> red, out Vector128<int> green, out Vector128<int> blue)
+    {
+        var first = Vector128.Create(source).AsUInt64();
+        var last = Vector128.Create(source[4..]).AsUInt64();
+        var even = Vector128.Narrow(first, last).AsInt32();
+        var odd = Vector128.Narrow(first >> 32, last >> 32).AsInt32();
+        var mask = Vector128.Create(255);
+        var re = (even >> 16) & mask;
+        var ro = (odd >> 16) & mask;
+        var ge = (even >> 8) & mask;
+        var go = (odd >> 8) & mask;
+        var be = even & mask;
+        var bo = odd & mask;
+        red = re + ro;
+        green = ge + go;
+        blue = be + bo;
+        var bias = Vector128.Create((16 << 14) + 8192);
+        var y0 = (bias + re * 2991 + ge * 10064 + be * 1016) >> 14;
+        var y1 = (bias + ro * 2991 + go * 10064 + bo * 1016) >> 14;
+        Vector128.Narrow(y0 | (y1 << 8), Vector128<int>.Zero).AsByte().GetLower().CopyTo(luma);
     }
 
     private static int Red(uint pixel) => (byte)(pixel >> 16);

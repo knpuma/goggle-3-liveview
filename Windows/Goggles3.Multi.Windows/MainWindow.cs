@@ -133,12 +133,20 @@ public sealed partial class MainWindow : Window
         if (!home && now >= nextDiskCheck && !readingDisk) _ = CheckDisk(now);
         foreach (var tile in tiles)
         {
-            var frame = Volatile.Read(ref tile.Latest);
-            if (frame != null && frame.Generation == tile.Generation && !ReferenceEquals(frame, tile.Displayed))
+            // The producer can replace queued frames, never a frame being drawn.
+            var frame = Interlocked.Exchange(ref tile.Latest, null);
+            if (frame != null && frame.Generation != tile.Generation)
             {
+                frame.Image.Dispose();
+                frame = null;
+            }
+            if (frame != null)
+            {
+                tile.Displayed?.Image.Dispose();
+                tile.Displayed = frame;
                 tile.Bitmap ??= new WriteableBitmap(1920, 1080, 96, 96, PixelFormats.Bgr32, null);
-                tile.Bitmap.WritePixels(new Int32Rect(0, 0, 1920, 1080), frame.Pixels, 1920 * 4, 0);
-                tile.Video.Source = tile.Bitmap; tile.Displayed = frame;
+                tile.Bitmap.WritePixels(new Int32Rect(0, 0, 1920, 1080), frame.Image.Pixels, 1920 * 4, 0);
+                tile.Video.Source = tile.Bitmap;
                 tile.LastFrame = frame.Timestamp; tile.HasVideo = true; tile.Interrupted = false;
                 if (tile.AutoPending)
                 {
@@ -147,7 +155,7 @@ public sealed partial class MainWindow : Window
                 }
             }
             if (tile.HasVideo && Stopwatch.GetElapsedTime(Interlocked.Read(ref tile.LastFrame)).TotalSeconds >= 3)
-            { tile.HasVideo = false; tile.OutputOverlay.Visibility = Visibility.Collapsed; tile.Video.Source = null; tile.Displayed = null; Interlocked.CompareExchange(ref tile.Latest, null, frame); }
+            { tile.HasVideo = false; tile.OutputOverlay.Visibility = Visibility.Collapsed; tile.Video.Source = null; tile.Displayed?.Image.Dispose(); tile.Displayed = null; }
         }
         if (now - lastStats >= 1)
         {
@@ -294,13 +302,18 @@ public sealed partial class MainWindow : Window
         tile.AutoPending = autoRecord && replay == null;
         tile.Replay = replay != null;
         session.Log += entry => Log(tile.Index, entry);
-        session.Frame += pixels =>
+        session.BorrowedFrame += image =>
         {
             if (Volatile.Read(ref tile.Generation) != generation) return;
             long timestamp = Stopwatch.GetTimestamp();
             entry.Stats.Frame(timestamp);
-            mosaic.Update(position, mosaicGeneration, pixels, timestamp);
-            Volatile.Write(ref tile.Latest, new DecodedFrame(generation, timestamp, pixels));
+            mosaic.UpdateFrame(position, mosaicGeneration, image, timestamp);
+            lock (tile)
+            {
+                if (tile.Generation != generation) return;
+                var queued = new DecodedFrame(generation, timestamp, image.Retain());
+                Interlocked.Exchange(ref tile.Latest, queued)?.Image.Dispose();
+            }
             Interlocked.Increment(ref tile.Frames);
         };
         session.Bitrate += rate => { if (Volatile.Read(ref tile.Generation) == generation) Volatile.Write(ref tile.Bitrate, rate); };
@@ -343,7 +356,13 @@ public sealed partial class MainWindow : Window
         tile.Interrupted = unexpected && tile.LastFrame != 0;
         tile.ActiveAdapter = null;
         tile.Busy = true; tile.Session = null; tile.HasVideo = false; tile.AutoPending = tile.Replay = false;
-        tile.Generation++; mosaic.Reset(tile.Position); Volatile.Write(ref tile.Latest, null);
+        lock (tile)
+        {
+            tile.Generation++;
+            Interlocked.Exchange(ref tile.Latest, null)?.Image.Dispose();
+        }
+        mosaic.Reset(tile.Position);
+        tile.Displayed?.Image.Dispose();
         tile.Video.Source = null; tile.Displayed = null; tile.Bitmap = null; Refresh();
         try
         {
@@ -498,7 +517,7 @@ public sealed partial class MainWindow : Window
     {
         public override string ToString() => Label.Length > 24 ? Label[..23] + "…" : Label;
     }
-    private sealed record DecodedFrame(long Generation, long Timestamp, byte[] Pixels);
+    private sealed record DecodedFrame(long Generation, long Timestamp, VideoFrame Image);
     private sealed class Tile
     {
         public readonly int Index;

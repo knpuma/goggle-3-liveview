@@ -14,7 +14,7 @@ final class VideoRecorder: @unchecked Sendable {
     private var writer: AVAssetWriter { active.writer }
     private var input: AVAssetWriterInput { active.input }
     private var adaptor: AVAssetWriterInputPixelBufferAdaptor { active.adaptor }
-    private let queue = DispatchQueue(label: "org.goggles3mac.multi.recording")
+    private let queue = DispatchQueue(label: "org.goggles3mac.multi.recording", qos: .userInitiated)
     private let lock = NSLock()
     private var closing = false
     private var pending = 0
@@ -62,7 +62,12 @@ final class VideoRecorder: @unchecked Sendable {
         enqueue(.image(image), capturedAt: time)
     }
 
-    private enum Frame: Sendable { case bytes(Data), image(CGImage) }
+    // Compose directly in the encoder pool, after checking backpressure.
+    func appendMosaic(_ mosaic: MosaicRecorder.Snapshot, capturedAt time: Double) {
+        enqueue(.mosaic(mosaic), capturedAt: time)
+    }
+
+    private enum Frame: Sendable { case bytes(Data), image(CGImage), mosaic(MosaicRecorder.Snapshot) }
     private func enqueue(_ frame: Frame, capturedAt time: Double) {
         lock.lock()
         guard !closing else {
@@ -143,12 +148,17 @@ final class VideoRecorder: @unchecked Sendable {
                     memcpy(destination.advanced(by: row * stride), base.advanced(by: row * 1920 * 4), 1920 * 4)
                 }
             }
+        case .mosaic(let mosaic):
+            guard let context = CGContext(data: destination, width: 1920, height: 1080, bitsPerComponent: 8,
+                bytesPerRow: stride, space: CameraFrame.rgb, bitmapInfo: CameraFrame.flags) else { return false }
+            mosaic.draw(in: context)
         case .image(let image):
             guard let context = CGContext(data: destination, width: 1920, height: 1080, bitsPerComponent: 8,
                 bytesPerRow: stride, space: CameraFrame.rgb, bitmapInfo: CameraFrame.flags) else { return false }
             let bounds = CGRect(x: 0, y: 0, width: 1920, height: 1080)
             context.setFillColor(CGColor(gray: 0, alpha: 1))
             context.fill(bounds)
+            context.interpolationQuality = .low
             context.draw(image, in: CameraFrame.fit(image, in: bounds))
         }
         return true

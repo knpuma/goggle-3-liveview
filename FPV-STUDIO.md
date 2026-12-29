@@ -1,4 +1,4 @@
-# FPV Studio 0.7.2 · Mac and Windows
+# FPV Studio 0.7.3 · Mac and Windows
 
 ![FPV Studio](docs/assets/studio-en.webp)
 
@@ -6,9 +6,9 @@ Upgrading from LiveView or Multi requires a manual installation. Quit earlier vi
 
 | Platform | Release asset | Modes |
 | --- | --- | --- |
-| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.2/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
+| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
 
 **Mac.** Drag FPV Studio to Applications. It keeps the LiveView bundle ID `org.goggles3mac.app`. Finder may keep both files because the name changed. Open FPV Studio going forward. New recordings and snapshots go to Movies → Goggle 3 LiveView.
 
@@ -57,6 +57,14 @@ This option requires a private network already providing one independent feed pe
 3. Review the pilots and select **Assign**. If a channel is occupied, a port exceeds 65535 or a destination is already assigned, the existing configuration stays intact. Use single assignments for separate addresses or nonconsecutive ports.
 4. Select **Connect** to verify each feed before broadcasting. If two pilots receive the same image, check the router’s forwarding rules for each goggles network.
 
+### Laptop, USB and OBS performance
+
+For a single 1080p30 broadcast mosaic, start with a laptop with 16 GB RAM, SSD and a Core i5-12500H, Ryzen 7 6800H or Apple M2. To also record each channel, consider a Core i7-13700H or Ryzen 7 7840HS with 32 GB and an RTX 4060, or a MacBook Pro with M4 Pro and 24 GB. These estimates are for planning tests and carry no hardware certification.
+
+- **Four DJI inputs.** Your computer decodes four H.264 feeds. Use AC power, keep the cooling vents clear and select hardware H.264 encoding in OBS.
+- **Four analog inputs.** At 720 × 576, 25 FPS and 16 bits per pixel (YUY2), each capture device needs 166 Mbps. Four total 664 Mbps before overhead. USB 2.0 devices sharing a single USB 2.0 upstream link on a USB 3 hub still share a 480 Mbps limit. Use independent buses or verify actual MJPEG use. The number of physical connectors does not indicate the number of buses.
+- **Race rehearsal.** Connect one device at a time. Check all four moving feeds and capture the FPV Studio output window in OBS. Test the broadcast for at least 30 minutes with the intended recordings. Review the session report, OBS statistics and each MP4. Four balanced H.264 recordings need approximately 21.6 GB per hour plus 5.4 GB for the mosaic.
+
 ### Mosaic setup
 
 1. Connect the capture devices one by one and note each UVC code. Confirm the pilot on each feed. Multi requires one separate video input per simultaneous feed.
@@ -90,10 +98,11 @@ swift test
 # Optional end-to-end synthetic tests require ffmpeg with libx264 and ffprobe.
 LIVEVIEW_NETWORK_TEST=1 zsh scripts/test-unified.sh
 python3 scripts/check-walksnail.py
+zsh scripts/check-mosaic.sh
 zsh scripts/make-universal.sh
 ```
 
-The optional network test downloads and checks the latest official DMG in a temporary directory. The media tests create four synthetic streams and record four channels plus the mosaic with each codec. They also render the home screen and exercise PNG export.
+The optional network test downloads and checks the latest official DMG in a temporary directory. The media tests create four synthetic streams and record four channels plus the mosaic with each codec. They also render the home screen and exercise PNG export. The optional mosaic check uses ffmpeg, ffprobe and Python 3 to compare four simulated 1080p30 feeds during decoding, mosaic recording and five simultaneous recordings. A separate pass feeds four synthetic 720 × 576 PAL sources at 25 FPS. Camera simulation runs on the test UI thread and can skip previews under load. The script reports the frame rate of each saved MP4 independently of USB transport and OBS. For comparable measurements, keep background workloads, cooling, power and encoder settings consistent across runs.
 
 ## Updates
 
