@@ -23,6 +23,7 @@
     <a class="brand" href="#contenido" aria-label="FPV Studio home"><img src="assets/studio-icon.webp" alt="" width="36" height="36"><span>FPV <b>STUDIO</b></span></a>
     <nav aria-label="Main navigation">
       <a href="#studio">Downloads</a>
+      <a href="#equipo">Requirements</a>
       <a class="secondary" href="#configurar">Setup</a>
       <a class="secondary" href="#ayuda">Help</a>
       <a class="external" href="https://github.com/knpuma/goggle-3-liveview">GitHub ↗</a>
@@ -70,7 +71,7 @@
     <div>
       <span class="eyebrow">FPV STUDIO · v0.7.3</span>
       <h2 id="studio-title">Free downloads</h2>
-      <p><strong>New in 0.7.3</strong> · Performance improvements in Multi for four-pilot mosaic recording. Read the <a href="#equipo">laptop, capture and OBS guide</a> before going live.</p>
+      <p><strong>New in 0.7.3</strong> · Performance improvements in Multi for four-pilot mosaic recording. Check the <a href="#equipo">Mac and Windows requirements</a> before going live.</p>
       <div class="studio-downloads" id="descargar">
         <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Mac-Universal.dmg"><span><strong>Mac Universal</strong><small>Intel · Apple Silicon · macOS 14+</small></span><b>DMG ↓</b></a>
         <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.3/FPV-Studio-Windows-x64.zip"><span><strong>Windows x64</strong><small>Intel · AMD · Windows 11</small></span><b>ZIP ↓</b></a>
@@ -85,6 +86,44 @@
       <a href="assets/studio-en.webp"><img src="assets/studio-en.webp" alt="FPV Studio on Mac with LiveView, Multi and SimView in the home window" width="2360" height="1440" loading="lazy"></a>
       <figcaption><a href="assets/studio-en.webp">Enlarge preview ↗</a><div class="screens"><a href="assets/studio-spotlight.webp"><img src="assets/studio-spotlight.webp" alt="" loading="lazy">Multi with one featured pilot ↗</a><a href="assets/studio-obs-panel.webp"><img src="assets/studio-obs-panel.webp" alt="" loading="lazy">OBS output ↗</a></div><small>Mac · Simulated feeds and data · Spanish UI</small></figcaption>
     </figure>
+  </section>
+  <section id="equipo" class="requirements shell" aria-labelledby="requirements-title">
+    <span class="eyebrow">MULTI + OBS · 1080p / 30 FPS</span>
+    <h2 id="requirements-title">System requirements</h2>
+    <p>For a live stream with four pilots, start with the <strong>Minimum</strong> column. If you also plan to record all four feeds at once, use the <strong>Recommended</strong> column. These estimates apply to this workload.</p>
+    <div class="platforms">
+      <div>
+        <table>
+          <caption>Mac</caption>
+          <thead><tr><th scope="col">Hardware</th><th scope="col">Minimum</th><th scope="col">Recommended</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">OS</th><td>macOS 14</td><td>macOS 15+</td></tr>
+            <tr><th scope="row">Processor</th><td>Apple M2</td><td>Apple M3 Pro or M4 Pro</td></tr>
+            <tr><th scope="row">Memory</th><td>16 GB</td><td>24 GB (M4 Pro) · 36 GB (M3 Pro)</td></tr>
+            <tr><th scope="row">H.264 · OBS</th><td>Apple VT</td><td>Apple VT</td></tr>
+            <tr><th scope="row">SSD</th><td>512 GB</td><td>1 TB</td></tr>
+            <tr><th scope="row">Upload</th><td>15 Mb/s</td><td>30 Mb/s</td></tr>
+          </tbody>
+        </table>
+        <p>LiveView and Multi also run on Intel Macs with macOS 14 or later. SimView requires Apple Silicon.</p>
+      </div>
+      <div>
+        <table>
+          <caption>Windows</caption>
+          <thead><tr><th scope="col">Hardware</th><th scope="col">Minimum</th><th scope="col">Recommended</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">OS</th><td>Windows 11 x64</td><td>Windows 11 x64</td></tr>
+            <tr><th scope="row">Processor</th><td>Core i5-12500H or Ryzen 7 6800H</td><td>Core i7-13700H or Ryzen 7 7840HS</td></tr>
+            <tr><th scope="row">RAM</th><td>16 GB</td><td>32 GB</td></tr>
+            <tr><th scope="row">H.264 · OBS</th><td>Intel Quick Sync or AMD AMF</td><td>RTX 4060 · NVENC</td></tr>
+            <tr><th scope="row">SSD</th><td>512 GB</td><td>1 TB NVMe</td></tr>
+            <tr><th scope="row">Upload</th><td>15 Mb/s</td><td>30 Mb/s</td></tr>
+          </tbody>
+        </table>
+        <p>These examples cover Intel and AMD. For Windows 11 on ARM, download the ARM64 version.</p>
+      </div>
+    </div>
+    <p><strong>Before going live</strong> · Use Ethernet and enable hardware H.264 encoding in OBS. Check that all <a href="#usb">four USB inputs</a> appear separately and have enough bandwidth. Run the event scenes and recordings for at least 30 minutes. Check each pilot’s frame rate, dropped frames in OBS and playback of the recorded videos.</p>
   </section>
 </div>
 <section id="instalar" class="installation shell" aria-labelledby="install-title"><div class="section-title"><span class="index">01 / INSTALLATION</span><h2 id="install-title">The first launch.</h2></div><div class="install-columns">
@@ -141,10 +180,7 @@
 <p class="source-note">Setting names follow the DJI manual. This project’s USB reception and operation without an aircraft are independent features, not functions documented or endorsed by DJI for this app.</p>
 </div></section>
 <section id="ayuda" class="support shell" aria-labelledby="support-title"><div class="section-title"><span class="index">04 / HELP</span><h2 id="support-title">No video yet?</h2><p>Check each pilot’s input.</p></div><div class="help-grid"><div class="faq">
-<details id="equipo" open><summary>Which laptop should I use for four pilots and OBS?</summary><div>
-<p>For a 1080p30 broadcast, start with a Core i5-12500H, Ryzen 7 6800H or Apple M2, 16 GB of memory and an SSD. To record four pilots while streaming, consider a Core i7-13700H or Ryzen 7 7840HS with 32 GB and an RTX 4060, or a MacBook Pro M4 Pro with 24 GB. These are estimates. Performance depends on inputs, cooling and encoder support.</p>
-<p>Use hardware H.264 encoding in OBS and connect via Ethernet. Run your event inputs, recordings and scenes for at least 30 minutes beforehand. Check OBS frame drops, frame rates per pilot and smooth playback of the saved files.</p></div></details>
-<details><summary>Can I use four capture devices on one USB hub?</summary><div>
+<details id="usb" open><summary>Can I use four capture devices on one USB hub?</summary><div>
 <p>Multi assigns a UVC code to each separate input identified by the OS. Connect devices one by one to match each code to a pilot. Four physical connectors on one device only support four pilots if they provide four simultaneous independent feeds.</p>
 <p>Four uncompressed PAL YUY2 feeds need about 664 Mbps, exceeding the 480 Mbps of a single USB 2.0 link. Powered hubs help supply power. For more bandwidth, spread the devices across separate buses or check that the capture devices support compressed video such as MJPEG and the system actually uses it.</p></div></details>
 <details><summary>DJI over USB stays on “Waiting for video”</summary><div><ol><li>Click <strong>Disconnect</strong> in the app.</li><li>Turn LiveView sharing off and on again on the goggles.</li><li>Check OTG, then click <strong>Connect</strong> again.</li></ol><p>Close other viewers using the goggles. If necessary, reconnect the cable. Without an aircraft, check Camera View Recording as well.</p></div></details>

@@ -95,3 +95,29 @@
 .studio .studio-downloads strong {display:block;color:white;font-size:17px}
 .studio .studio-downloads small {display:block;color:#bbc4cd;font-size:13px}
 .studio .studio-downloads b {font:600 14px var(--mono);white-space:nowrap}
+
+.studio .requirements {border-top:1px solid var(--line);padding-block:clamp(42px,5vw,72px)}
+.studio .requirements h2 {margin-block:14px 18px}
+.studio .requirements p {color:#b6c8cf;font-size:16px;max-width:95ch;text-wrap:pretty}
+.studio .requirements strong {color:#fff}
+.studio .requirements a {color:var(--accent)}
+.studio .platforms {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-block:30px}
+.studio .platforms > div {border:1px solid var(--line);border-radius:10px;background:#1d2025;padding:22px}
+.studio .platforms table {width:100%;border-collapse:collapse;table-layout:fixed;text-align:left;font-size:15px;line-height:1.45}
+.studio .platforms caption {text-align:left;font-size:26px;font-weight:700;margin-bottom:8px}
+.studio .platforms :is(th,td) {padding:10px 6px 10px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.studio .platforms th:first-child {width:24%;color:var(--muted);font-weight:500}
+.studio .platforms thead th:last-child {color:var(--accent)}
+.studio .platforms p {margin-top:16px;font-size:14px}
+@media (max-width:1110px){
+  .studio .platforms {grid-template-columns:1fr}
+}
+@media (max-width:540px){
+  .studio .platforms > div {padding:14px}
+  .studio .platforms :is(table,caption,thead,tbody) {display:block}
+  .studio .platforms table {font-size:14px}
+  .studio .platforms tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
+  .studio .platforms thead th:first-child {display:none}
+  .studio .platforms tbody th:first-child {grid-column:1/-1;width:auto;border:0;padding-bottom:0;font-size:13px}
+  .studio .platforms td {padding:4px 0 10px}
+}
