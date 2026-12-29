@@ -93,7 +93,7 @@ public sealed partial class MainWindow : Window
                 foreach (var tile in tiles)
                 {
                     if (connectionBatch != batch || closing || !multi) break;
-                    if (tile.Session == null && !tile.Busy && devices.Any(d => d.Id == assignments[tile.Index]))
+                    if (tile.Session == null && !tile.Busy && Available(tile))
                         await Connect(tile);
                 }
             }
@@ -106,12 +106,13 @@ public sealed partial class MainWindow : Window
         {
             spanish = !spanish;
             foreach (var tile in tiles)
-                if (tile.Name.Text == (spanish ? "Goggles " : "Gafas ") + (tile.Index + 1))
-                    tile.Name.Text = T("Goggles ", "Gafas ") + (tile.Index + 1);
+                if (tile.Name.Text == (spanish ? "Pilot " : "Piloto ") + (tile.Index + 1))
+                    tile.Name.Text = T("Pilot ", "Piloto ") + (tile.Index + 1);
             BuildHome(); RefreshChoices(); Refresh(); SavePreferences();
         };
         PreviewKeyDown += (_, e) =>
         {
+            if (e.Key == Key.Escape && Keyboard.FocusedElement is TextBox) return;
             if (SwitchPilot(e)) return;
             if ((e.Key == Key.Escape && full) || (e.Key == Key.F11 && !home)) { Fullscreen(null); e.Handled = true; }
         };
@@ -153,6 +154,10 @@ public sealed partial class MainWindow : Window
             foreach (var tile in tiles) tile.Fps = Interlocked.Exchange(ref tile.Frames, 0) / (now - lastStats);
             lastStats = now; Refresh();
         }
+        if (!closing && !scanningWifi && now - lastWifiScan >= 2 && tiles.Any(IsWifi))
+            _ = RefreshWifi(now);
+        if (!closing && !scanningCaptures && now - lastCaptureScan >= 2 && ((!home && multi) || tiles.Any(IsCapture)))
+            _ = RefreshCaptures(now);
         if (!closing && !discoveryRunning && now - lastDiscovery >= 2)
         {
             discoveryRunning = true; lastDiscovery = now;
@@ -165,7 +170,7 @@ public sealed partial class MainWindow : Window
                 assignments.Discover(devices.Select(d => d.Id));
                 if (changed) RefreshChoices();
                 foreach (var tile in tiles)
-                    if (tile.Session != null && !tile.Replay && !tile.Busy && !devices.Any(d => d.Id == assignments[tile.Index])) await Disconnect(tile, unexpected: true);
+                    if (tile.Session != null && !IsCapture(tile) && !IsWifi(tile) && !tile.Replay && !tile.Busy && !Available(tile)) await Disconnect(tile, unexpected: true);
                 Refresh();
             }
             catch (Exception error) { notice.Text = error.Message; }
@@ -177,6 +182,7 @@ public sealed partial class MainWindow : Window
         (t.Busy || t.Session != null) && string.Equals(assignments[t.Index], id, StringComparison.OrdinalIgnoreCase));
     private void Assign(int index, string? id)
     {
+        if ((CaptureDevice.IsCapture(id) || WalksnailEndpoint.IsWifi(id)) && (!multi || !assignments.Available(id!, index))) return;
         if (id != null && !CanAssign(index, id)) return;
         if (id != null)
             foreach (var tile in tiles)
@@ -184,25 +190,13 @@ public sealed partial class MainWindow : Window
                     assignments.Assign(tile.Index, null);
         if (assignments[index] != id) tiles[index].Interrupted = false;
         assignments.Assign(index, id);
-    }
-    private void RefreshChoices()
-    {
-        foreach (var tile in tiles)
-        {
-            tile.UpdatingChoices = true;
-            string? selected = assignments[tile.Index];
-            var choices = new List<Choice> { new(null, T("Unassigned", "Sin asignar")) };
-            choices.AddRange(devices.Where(d => CanAssign(tile.Index, d.Id)).Select(d => new Choice(d.Id, d.Label)));
-            if (selected != null && !choices.Any(c => c.Id == selected)) choices.Add(new Choice(selected, T("USB disconnected", "USB desconectado")));
-            tile.Source.ItemsSource = choices; tile.Source.SelectedItem = choices.FirstOrDefault(c => c.Id == selected) ?? choices[0];
-            tile.UpdatingChoices = false;
-        }
+        if (!WalksnailEndpoint.IsWifi(id)) tiles[index].Wifi = null;
     }
     private void Refresh()
     {
         RefreshStudio();
         connectAll.Content = "ϟ  " + T("Connect all", "Conectar todas");
-        connectAll.IsEnabled = !closing && !stopAllBusy && !connectAllBusy && tiles.Any(t => t.Session == null && !t.Busy && devices.Any(d => d.Id == assignments[t.Index]));
+        connectAll.IsEnabled = !closing && !stopAllBusy && !connectAllBusy && tiles.Any(t => t.Session == null && !t.Busy && Available(t));
         disconnectAll.Content = "■  " + T("Disconnect all", "Desconectar todas");
         disconnectAll.IsEnabled = !closing && !stopAllBusy && tiles.Any(t => t.Session != null || t.Busy);
         language.Content = spanish ? "ES" : "EN";
@@ -213,19 +207,22 @@ public sealed partial class MainWindow : Window
             bool running = tile.Session != null;
             tile.Source.IsEnabled = !running && !tile.Busy && !closing;
             tile.Connect.Content = tile.Busy ? T("Please wait…", "Espera…") : running ? T("Disconnect", "Desconectar") : "ϟ  " + T("Connect", "Conectar");
-            tile.Connect.IsEnabled = !closing && !stopAllBusy && !tile.Busy && (running || devices.Any(d => d.Id == assignments[tile.Index]));
+            tile.Connect.IsEnabled = !closing && !stopAllBusy && !tile.Busy && (running || Available(tile));
             tile.Record.Content = tile.Saving ? T("Saving…", "Guardando…") : tile.Recording ? $"● REC   {FormatTime(Stopwatch.GetElapsedTime(tile.RecordStart), false)}" : "●  " + T("Record", "Grabar");
             tile.Record.IsEnabled = !closing && !stopAllBusy && !tile.Busy && !tile.Saving && (tile.Recording || (running && tile.HasVideo));
             tile.Snapshot.IsEnabled = tile.HasVideo && !closing;
             tile.Snapshot.ToolTip = T("Save PNG", "Guardar PNG");
             tile.Record.Foreground = tile.Recording ? Brushes.Salmon : Brushes.White;
             tile.Placeholder.Visibility = tile.HasVideo || full ? Visibility.Collapsed : Visibility.Visible;
-            tile.IdleTitle.Text = running ? T("Waiting for video", "Esperando vídeo") : T("Your view, on another screen", "Tu visión, en otra pantalla");
-            tile.IdleSubtitle.Text = running ? T("Enable LiveView sharing on the goggles.", "Activa LiveView en las gafas.") : multi ? T("Select goggles for this channel.", "Elige las gafas de este canal.") : T("Connect your goggles with a USB data cable.", "Conecta tus gafas con un cable USB de datos.");
-            string status = tile.Busy ? T("Connecting / saving…", "Conectando / guardando…") : tile.HasVideo ? T("Live", "En directo") : running ? T("Waiting for LiveView", "Esperando LiveView") : T("Ready to connect", "Listo para conectar");
+            tile.IdleTitle.Text = running ? T("Waiting for video", "Esperando vídeo") :
+                IsWifi(tile) ? "Walksnail Goggles X  ·  Wi-Fi" : multi ? T("Select video input", "Elige la entrada de vídeo") : T("Your view, on another screen", "Tu visión, en otra pantalla");
+            tile.IdleSubtitle.Text = InputHint(tile);
+            string status = tile.Busy ? T("Connecting / saving…", "Conectando / guardando…") : tile.HasVideo ? T("Live", "En directo") :
+                running ? T("Waiting for video", "Esperando vídeo") : T("Ready to connect", "Listo para conectar");
             tile.Status.Text = "●  " + (tile.Replay ? T("Local replay", "Reproducción local") : tile.Error ?? status); tile.Status.ToolTip = tile.Error;
             tile.Status.Foreground = tile.Error != null ? Brushes.Salmon : tile.HasVideo ? Mint : Muted;
-            tile.Metrics.Text = tile.HasVideo ? $"{tile.Fps:0} FPS  ·  1080p  ·  {Volatile.Read(ref tile.Bitrate):0.0} Mb/s" : "";
+            tile.Metrics.Text = !tile.HasVideo ? "" : IsCapture(tile) ? $"{tile.Fps:0} FPS  ·  UVC" :
+                IsWifi(tile) ? $"{tile.Fps:0} FPS  ·  Wi-Fi  ·  {Volatile.Read(ref tile.Bitrate):0.0} Mb/s" : $"{tile.Fps:0} FPS  ·  1080p  ·  {Volatile.Read(ref tile.Bitrate):0.0} Mb/s";
             RefreshChannel(tile);
             RefreshMonitor(tile);
         }
@@ -239,6 +236,20 @@ public sealed partial class MainWindow : Window
         tile.Busy = true; tile.Error = null; RefreshChoices(); Refresh();
         try
         {
+            if (tile.Wifi is { } wifi)
+            {
+                if (!multi || home || !assignments.Available(id, tile.Index)) return;
+                var adapter = wifi.Resolve(wifiAdapters) ?? throw new IOException(
+                    T("Adapter unavailable.", "Adaptador no disponible."));
+                StartSession(tile, null, null, wifiAdapter: adapter);
+                return;
+            }
+            if (CaptureDevice.IsCapture(id))
+            {
+                if (!multi || home || !Available(tile) || !assignments.Available(id, tile.Index)) return;
+                StartSession(tile, null, null, id);
+                return;
+            }
             var device = (await Task.Run(Adapters.Find)).SingleOrDefault(d => d.Id == id) ?? throw new IOException(T("Reconnect this USB device.", "Reconecta este USB."));
             if (closing || tile.Attempt != attempt) return;
             if (device.Problem != 0) throw new IOException(T("Windows USB error: ", "Error USB de Windows: ") + device.Problem);
@@ -263,18 +274,19 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception error)
         {
-            tile.Error = error.Message;
+            tile.Error = IsCapture(tile) ? CaptureFailure(error.Message) : IsWifi(tile) ? WifiFailure(error.Message) : error.Message;
             if (tile.Session != null) await Disconnect(tile);
         }
         finally { tile.Busy = false; RefreshChoices(); Refresh(); }
     }
-    private void StartSession(Tile tile, UdpVideoReceiver? usb, string? replay)
+    private void StartSession(Tile tile, UdpVideoReceiver? usb, string? replay, string? captureId = null, WalksnailAdapter? wifiAdapter = null)
     {
-        if (!File.Exists(encoder)) throw new FileNotFoundException("ffmpeg.exe is missing. Extract the complete ZIP.");
-        var session = new FfmpegVideoSession(encoder, lowLatency, instantReplay);
+        if (captureId == null && !File.Exists(encoder)) throw new FileNotFoundException("ffmpeg.exe is missing. Extract the complete ZIP.");
+        var session = new FfmpegVideoSession(encoder, lowLatency, captureId == null && wifiAdapter == null && instantReplay);
         int position = tile.Position;
         long generation = ++tile.Generation;
         long mosaicGeneration = mosaic.Reset(position);
+        tile.ActiveAdapter = wifiAdapter;
         tile.Session = session; tile.Interrupted = false; tile.LastFrame = 0;
         tile.Frames = 0; tile.Fps = tile.Bitrate = 0;
         var entry = new ChannelLog(tile.Index, PilotName(tile), replay != null);
@@ -295,7 +307,9 @@ public sealed partial class MainWindow : Window
         session.Ended += error => Dispatcher.BeginInvoke(async () =>
         {
             if (tile.Session != session) return;
-            tile.Error = error; await Disconnect(tile, unexpected: replay == null);
+            tile.Error = captureId != null ? CaptureFailure(error) : wifiAdapter != null ? WifiFailure(error) : error;
+            if ((captureId != null || wifiAdapter != null) && !closing && !home && multi) notice.Text = tile.Error;
+            await Disconnect(tile, unexpected: replay == null);
         });
         session.RecordingEnded += result => Dispatcher.BeginInvoke(() =>
         {
@@ -304,7 +318,9 @@ public sealed partial class MainWindow : Window
             if (tile.Generation != generation) return;
             tile.Recording = false; tile.Saving = false; Refresh();
         });
-        if (replay != null) session.StartReplay(replay);
+        if (captureId != null) session.StartCapture(captureId);
+        else if (wifiAdapter != null) session.StartWifi(tile.Wifi!, wifiAdapter);
+        else if (replay != null) session.StartReplay(replay);
         else session.Start(usb!);
     }
     private Task Disconnect(Tile tile, bool unexpected = false)
@@ -325,6 +341,7 @@ public sealed partial class MainWindow : Window
             tile.Entry = null;
         }
         tile.Interrupted = unexpected && tile.LastFrame != 0;
+        tile.ActiveAdapter = null;
         tile.Busy = true; tile.Session = null; tile.HasVideo = false; tile.AutoPending = tile.Replay = false;
         tile.Generation++; mosaic.Reset(tile.Position); Volatile.Write(ref tile.Latest, null);
         tile.Video.Source = null; tile.Displayed = null; tile.Bitmap = null; Refresh();
@@ -423,17 +440,28 @@ public sealed partial class MainWindow : Window
     private void Tutorial()
     {
         var stack = new StackPanel { Margin = new Thickness(26) };
-        stack.Children.Add(Text(T("Connect your goggles", "Conecta tus gafas"), 22, Brushes.White, true));
+        string title = home || multi ? T("Video inputs", "Entradas de vídeo") : T("Connect your goggles", "Conecta tus gafas");
+        stack.Children.Add(Text(title, 22, Brushes.White, true));
         string content = T(
-            "1. Connect each pair of DJI Goggles 3 with a USB data cable. Use a powered hub if needed.\n\n2. On each pair: Settings → About → OTG Wired Connection.\n\n3. In the shortcut menu, enable liveview sharing to a mobile device via Wi-Fi. Windows receives the video over USB; no Wi-Fi connection is needed.\n\n4. Without an aircraft, enable Camera View Recording in Settings → Camera → Advanced Camera Settings.\n\n5. Select the USB connection for each channel, name each pilot and click Connect. Approve the Windows USB setup prompt when requested.\n\nRecord saves one channel. Record mosaic saves all four views to a 1920×1080 MP4 at 30 FPS. Both can run together. Files are saved in Videos / Goggle 3 LiveView. Stop recording and wait for Saved before closing.\n\nUse ⛶ for a clean fullscreen view; Esc or F11 exits. If there is no image, disconnect that channel, restart LiveView sharing on the goggles and reconnect. Close other viewers using those goggles. Always use the goggles as your primary display when flying.",
-            "1. Conecta cada DJI Goggles 3 con un cable USB de datos. Usa un hub con alimentación si es necesario.\n\n2. En cada par de gafas: Configuración → Acerca de → Conexión por cable OTG.\n\n3. En el menú de acceso directo, activa la compartición de la vista en directo con un dispositivo móvil por Wi-Fi. Windows recibe el vídeo por USB; no necesita conectarse a esa red Wi-Fi.\n\n4. Sin aeronave, activa Grabación de la vista de cámara en Configuración → Cámara → Configuración avanzada de la cámara.\n\n5. Selecciona el USB de cada canal, pon el nombre del piloto y pulsa Conectar. Autoriza la configuración USB de Windows cuando se solicite.\n\nGrabar guarda un canal. Grabar mosaico guarda las cuatro vistas en un MP4 de 1920×1080 a 30 FPS. Ambas grabaciones pueden funcionar a la vez. Los archivos se guardan en Vídeos / Goggle 3 LiveView. Para la grabación y espera a Guardado antes de cerrar.\n\nUsa ⛶ para ver la imagen a pantalla completa; Esc o F11 permite salir. Si no hay imagen, desconecta ese canal, reinicia LiveView en las gafas y reconecta. Cierra otros visores que estén usando esas gafas. Utiliza siempre las gafas como pantalla principal para volar.");
+            "Multi · Choose a different input for each pilot. Use Connect for a single channel, or Connect all for the assigned inputs. Click a pilot name and press Enter to apply changes.\n\n" +
+            "Walksnail Goggles X · Join the goggles’ Wi-Fi in Windows. Choose Walksnail X · Wi-Fi, select the adapter and click Assign, then Connect. Use one adapter per direct connection or distinct private addresses and ports through routers.\n\n" +
+            "Walksnail · Use the HDMI output of compatible goggles or a receiver with an HDMI-to-USB (UVC) capture device. If Windows lists your Ascent VRX Pro as a UVC camera, try the direct input for Ascent.\n\n" +
+            "Analog · Connect the receiver’s composite video (CVBS) to a compatible USB capture device. Choose its UVC entry. Windows must allow camera access for desktop apps. Close other apps using that input.\n\n" +
+            "DJI Goggles 3 · Use a USB data cable. Enable OTG Wired Connection under Settings → About and LiveView sharing in the shortcut menu. Approve USB setup if prompted. Without an aircraft, turn on Camera View Recording in advanced camera settings.\n\n" +
+            "Record each feed or the mosaic. Wait for Saved before closing. Always fly using your own goggles.",
+            "Multi · Elige una entrada distinta por piloto. Pulsa Conectar para un canal o Conectar todas para las entradas asignadas. Pulsa el nombre de un piloto para editarlo y confirma con Intro.\n\n" +
+            "Walksnail Goggles X · Conéctate a la Wi-Fi de las gafas en Windows. Elige Walksnail X · Wi-Fi, selecciona el adaptador y pulsa Asignar y después Conectar. Usa un adaptador por conexión directa o destinos privados distintos mediante routers.\n\n" +
+            "Walksnail · Conecta una salida HDMI compatible de las gafas o del receptor a una capturadora HDMI a USB (UVC). Si Windows detecta tu Ascent VRX Pro como cámara UVC, prueba la entrada directa para Ascent.\n\n" +
+            "Analógico · Conecta la salida de vídeo compuesto (CVBS) del receptor a una capturadora USB compatible. Selecciona su entrada UVC. Permite el acceso a la cámara para las aplicaciones de escritorio en Windows. Cierra otras aplicaciones que usen esa entrada.\n\n" +
+            "DJI Goggles 3 · Usa un cable USB de datos. Activa OTG en Configuración → Acerca de y la vista compartida en el menú de acceso directo. Autoriza la configuración USB si se solicita. Sin aeronave, activa Grabación de la vista de cámara en los ajustes avanzados de cámara.\n\n" +
+            "Graba por canal o por mosaico. Espera a que aparezca Guardado antes de cerrar. Usa tus gafas para volar.");
         if (!home && !multi) content = T(
             "1. Connect your DJI Goggles 3 with a USB data cable.\n\n2. In the goggles, go to Settings → About → OTG Wired Connection.\n\n3. Enable LiveView sharing to a mobile device via Wi-Fi in the shortcut menu. Video reaches the computer via USB.\n\n4. Without an aircraft, enable Camera View Recording in Settings → Camera → Advanced Camera Settings.\n\n5. Choose the USB device and click Connect. Approve USB setup if prompted.\n\nRecord saves your flight as MP4. The camera button saves a PNG. Choose your codec, bitrate and replay in Video. Enable replay and reconnect to save up to 30 seconds. Use F11 for fullscreen and Esc to exit.",
             "1. Conecta tus DJI Goggles 3 con un cable USB de datos.\n\n2. En las gafas, ve a Configuración → Acerca de → Conexión por cable OTG.\n\n3. En el menú de acceso directo, activa la compartición de la vista en directo con un dispositivo móvil por Wi-Fi. El vídeo llega al PC por USB.\n\n4. Sin aeronave, activa Grabación de la vista de cámara en Configuración → Cámara → Configuración avanzada de la cámara.\n\n5. Elige el dispositivo USB y pulsa Conectar. Autoriza la configuración USB si se solicita.\n\nGrabar guarda el vuelo en MP4. El botón de cámara guarda un PNG. Elige el códec, la calidad y la repetición en Vídeo. Activa la repetición y vuelve a conectar para guardar hasta 30 segundos. Usa F11 para pantalla completa y Esc para salir.");
         var text = Text(content, 13, Brushes.LightGray); text.TextWrapping = TextWrapping.Wrap; text.Margin = new Thickness(0, 18, 0, 18); stack.Children.Add(text);
         var features = Text(T(
-            "Use 1–4 to focus a pilot. Press the same key again for the mosaic. In Multi, click a feed to enlarge it, then another thumbnail to switch. Click the large feed or 2×2 to go back. OBS keeps its own selection. Image only hides Studio overlays. The goggles OSD is part of the video. Set names, colours and grid positions under Pilots before connecting. Enable replay in Video and reconnect to save up to 30 seconds from each channel. Mark lap starts each pilot’s timer. Press L for the selected pilot or Shift+1–4 for any channel. Each subsequent press closes one lap. Start a new heat in Session report. Video also includes timed MP4 segments and an offline performance test.",
-            "Usa 1–4 para ampliar un piloto. Repite la tecla para volver al mosaico. En Multi, pulsa un canal para destacarlo y una miniatura para cambiar. Pulsa la imagen grande o 2×2 para volver. OBS mantiene su propia selección. Solo imagen oculta los datos de Studio. El OSD de las gafas forma parte del vídeo. Configura nombres, colores y posiciones en Pilotos antes de conectar. Activa la repetición en Vídeo y vuelve a conectar para guardar hasta 30 segundos por canal. Marcar vuelta inicia el cronómetro de cada piloto. Pulsa L para el seleccionado o Mayús+1–4 para cualquier canal. Cada pulsación posterior cierra una vuelta. Inicia una nueva manga en Informe. Vídeo también ofrece segmentos MP4 y una prueba local de rendimiento."), 13, Brushes.LightGray);
+            "Use 1–4 to focus a pilot. Press the same key again for the mosaic. In Multi, click a feed to enlarge it, then another thumbnail to switch. Click the large feed or 2×2 to go back. For OBS or a TV, select Image only, Names only or Full data. Embedded OSD stays in the video. Set names, colours and grid positions under Pilots before connecting. For DJI, enable replay in Video and reconnect to save up to 30 seconds. Mark lap starts each pilot’s timer. Press L for the selected pilot or Shift+1–4 for any channel. Each subsequent press closes one lap. Start a new heat in Session report. Video also includes timed MP4 segments and an offline performance test.",
+            "Usa 1–4 para ampliar un piloto. Repite la tecla para volver al mosaico. En Multi, pulsa un canal para destacarlo y una miniatura para cambiar. Pulsa la imagen grande o 2×2 para volver. Para OBS o TV elige Solo imagen, Solo nombres o Con datos. El OSD integrado en el vídeo permanece visible. Configura nombres, colores y posiciones en Pilotos antes de conectar. Para DJI, activa la repetición en Vídeo y reconecta para guardar hasta 30 segundos. Marcar vuelta inicia el cronómetro de cada piloto. Pulsa L para el seleccionado o Mayús+1–4 para cualquier canal. Cada pulsación posterior cierra una vuelta. Inicia una nueva manga en Informe. Vídeo también ofrece segmentos MP4 y una prueba local de rendimiento."), 13, Brushes.LightGray);
         if (!home && !multi) features.Text = T(
             "OBS uses this same feed. Image only hides Studio data. The goggles OSD remains. Choose Home to change applications. Always use your goggles as the primary display when flying.",
             "OBS muestra la misma imagen. Solo imagen oculta los datos de Studio. El OSD de las gafas permanece. Pulsa Inicio para cambiar de aplicación. Usa siempre las gafas como pantalla principal al volar.");
@@ -466,7 +494,10 @@ public sealed partial class MainWindow : Window
     [DllImport("user32.dll", CharSet = CharSet.Auto)] [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
-    private sealed record Choice(string? Id, string Label) { public override string ToString() => Label; }
+    private sealed record Choice(string? Id, string Label)
+    {
+        public override string ToString() => Label.Length > 24 ? Label[..23] + "…" : Label;
+    }
     private sealed record DecodedFrame(long Generation, long Timestamp, byte[] Pixels);
     private sealed class Tile
     {
@@ -494,11 +525,14 @@ public sealed partial class MainWindow : Window
         public readonly StackPanel Placeholder = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         public readonly TextBlock IdleTitle = Text("", 15, Brushes.White, true), IdleSubtitle = Text("", 11, Muted), Status = Text("", 11, Muted), Metrics = Text("", 13, Brushes.White, true);
         public readonly TextBox Name;
-        public readonly ComboBox Source = new() { Width = 154, FontSize = 11 };
+        public string? NameBeforeEditing;
+        public readonly ComboBox Source = new() { Width = 194, FontSize = 12 };
         public readonly Button Connect = Button("", true), Record = Button(""), Snapshot = Button("PNG");
         public Task Disconnecting = Task.CompletedTask;
         public bool AutoPending, Replay;
         public FfmpegVideoSession? Session;
+        public WalksnailEndpoint? Wifi;
+        public WalksnailAdapter? ActiveAdapter;
         public WriteableBitmap? Bitmap;
         public DecodedFrame? Latest, Displayed;
         public bool Busy, Recording, Saving, UpdatingChoices;
@@ -529,11 +563,24 @@ public sealed partial class MainWindow : Window
             Source.Height = 36;
             UsbRow.Children.Add(Source); UsbRow.Children.Add(Connect);
             Placeholder.Children.Add(UsbRow);
-            Name = new TextBox { Text = owner.names[index] ?? owner.T("Goggles ", "Gafas ") + (index + 1), Foreground = Brushes.White, Background = Brushes.Transparent, BorderThickness = new Thickness(0), FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, MaxLength = 40 };
+            Name = new TextBox { Text = owner.names[index] ?? owner.T("Pilot ", "Piloto ") + (index + 1), Foreground = Brushes.White, Background = Brushes.Transparent, BorderThickness = new Thickness(0), FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, MaxLength = 40 };
             AutomationProperties.SetName(Name, "Channel " + (index + 1) + " name"); AutomationProperties.SetName(Source, "Channel " + (index + 1) + " USB");
-            Name.TextChanged += (_, _) => { if (Entry != null) Entry.Name = owner.PilotName(this); };
+            // Keep the published label stable until the operator commits the edit.
+            Name.GotKeyboardFocus += (_, _) => NameBeforeEditing = Name.Text;
+            Name.LostKeyboardFocus += (_, _) =>
+            {
+                string value = Name.Text.Trim();
+                if (value.Length == 0 || value.Any(char.IsControl)) value = NameBeforeEditing ?? "";
+                NameBeforeEditing = null;
+                Name.Text = value;
+                if (Entry != null) Entry.Name = owner.PilotName(this);
+                owner.RefreshMonitor(this);
+                owner.redrawOutput?.Invoke();
+                owner.SavePreferences();
+            };
             Name.KeyDown += (_, e) =>
             {
+                if (e.Key == Key.Escape) Name.Text = NameBeforeEditing ?? Name.Text;
                 if (e.Key is Key.Return or Key.Escape) { Keyboard.ClearFocus(); e.Handled = true; }
             };
             Name.MinWidth = 34; Name.MaxWidth = 186; Name.FontSize = 15;
@@ -582,7 +629,17 @@ public sealed partial class MainWindow : Window
             Source.SelectionChanged += (_, _) =>
             {
                 if (UpdatingChoices || Busy || Session != null) return;
-                if (Source.SelectedItem is Choice selected) { owner.Assign(index, selected.Id); Error = null; owner.RefreshChoices(); owner.Refresh(); }
+                if (Source.SelectedItem is not Choice selected) return;
+                if (selected.Id == WifiSetup)
+                {
+                    owner.RefreshChoices();
+                    owner.Dispatcher.BeginInvoke(() => owner.ConfigureWifi(this));
+                    return;
+                }
+                owner.Assign(index, selected.Id);
+                Error = null;
+                owner.RefreshChoices();
+                owner.Refresh();
             };
             Connect.Click += async (_, _) => { if (Session == null) await owner.Connect(this); else await owner.Disconnect(this); };
             Record.Click += async (_, _) => await owner.ToggleRecord(this);

@@ -40,7 +40,7 @@ struct Workspace: View {
                 if home || !fullscreen { header(scale) }
                 if home {
                     Home(model: model, scale: scale, profiles: { profiles = true }, report: { report = true }) { layout in
-                        model.enterFromHome(layout)
+                        guard model.enterFromHome(layout) else { return }
                         if layout == .single { dismissWindow(id: "times") }
                         home = false
                     }

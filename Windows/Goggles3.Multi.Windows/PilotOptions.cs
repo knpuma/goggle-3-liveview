@@ -14,8 +14,8 @@ public sealed partial class MainWindow
         new SolidColorBrush(Color.FromRgb(255, 186, 100)), new SolidColorBrush(Color.FromRgb(236, 157, 234)),
         Brushes.Salmon, Brushes.PaleGreen, Brushes.Gold, Brushes.White ];
 
-    private string PilotName(Tile tile) => tile.Name.Text.Trim() is { Length: > 0 } name ? name :
-        T("Goggles ", "Gafas ") + (tile.Index + 1);
+    private string PilotName(Tile tile) => (tile.NameBeforeEditing ?? tile.Name.Text).Trim() is { Length: > 0 } name ? name :
+        T("Pilot ", "Piloto ") + (tile.Index + 1);
     private Pilot[] CurrentPilots() => tiles.Select(t => new Pilot(PilotName(t), t.ColorIndex, t.Position)).ToArray();
 
     private void PilotOptions()
@@ -32,10 +32,10 @@ public sealed partial class MainWindow
         };
         stack.Children.Add(Text(title, 22, Brushes.White, true));
         var note = Text(editing ?
-            T("Names, colours and positions apply to fixed channels. Check each USB assignment before connecting.",
-                "Los nombres, colores y posiciones se aplican por canal. Verifica cada USB antes de conectar.") :
-            T("You can save the current layout. Disconnect all pilots before editing or loading a profile.",
-                "Puedes guardar la distribución actual. Desconecta todos los pilotos antes de editar o cargar un perfil."), 13, Brushes.LightGray);
+            T("Names, colours and positions apply to fixed channels. Check each video input before connecting.",
+                "Los nombres, colores y posiciones se aplican por canal. Verifica cada entrada de vídeo antes de conectar.") :
+            T("Edit names on each video feed. Disconnect all pilots before changing colours, positions or loading a profile.",
+                "Edita el nombre en cada canal. Desconecta a todos los pilotos para cambiar colores, posiciones o cargar un perfil."), 13, Brushes.LightGray);
         note.TextWrapping = TextWrapping.Wrap; note.Margin = new Thickness(0, 10, 0, 16); stack.Children.Add(note);
         var select = new ComboBox { Width = 276, Height = 34, IsEnabled = editing };
         AutomationProperties.SetName(select, T("Saved profiles", "Perfiles guardados"));

@@ -27,15 +27,19 @@ final class LatestFrame<Value: Sendable>: @unchecked Sendable {
     }
 }
 
-/// The helper owns IOKit; FFmpeg owns H.264 recovery. Both are bundled and
-/// connected through local pipes. No network socket or external app is used.
+/// USB and Wi-Fi feed the bundled H.264 decoder. Camera frames bypass it.
 final class USBVideoStream: @unchecked Sendable {
     private let source: InputSelection
     private let replay: InstantReplay?
     var replayEnabled: Bool { replay != nil }
-    init(source: InputSelection, instantReplay: Bool = UserDefaults.standard.bool(forKey: "instantReplay")) {
+    private let capture: (any CaptureSource)?
+    private var captureFrames = 0
+    private var captureTime = ProcessInfo.processInfo.systemUptime
+    init(source: InputSelection, instantReplay: Bool = UserDefaults.standard.bool(forKey: "instantReplay"),
+         capture: (any CaptureSource)? = nil) {
         self.source = source
-        replay = instantReplay ? InstantReplay() : nil
+        self.capture = source.isCapture ? (capture ?? CaptureInput()) : nil
+        replay = instantReplay && !source.multiOnly ? InstantReplay() : nil
     }
 
     func saveReplay(channel: Int) async throws -> URL {
@@ -58,6 +62,7 @@ final class USBVideoStream: @unchecked Sendable {
     var onEnd: (@Sendable (String) -> Void)?
     var onRecordingDrop: (@Sendable () -> Void)?
     var onRecordingEnd: (@Sendable (URL, String?) -> Void)?
+    private var wifi: WalksnailWiFi?
     private let receiver = Process()
     private let decoder = Process()
     private let rawVideo = Pipe()
@@ -92,14 +97,42 @@ final class USBVideoStream: @unchecked Sendable {
         return path
     }
 
+    private func receiveCapture(_ image: CGImage) {
+        lock.lock()
+        guard !stopping else { lock.unlock(); return }
+        let active = recorder
+        lock.unlock()
+        let now = ProcessInfo.processInfo.systemUptime
+        captureFrames += 1
+        if now - captureTime >= 1 {
+            onDecodedFPS?(Int((Double(captureFrames) / (now - captureTime)).rounded()))
+            captureTime = now
+            captureFrames = 0
+        }
+        active?.append(image, capturedAt: now)
+        onFrame?(image)
+    }
+
     func start() throws {
-        receiver.executableURL = try executable("goggles-rndis-probe")
-        if case .usb(let id) = source { receiver.arguments = ["--stream", "--device-id", String(id)] }
+        if case .capture(let id) = source {
+            guard let capture else { throw CocoaError(.fileReadUnknown) }
+            capture.start(id: id, frame: { [weak self] image in self?.receiveCapture(image) },
+                          failed: { [weak self] error in
+                guard let self else { return }
+                self.stop()
+                self.onEnd?(error)
+            })
+            return
+        }
         // Preserve the direct helper → decoder pipe when replay is disabled.
         let relay = replayEnabled ? Pipe() : nil
         let sourcePipe = relay ?? compressedVideo
-        receiver.standardOutput = sourcePipe
-        receiver.standardError = receiverErrors
+        if case .usb(let id) = source {
+            receiver.executableURL = try executable("goggles-rndis-probe")
+            receiver.arguments = ["--stream", "--device-id", String(id)]
+            receiver.standardOutput = sourcePipe
+            receiver.standardError = receiverErrors
+        }
         decoder.executableURL = try executable("g3-decoder")
         let inputArguments: [String]
         var demoBytes: Data?
@@ -150,7 +183,7 @@ final class USBVideoStream: @unchecked Sendable {
         }
         do {
             try decoder.run()
-            if !source.isDemo { try receiver.run() }
+            if case .usb = source { try receiver.run() }
         } catch {
             stop()
             throw error
@@ -168,7 +201,16 @@ final class USBVideoStream: @unchecked Sendable {
             }
         }
         // Drop the parent's write references so helper termination produces EOF.
-        if let bytes = demoBytes {
+        if case .walksnail(let endpoint) = source {
+            let client = WalksnailWiFi(endpoint: endpoint, writer: sourcePipe.fileHandleForWriting,
+                                       bitrate: onBitrate) { [weak self] error in
+                guard let self else { return }
+                self.stop()
+                self.onEnd?(error)
+            }
+            wifi = client
+            client.start()
+        } else if let bytes = demoBytes {
             DispatchQueue.global(qos: .userInitiated).async { [self] in
                 defer { try? sourcePipe.fileHandleForWriting.close() }
                 while true {
@@ -256,6 +298,7 @@ final class USBVideoStream: @unchecked Sendable {
             onEnd?(
                 source.isDemo
                     ? "The DEMO signal has ended."
+                    : source.isWiFi ? tr("Se perdió la señal Wi-Fi.", "Wi-Fi signal lost.")
                     : tr("Revisa el cable y la vista compartida.", "Check the cable and LiveView sharing."))
         }
     }
@@ -269,6 +312,8 @@ final class USBVideoStream: @unchecked Sendable {
         stopping = true
         lock.unlock()
         stopRecording()
+        if let capture { capture.stop(); return }
+        wifi?.stop()
         if receiver.isRunning { receiver.terminate() }
         if decoder.isRunning { decoder.terminate() }
         for pipe in [receiverErrors, decoderErrors] { pipe.fileHandleForReading.readabilityHandler = nil }

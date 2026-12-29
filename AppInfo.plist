@@ -22,17 +22,19 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.6.1</string>
+    <string>0.7.1</string>
     <key>CFBundleVersion</key>
-    <string>7</string>
+    <string>9</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSFileQuarantineEnabled</key>
     <true/>
+    <key>NSCameraUsageDescription</key>
+    <string>Multi usa la capturadora que elijas para recibir vídeo de Walksnail o de un receptor analógico. Multi uses your selected capture device for Walksnail or analog video.</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>FPV Studio reads lap times from the local timer you select. Consulta los tiempos del cronómetro local que elijas.</string>
+    <string>FPV Studio receives local lap times and video from selected Goggles X. Recibe tiempos de vuelta locales y vídeo de las Goggles X seleccionadas.</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key>

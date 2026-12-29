@@ -107,10 +107,12 @@ public sealed partial class MainWindow
         tile.Lap.ToolTip = lapCaption + "   " + T("First press starts the clock. Press again at each crossing. Shift+", "La primera pulsación inicia el cronómetro. Repite al cruzar la meta. Mayús+") + (tile.Index + 1);
         AutomationProperties.SetName(tile.Lap, $"{lapCaption} · {pilot}");
         AutomationProperties.SetName(tile.Name, T("Pilot ", "Piloto ") + (tile.Index + 1));
-        AutomationProperties.SetName(tile.Source, multi ? $"USB · {pilot}" : "USB");
+        tile.Name.ToolTip = T("Edit pilot name · Enter to apply · Esc to cancel", "Editar piloto · Intro para aplicar · Esc para cancelar");
+        AutomationProperties.SetName(tile.Source, multi ? T($"Video input · {pilot}", $"Entrada de vídeo · {pilot}") : "USB");
         bool buffered = tile.Session?.ReplayEnabled == true;
         tile.Clip.IsEnabled = buffered && !tile.SavingClip && !tile.Busy && !closing && !stopAllBusy;
         tile.Clip.ToolTip = buffered ? T("Save the last 30 seconds · original H.264", "Guardar los últimos 30 segundos · H.264 original")
+            : (IsCapture(tile) || IsWifi(tile)) ? T("Instant replay requires a DJI feed. Use Record for this input.", "La repetición necesita una señal DJI. Usa Grabar para esta entrada.")
             : T("Enable instant replay in Video and reconnect", "Activa la repetición en Vídeo y vuelve a conectar");
         ToolTipService.SetShowOnDisabled(tile.Clip, true);
         AutomationProperties.SetName(tile.Clip, multi ? $"{pilot} · {tile.Clip.ToolTip}" : (string)tile.Clip.ToolTip);
@@ -129,9 +131,9 @@ public sealed partial class MainWindow
         tile.Placeholder.Children[0].Visibility = Visibility.Collapsed;
         tile.Placeholder.Visibility = Visibility.Visible;
         tile.IdleTitle.Text = message;
-        bool available = devices.Any(d => d.Id == assignments[tile.Index]);
+        bool available = Available(tile);
         tile.IdleSubtitle.Text = T($"Last frame {seconds} s ago", $"Último fotograma hace {seconds} s") +
-            (!available && !tile.Replay ? T("  ·  Check USB", "  ·  Revisa el USB") : "");
+            (available || tile.Replay ? "" : IsWifi(tile) ? T("  ·  Check Wi-Fi", "  ·  Revisa la Wi-Fi") : T("  ·  Check USB", "  ·  Revisa el USB"));
         tile.Retry.Visibility = ShowIf(!full && !tile.Replay);
         tile.Retry.Content = T("Reconnect", "Reconectar");
         AutomationProperties.SetName(tile.Retry, multi ? $"{tile.Retry.Content} · {pilot}" : (string)tile.Retry.Content);

@@ -90,7 +90,21 @@ struct Tutorial: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(tr("Prepara tus Goggles 3", "Set up your Goggles 3")).font(.title.bold())
+            Text(liveOnly ? tr("Prepara tus Goggles 3", "Set up your Goggles 3") : tr("Fuentes de vídeo", "Video inputs")).font(.title.bold())
+            ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+            if !liveOnly {
+                Text("Walksnail Goggles X · Wi-Fi").font(.headline)
+                Text(tr("Activa Compartir y conecta el Mac a la red de las gafas. Cierra otros visores. Elige Walksnail Goggles X · Wi-Fi, selecciona el adaptador y pulsa Asignar y Conectar. Usa un adaptador por red o puentes con IP o puertos distintos. Si se corta la señal, espera unos segundos antes de reconectar.",
+                        "Enable sharing and join the goggles’ network on your Mac. Close other viewers. Choose Walksnail Goggles X · Wi-Fi, select the adapter, then Assign and Connect. Use one adapter per network or bridges with distinct IPs or ports. If the feed drops, wait a few seconds before reconnecting."))
+                Text(tr("Capturadoras HDMI y AV/CVBS", "HDMI and AV/CVBS capture")).font(.headline)
+                Text(tr("Conecta HDMI OUT de las Walksnail o la salida AV del receptor analógico a una capturadora UVC compatible. Los receptores con salida UVC van directamente por USB. Elige una entrada distinta por piloto y pulsa Conectar. Permite el acceso a la cámara cuando lo pida macOS.",
+                        "Connect Walksnail HDMI OUT or the analog receiver’s AV output to a compatible UVC capture device. UVC receivers connect directly via USB. Choose a separate input per pilot and press Connect. Allow camera access when prompted by macOS."))
+                Text(tr("Cada capturadora tiene un código UVC. Conéctalas de una en una para identificarlas. Si se corta el vídeo, usa puertos de distintos controladores USB. La repetición de 30 s solo está disponible para DJI.",
+                        "Each capture device has a UVC code. Plug them in one by one to identify them. If video drops, try ports on different USB controllers. The 30 s replay is available for DJI only."))
+                Divider()
+                Text("DJI Goggles 3").font(.headline)
+            }
             Text(
                 tr(
                     "1. Conecta cada par de gafas al Mac con un cable USB de datos. En Configuración → Acerca de, activa Conexión por cable OTG.",
@@ -119,8 +133,8 @@ struct Tutorial: View {
                 Divider()
                 Text(
                     tr(
-                        "En Multi, pulsa una imagen o 1–4 para ampliarla. Repite para volver a 2×2. OBS permite fijar otra vista y ocultar los datos de FPV Studio. Esc sale de pantalla completa.",
-                        "In Multi, click a feed or press 1–4 to enlarge it. Repeat to return to the grid. OBS can show a separate view and hide FPV Studio data. Esc exits fullscreen."
+                        "En Multi, pulsa el nombre para editarlo y confirma con Intro. En OBS elige Solo imagen, Solo nombres o Con datos. Pulsa una imagen o 1–4 para ampliarla. Repite para volver a 2×2. OBS permite fijar otra vista y ocultar los datos de FPV Studio. Esc sale de pantalla completa.",
+                        "In Multi, select a name to edit it and press Return. In OBS, choose Video only, Names only or With data. Click a feed or press 1–4 to enlarge it. Repeat to return to the grid. OBS can show a separate view and hide FPV Studio data. Esc exits fullscreen."
                     ))
                 Text(
                     tr(
@@ -140,6 +154,8 @@ struct Tutorial: View {
                         "SimView streams in the opposite direction. Disconnect before opening it. Starting its first stream installs its receiver on the goggles."
                     ))
             #endif
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 10)
+            }.frame(height: 395)
             HStack {
                 Link(
                     tr("Manual oficial DJI", "Official DJI manual"),
@@ -160,7 +176,8 @@ struct Diagnostics: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(tr("Diagnóstico USB", "USB diagnostics")).font(.title.bold())
-            Text("Goggles 3 · \(model.devices.count) USB")
+            Text("DJI Goggles 3 · \(model.devices.count) USB")
+            if model.layout == .multi { Text(tr("Capturadoras", "Capture devices") + " · \(model.captures.count) UVC") }
             ScrollView {
                 ForEach(model.layout == .single ? [model.slots[model.channel]] : model.slots) { slot in
                     Text("\(slot.name) · \(slot.status)\n\(slot.log)").font(.caption.monospaced())

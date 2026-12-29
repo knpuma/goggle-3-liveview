@@ -1,4 +1,4 @@
-# FPV Studio 0.6.1 for Windows
+# FPV Studio 0.7.1 for Windows
 
 [Español](LEEME.md) · [Visual USB guide](https://knpuma.github.io/goggle-3-liveview/#configurar) · [Official releases](https://github.com/knpuma/goggle-3-liveview/releases)
 
@@ -10,19 +10,47 @@ Older viewers cannot fetch this update. Check **Settings → System → About �
 
 | PC | GitHub release file |
 | --- | --- |
-| Intel or AMD, x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-x64.zip) |
-| Windows on ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-arm64.zip) |
+| Intel or AMD, x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/latest/download/FPV-Studio-Windows-x64.zip) |
+| Windows on ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/latest/download/FPV-Studio-Windows-arm64.zip) |
 
 Close the old viewers. Choose **Extract All** into a new folder, then open **FPV Studio.exe**. Keep the files together. Both editions include English and Spanish, .NET 10.0.16 with WPF and an FFmpeg decoder. Click **ES** or **EN** to change languages. Windows 11 is recommended.
 
-## Connect your goggles
+## Mix video sources in Multi
+
+Choose a separate input for each channel. For example, assign two DJI USB adapters, Walksnail Goggles X over Wi-Fi and a composite capture device for analog. Each of the four slots accepts any supported input.
+
+- **Walksnail Goggles X over Wi-Fi.** Choose **Walksnail X · Wi-Fi…** with firmware that streams H.264 via RTSP over TCP. See the steps below.
+- **Walksnail via HDMI.** Connect the HDMI output of compatible goggles or a receiver to an HDMI-to-USB capture device that Windows recognizes as a UVC camera. Check the output resolution and refresh rate against the capture device. For the Ascent system, the [Walksnail Ascent FPV VRX Pro](https://www.caddxfpv.com/products/walksnail-ascent-fpv-vrx-pro) may connect directly with UVC enabled if Windows lists it as a camera. This setup still needs testing with the receiver. If your Avatar goggles do not stream over Wi-Fi, use a compatible HDMI output and a capture device.
+- **Analog.** Connect the receiver’s composite video (CVBS) output to a USB capture device that supports the signal’s PAL or NTSC standard. A receiver with a built-in UVC output can connect directly.
+- **DJI Goggles 3.** Use the direct USB connection described below. Only DJI adapters need RNDIS setup.
+
+Select the **UVC** entry by its short identifier. Windows may list other cameras. Check the preview for each pilot before starting a race. Select **Unassigned** to release an input before moving it to another slot. **Connect all** opens assigned inputs only. LiveView needs a channel free of UVC and Wi-Fi assignments.
+
+If a capture device does not work, check camera access for desktop apps in Windows and close any application using it. Each simultaneous video feed needs a separate input visible to Windows. If frames drop, try separate USB controllers and confirm the capture devices support the input signal. The HDMI or composite output and the capture device determine the video quality and delay.
+
+Windows Media Foundation must deliver progressive RGB32 video, directly or through conversion. Multi prefers modes at 24 FPS or higher and up to 1080p. For otherwise equivalent modes it prefers MJPEG to reduce USB traffic. Devices that provide interlaced video without a compatible converter may fail.
+
+## Walksnail Goggles X over Wi-Fi in Multi
+
+1. Enable Wi-Fi streaming on the goggles and join their network in Windows. Close other viewers using those goggles.
+2. Choose **Walksnail X · Wi-Fi…** for the pilot. Select the **Network adapter** connected to these goggles. Click **Refresh adapters** if it is missing.
+3. For a direct connection, keep **Private IPv4** `192.168.42.1` and **Port** `554`. Click **Assign**, then **Connect**. The app requests `/live.ch01` and receives H.264 video. Use **Record** to save the feed.
+4. If the connection drops, verify the network, wait a few seconds and reconnect. To change the adapter or destination, disconnect that channel and choose **Walksnail X · Wi-Fi…** again.
+
+For several goggles with the same address, join each network with **a separate Wi-Fi adapter** and select the corresponding adapter for each channel. The app binds each connection to the selected adapter and will not switch to another if it disappears. Some Windows drivers limit simultaneous connections. Verify each pilot’s feed before broadcasting.
+
+Alternatively, set up a client router per pair of goggles and forward TCP port 554 to distinct destinations on the private production network, for example `192.168.10.21:8554` and `192.168.10.22:8554`. Select the production network adapter and the matching destination on each channel. Keep RTSP on a trusted network. Reserve a separate connection such as Ethernet for internet streaming.
+
+Wi-Fi mode is experimental. It has been tested with simulated RTSP servers. Physical goggles and simultaneous connections over multiple adapters still need verification on Windows.
+
+## Connect DJI goggles
 
 1. Power on each pair of DJI Goggles 3 and connect it with a USB data cable.
 2. On the goggles, select **Settings → About → OTG Wired Connection**. Push the 5D button backward and enable liveview sharing to a mobile device via Wi-Fi. The PC receives video over USB and can stay on its current Wi-Fi network.
 3. Without a linked aircraft, enable **Camera View Recording** under **Settings → Camera → Advanced Camera Settings** to see the goggles display.
 4. Open **LiveView** for one feed or **Multi** for a 2×2 grid. Assign a different USB adapter to each channel, enter pilot names and click **Connect** or **Connect all**. Windows may ask for administrator permission to configure the selected goggles adapter.
 
-Use the goggles as your primary display during flight. For a missing image, disconnect the affected channel, restart sharing on those goggles and reconnect. If the USB count stays at zero, check the data cable and the Microsoft RNDIS network adapter in Device Manager. Keep the RNDIS driver installed.
+Use the goggles as your primary display during flight. For a missing image, disconnect the affected channel, restart sharing on those goggles and reconnect. If a DJI adapter is missing, check the data cable and the Microsoft RNDIS network adapter in Device Manager. Keep the RNDIS driver installed.
 
 ## Control a session
 
@@ -34,13 +62,13 @@ Use the goggles as your primary display during flight. For a missing image, disc
 ## Multi · Racing and streaming
 
 - **Multi.** Select a pilot’s image to enlarge it, keeping the other three feeds visible. Click a thumbnail to switch pilots or return to the grid. Keys **1–4** switch views while the mosaic MP4 keeps its 2×2 layout.
-- **Pilots.** Save names, colors and positions. Disconnect before loading a profile and check the USB assignments. A stalled feed shows elapsed time and a reconnect option. Reconnecting can close that channel’s recording.
-- **OBS.** Preview the mosaic, pin a single pilot or follow the viewer. Keep **Show data** off for clean video, or enable it and choose which pilots have labels. Graphics embedded in the goggles feed remain visible. Choose **Open output** and capture the output window in OBS without the cursor. Closing the settings panel with the X leaves the output running. Changes take effect immediately. Use **Close output** to remove the window. Set up streaming and audio in OBS.
+- **Pilots.** Click the name on each feed, including during a race. Press Enter to apply it or Esc to cancel. Save names, colors and positions in a pilot profile. Disconnect before loading a profile and check the video inputs. A stalled feed shows elapsed time and a reconnect option. Reconnecting can close that channel’s recording.
+- **OBS and TV.** Preview the mosaic, pin a single pilot or follow the viewer. **Image only** hides Studio overlays. **Names only** shows pilot names. **Full data** adds video and lap statistics. Choose which pilots have labels. Graphics embedded in the goggles feed remain visible. Choose **Open output** and capture the output window in OBS without the cursor. Closing the settings panel with the X leaves the output running. Changes take effect immediately. Use **Close output** to remove the window. For a TV, move the output window onto the extended display and double-click to maximize. Set up streaming and audio in OBS.
 - **Live timing.** A separate window shows completed laps, the current clock, last lap and best lap for each pilot. The first crossing starts the clock. Each subsequent crossing ends one lap and starts another. Mark crossings using the pilot’s flag or **Shift + 1–4**. Press **L** for the selected pilot. Reset the timers for a new heat. Save the session report before quitting to keep times, interruptions, FPS and local frame drops. Skipped preview frames do not establish radio loss.
 - **External timing.** Connect the video first. Use a private IPv4 address on a trusted network or 127.0.0.1 on the same laptop. The app makes read-only HTTP requests roughly once a second without sending video, credentials or names. It uses the timer’s timestamps and ignores crossings before connecting. Disconnect and reconnect between races or after corrections. Avoid mixing external and manual marks.
 - **RotorHazard.** Map each pilot to a different seat. The default port is 5000. Live mode requires crossing data from `/api/race/current`. If unavailable, check saved intervals by heat ID and round without changing the current session.
 - **FPVTrackside.** Select a race on a version with REST API v1 and enable the HTTP server, usually on port 8080. Use exact, unique pilot names. The viewer reads `/api/v1/races/current`. LapRF timing is indirect through the organiser’s FPVTrackside setup.
-- **Video.** Enable replay before connecting. Save up to 30 seconds per pilot to H.264 MP4 without re-encoding, starting from a complete keyframe. The buffer is limited to approximately 64 MiB per pilot. Long recordings can be split every 5 or 10 minutes to preserve completed segments after an interruption.
+- **Video.** Instant replay is available on direct DJI inputs. Enable it before connecting. Save up to 30 seconds per pilot to H.264 MP4 without re-encoding, starting from a complete keyframe. The buffer is limited to approximately 64 MiB per pilot. Long recordings can be split every 5 or 10 minutes to preserve completed segments after an interruption.
 - **Performance.** Benchmark synthetic channels with the selected codec before the race. Check real hardware with OBS and all active recordings too. Estimated time remaining uses available disk space and target rates of active files.
 
 ## Recording and latency
@@ -53,10 +81,10 @@ In either viewer, click the button showing the codec and bitrate, select a profi
 | Balanced | 12 Mb/s | 8 Mb/s |
 | High quality | 24 Mb/s | 16 Mb/s |
 
-Windows Media Foundation supplies the encoders. If HEVC recording fails, try H.264. If simultaneous recordings drop frames, try fewer channels or a lower quality setting. The incoming USB signal stays H.264.
+Windows Media Foundation supplies the encoders. If HEVC recording fails, try H.264. If simultaneous recordings drop frames, try fewer channels or a lower quality setting. Direct DJI input stays H.264. UVC inputs are fitted to the recording frame with black bars when needed.
 
 - **Record on first video after connecting** starts a channel recording when the first image arrives.
-- **Low latency** applies on reconnect. If frame rate drops with several channels, turn it off and reconnect.
+- **Low latency** applies to DJI and Wi-Fi on reconnect. If frame rate drops with several channels, turn it off and reconnect.
 
 ## Updates
 

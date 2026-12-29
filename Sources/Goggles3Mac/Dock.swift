@@ -37,14 +37,18 @@ struct Dock: View {
                     usb.toggle()
                 } label: {
                     HStack(spacing: 12 * scale) {
-                        SignalLight(color: model.devices.isEmpty ? Circuit.dim : Circuit.lime)
-                        Text("USB \(model.devices.count)/4").font(Circuit.mono(14 * scale))
+                        SignalLight(color: model.inputCount == 0 ? Circuit.dim : Circuit.lime)
+                        Text(tr("Fuentes", "Inputs") + " · \(model.inputCount)").font(Circuit.mono(14 * scale))
                         Image(systemName: "chevron.down").font(.caption2)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
-                    .help(tr("Conexiones USB", "USB connections"))
+                    .help(tr("Fuentes de vídeo", "Video inputs"))
                     .popover(isPresented: $usb) {
                         VStack(alignment: .leading, spacing: 12) {
+                            Text("DJI · \(model.devices.count)     UVC · \(model.captures.count)").font(.headline)
+                            Text(tr("Walksnail por HDMI o analógico por AV requieren una capturadora UVC por señal. Los receptores UVC se conectan directamente.",
+                                    "Use one UVC capture input per Walksnail HDMI or analog AV feed. UVC receivers connect directly."))
+                                .font(.caption).frame(width: 260, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                             Button(tr("Conectar todos", "Connect all")) {
                                 usb = false
                                 model.startAll()
@@ -77,14 +81,16 @@ struct Dock: View {
             .disabled(slot.image == nil || slot.savingSnapshot)
             .help(tr("Guardar captura PNG", "Save PNG") + " · " + slot.name)
             .accessibilityLabel(tr("Captura PNG", "Save PNG") + " · " + slot.name)
-            Button("30 s", systemImage: slot.savingReplay ? "hourglass" : "arrow.counterclockwise") {
-                if slot.replayEnabled { slot.saveReplay() } else { video() }
+            if slot.source?.multiOnly != true {
+                Button("30 s", systemImage: slot.savingReplay ? "hourglass" : "arrow.counterclockwise") {
+                    if slot.replayEnabled { slot.saveReplay() } else { video() }
+                }
+                .disabled(slot.savingReplay)
+                .help(
+                    slot.replayEnabled
+                        ? tr("Guardar repetición", "Save replay") + " · " + slot.name
+                        : tr("Activar repetición y reconectar", "Enable replay and reconnect"))
             }
-            .disabled(slot.savingReplay)
-            .help(
-                slot.replayEnabled
-                    ? tr("Guardar repetición", "Save replay") + " · " + slot.name
-                    : tr("Activar repetición y reconectar", "Enable replay and reconnect"))
             if model.layout == .multi {
                 Button(tr("Vuelta", "Lap"), systemImage: "stopwatch") { model.markLap(channel: slot.id) }
                     .disabled(slot.image == nil)

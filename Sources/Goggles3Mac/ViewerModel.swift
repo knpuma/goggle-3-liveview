@@ -11,13 +11,17 @@ final class ViewerModel: ObservableObject, Identifiable {
     @Published var color: PilotColor {
         didSet { preferences.set(color.rawValue, forKey: "pilot-color-\(id)") }
     }
+    var displayName: String {
+        let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? tr("Piloto", "Pilot") + " \(id + 1)" : cleaned
+    }
     var pilot: Pilot { Pilot(name: name, color: color) }
     @Published var source: InputSelection?
     var mosaic: MosaicRecorder?
     init(id: Int, preferences: UserDefaults = .standard) {
         self.id = id
         self.preferences = preferences
-        name = preferences.string(forKey: "pilot-\(id)") ?? "Goggles \(id + 1)"
+        name = preferences.string(forKey: "pilot-\(id)") ?? tr("Piloto", "Pilot") + " \(id + 1)"
         color =
             PilotColor(rawValue: preferences.string(forKey: "pilot-color-\(id)") ?? "")
             ?? PilotColor.allCases[id % 4]
@@ -96,7 +100,11 @@ final class ViewerModel: ObservableObject, Identifiable {
         let last = session.meter.read(at: now).last
         guard now - (last ?? connectedAt) >= SessionMeter.threshold else { return }
         if let last { staleSeconds = Int(now - last) }
-        status = tr("Comprueba LiveView en las gafas", "Check LiveView on the goggles")
+        status = source?.isWiFi == true
+            ? tr("Comprueba la red y Compartir en las Goggles X.", "Check the network and sharing on Goggles X.")
+            : source?.isCapture == true
+            ? tr("Comprueba la capturadora y la señal de entrada.", "Check the capture device and its input.")
+            : tr("Comprueba LiveView en las gafas", "Check LiveView on the goggles")
         image = nil
         fps = 0
         presentedFPS = 0
@@ -124,12 +132,12 @@ final class ViewerModel: ObservableObject, Identifiable {
     private var watchdog: Timer?
     private var recordingURL: URL?
 
-    func start(resumeRecording: Bool = false) {
+    func start(resumeRecording: Bool = false, capture: (any CaptureSource)? = nil) {
         guard let source, !running, !finalizingRecording else { return }
         stop()
         let token = generation
         autoRecordPending = resumeRecording || preferences.bool(forKey: "autoRecord")
-        mosaic?.reset(id, token: token, demo: source.isDemo)
+        mosaic?.reset(id, token: token, demo: source.isDemo, input: source.isWiFi ? "Wi-Fi" : source.isCapture ? "UVC" : "USB")
         running = true
         status = tr("Conectando…", "Connecting…")
         log = ""
@@ -147,7 +155,7 @@ final class ViewerModel: ObservableObject, Identifiable {
                 self.checkSignal()
             }
         }
-        let session = USBVideoStream(source: source, instantReplay: preferences.bool(forKey: "instantReplay"))
+        let session = USBVideoStream(source: source, instantReplay: preferences.bool(forKey: "instantReplay"), capture: capture)
         let delivery = LatestFrame<CGImage>()
         let mosaic = self.mosaic
         let channel = id
@@ -165,7 +173,7 @@ final class ViewerModel: ObservableObject, Identifiable {
                     self.autoRecordPending = false
                     self.toggleRecording()
                 }
-                let state = source.isDemo ? "DEMO" : "LIVE · USB"
+                let state = source.isDemo ? "DEMO" : source.isWiFi ? "LIVE · Wi-Fi" : source.isCapture ? "LIVE · UVC" : "LIVE · USB"
                 if self.status != state { self.status = state }
                 self.frames += 1
                 let elapsed = Date().timeIntervalSince(self.lastStats)
@@ -274,7 +282,7 @@ final class ViewerModel: ObservableObject, Identifiable {
                 let movies = try Media.directory()
                 let stamp = DateFormatter()
                 stamp.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-                let mode = source?.isDemo == true ? "DEMO" : "USB"
+                let mode = source?.isDemo == true ? "DEMO" : source?.isWiFi == true ? "WIFI" : source?.isCapture == true ? "UVC" : "USB"
                 let url = movies.appendingPathComponent(
                     "\(mode)_Channel-\(id + 1)_\(stamp.string(from: Date()))_\(UUID().uuidString.prefix(8)).mp4"
                 )

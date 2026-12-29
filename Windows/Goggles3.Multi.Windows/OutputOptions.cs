@@ -15,7 +15,7 @@ public sealed partial class MainWindow
     private void OutputOptions()
     {
         if (outputPanel is { } existing) { existing.Activate(); return; }
-        const int width = 820, height = 446;
+        const int width = 820, height = 472;
         var panel = new Grid { Margin = new Thickness(22, 10, 22, 20) };
         panel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(55) });
         panel.RowDefinitions.Add(new RowDefinition());
@@ -105,12 +105,27 @@ public sealed partial class MainWindow
             return toggle;
         }
         var masterText = Text("", 15, Brushes.White, true);
-        var master = Switch(masterText, value =>
-        {
-            if (multi) obs.ShowData = value;
-            else liveData = value;
-        });
+        var master = Switch(masterText, value => liveData = value);
         master.Height = 40;
+        var overlays = new UniformGrid { Rows = 1, Columns = 3, Margin = new Thickness(0, 3, 0, 4) };
+        controls.Children.Add(overlays);
+        var overlayButtons = new Button[3];
+        for (int i = 0; i < overlayButtons.Length; i++)
+        {
+            int mode = i;
+            var button = overlayButtons[i] = Button("");
+            button.Height = 38; button.FontSize = 13; button.FontWeight = FontWeights.SemiBold;
+            button.Padding = new Thickness(2); button.Margin = new Thickness(2, 0, 2, 0);
+            button.Click += (_, _) =>
+            {
+                if (!multi) return;
+                obs.ShowData = mode != 0;
+                obs.NamesOnly = mode == 1;
+                foreach (var tile in tiles) RefreshMonitor(tile);
+                redrawOutput?.Invoke();
+            };
+            overlays.Children.Add(button);
+        }
         var detail = Text("", 13, Muted);
         detail.TextWrapping = TextWrapping.Wrap;
         detail.Margin = new Thickness(5, 6, 8, 8);
@@ -129,7 +144,7 @@ public sealed partial class MainWindow
         string[] names = [];
         redrawOutput = () =>
         {
-            title.Text = T("OBS OUTPUT", "SALIDA OBS");
+            title.Text = T("OBS / TV OUTPUT", "SALIDA OBS / TV");
             state.Text = clean == null ? T("○  Window closed", "○  Ventana cerrada") : T("●  Window open", "●  Ventana abierta");
             state.Foreground = clean == null ? Muted : Mint;
             LabelButton(close, T("Close settings panel", "Cerrar panel de ajustes"));
@@ -157,7 +172,19 @@ public sealed partial class MainWindow
             AutomationProperties.SetName(choose, T("Output pilot", "Piloto de salida"));
             masterText.Text = T("Show data", "Mostrar datos");
             AutomationProperties.SetName(master, masterText.Text);
-            master.IsChecked = multi ? obs.ShowData : liveData;
+            master.Visibility = ShowIf(!multi);
+            master.IsChecked = liveData;
+            overlays.Visibility = ShowIf(multi);
+            string[] styles = spanish ? ["Solo imagen", "Solo nombres", "Con datos"] : ["Image only", "Names only", "Full data"];
+            int style = !obs.ShowData ? 0 : obs.NamesOnly ? 1 : 2;
+            for (int i = 0; i < overlayButtons.Length; i++)
+            {
+                bool active = style == i;
+                overlayButtons[i].Content = styles[i];
+                overlayButtons[i].Background = active ? Mint : ControlInk;
+                overlayButtons[i].Foreground = active ? Brushes.Black : Brushes.White;
+                AutomationProperties.SetName(overlayButtons[i], styles[i] + (active ? T(" · selected", " · seleccionado") : ""));
+            }
             int? solo = cleanSolo;
             bool data = !multi && liveData;
             for (int i = 0; i < tiles.Length; i++)
@@ -165,15 +192,16 @@ public sealed partial class MainWindow
                 captions[i].Text = names[i]; captions[i].Foreground = palette[tiles[i].ColorIndex];
                 switches[i].Visibility = ShowIf(multi && obs.ShowData && (solo == null || solo == i));
                 switches[i].IsChecked = obs.PilotData[i];
-                AutomationProperties.SetName(switches[i], masterText.Text + " · " + names[i]);
+                AutomationProperties.SetName(switches[i], styles[style] + " · " + names[i]);
                 data |= switches[i].Visibility == Visibility.Visible && obs.PilotData[i];
             }
-            detail.Text = obs.ShowData ? T("Pilot, video statistics and lap timer", "Piloto, métricas de vídeo y cronómetro") :
-                T("Image only. Enable to choose whose data appears.", "Solo imagen. Activa esta opción para elegir de quién se muestran los datos.");
+            detail.Text = !obs.ShowData ? T("No Studio overlays on the video.", "Vídeo sin rótulos de Studio.") :
+                obs.NamesOnly ? T("Choose whose name to show.", "Elige qué nombres mostrar.") :
+                    T("Pilot, video statistics and lap timer", "Piloto, métricas de vídeo y cronómetro");
             if (!multi) detail.Text = T("The output follows your goggles. Show video statistics or keep the image clean.",
                 "La salida muestra la imagen de tus gafas. Puedes añadir las métricas de vídeo o dejar solo la imagen.");
             string source = !multi ? "LiveView" : solo is int n ? PilotName(tiles[n]) : T("Mosaic 2×2", "Mosaico 2×2");
-            summary.Text = source + "  ·  " + (data ? T("With data", "Con datos") : T("Image only", "Solo imagen"));
+            summary.Text = source + "  ·  " + (!data ? styles[0] : multi ? styles[style] : T("With data", "Con datos"));
             summary.ToolTip = summary.Text;
             note.Text = T("Only FPV Studio overlays can be hidden. The goggles’ OSD stays in the video.",
                 "Solo se ocultan los datos de FPV Studio. El OSD de las gafas permanece en el vídeo.");

@@ -126,14 +126,17 @@ public readonly record struct CameraLayout(bool Multi, int Selected, int? Featur
         return Multi ? new(true, channel, Featured == channel ? null : channel) : this;
     }
 
-    // Keep the selected source on ties. Reselect only when entering LiveView,
-    // never in response to a transient video or USB interruption.
-    public static int LiveSource(int preferred, IReadOnlyList<SourceState> sources)
+    // Keep the preferred DJI source on ties and never take over a UVC or Wi-Fi reservation.
+    public static int? LiveSource(int preferred, IReadOnlyList<SourceState> states, SlotAssignments? assignments = null)
     {
-        if (sources.Count != 4 || preferred is < 0 or > 3) throw new ArgumentOutOfRangeException();
-        int best = preferred;
-        for (int i = 0; i < sources.Count; i++)
-            if (sources[i] > sources[best]) best = i;
+        if (states.Count != SlotAssignments.Capacity || preferred is < 0 or > 3) throw new ArgumentOutOfRangeException();
+        int? best = null;
+        for (int i = 0; i < states.Count; i++)
+        {
+            if (Goggles3.Core.CaptureDevice.IsCapture(assignments?[i]) || Goggles3.Core.WalksnailEndpoint.IsWifi(assignments?[i])) continue;
+            if (best == null || states[i] > states[best.Value] || (i == preferred && states[i] == states[best.Value]))
+                best = i;
+        }
         return best;
     }
 }
@@ -160,6 +163,7 @@ public sealed class OutputDisplay
         _ => null
     };
     public bool ShowData { get; set; }
+    public bool NamesOnly { get; set; }
     public bool[] PilotData { get; } = [true, true, true, true];
     public bool ShowOverlay(int channel, int? solo, bool video) =>
         ShowData && video && PilotData[channel] && (!solo.HasValue || solo == channel);

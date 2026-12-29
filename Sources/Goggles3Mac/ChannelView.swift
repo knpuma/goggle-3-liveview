@@ -1,14 +1,43 @@
 import MultiCore
 import SwiftUI
 
+struct PilotNameField: View {
+    @ObservedObject var slot: ViewerModel
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+    var body: some View {
+        TextField(tr("Nombre del piloto", "Pilot name") + " \(slot.id + 1)", text: $draft)
+            .focused($focused)
+            .onAppear { draft = slot.name }
+            .onChange(of: slot.name) { _, value in if !focused { draft = value } }
+            .onSubmit { commit(); focused = false }
+            .onExitCommand { draft = slot.name; focused = false }
+            .onChange(of: focused) { _, editing in if !editing { commit() } }
+            .onDisappear { if focused { commit() } }
+            .help(tr("Pulsa Intro para aplicar el nombre o Esc para cancelar.",
+                     "Press Return to apply the name or Esc to cancel."))
+    }
+    private func commit() {
+        let value = String(draft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
+        guard !value.isEmpty, !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
+            draft = slot.name
+            return
+        }
+        if value != slot.name { slot.name = value }
+        draft = value
+    }
+}
+
 struct PilotBadge: View {
     @ObservedObject var slot: ViewerModel
     let scale: CGFloat
+    var editable = false
     var body: some View {
         HStack(spacing: 9 * scale) {
             Text(String(format: "%02d", slot.id + 1)).font(Circuit.mono(14 * scale)).foregroundStyle(slot.color.tint)
-            Text(slot.name.isEmpty ? tr("Piloto", "Pilot") : slot.name)
+            Text(slot.displayName).lineLimit(1).truncationMode(.tail)
                 .font(.system(size: 15 * scale, weight: .bold)).foregroundStyle(.white)
+            if editable { Image(systemName: "pencil").font(.system(size: 13 * scale)).foregroundStyle(.white) }
         }.circuitBadge(scale)
     }
 }
@@ -17,8 +46,10 @@ struct VideoStats: View {
     @ObservedObject var slot: ViewerModel
     let scale: CGFloat
     var body: some View {
-        let rate = slot.source?.isDemo == true ? "DEMO" : String(format: "%.1f Mb/s", slot.bitrate)
-        Text("\(slot.fps) FPS  ·  1080p  ·  " + rate).font(Circuit.mono(max(10, 13 * scale)))
+        let uvc = slot.source?.isCapture == true
+        let rate = uvc ? "UVC" : slot.source?.isDemo == true ? "DEMO" : String(format: "%.1f Mb/s", slot.bitrate)
+        let size = slot.source?.isWiFi == true ? "Wi-Fi" : uvc ? (slot.image.map { "\($0.width)×\($0.height)" } ?? "—") : "1080p"
+        Text("\(slot.fps) FPS  ·  \(size)  ·  " + rate).font(Circuit.mono(max(10, 13 * scale)))
             .circuitBadge(scale)
             .help(
                 tr(
@@ -67,6 +98,7 @@ struct ChannelView: View {
     let scale: CGFloat
     let videoOptions: () -> Void
     let fullScreen: () -> Void
+    @State private var wifiSettings = false
     @State private var pilotSettings = false
     private var single: Bool { model.layout == .single }
     private var active: Bool { slot.image != nil }
@@ -94,11 +126,11 @@ struct ChannelView: View {
                                 model.channel = slot.id
                                 pilotSettings = true
                             } label: {
-                                PilotBadge(slot: slot, scale: scale)
+                                PilotBadge(slot: slot, scale: scale, editable: true)
                                     .overlay(alignment: .leading) {
                                         if selected { Circuit.lime.frame(width: 2).padding(.vertical, 4) }
                                     }
-                            }.buttonStyle(.plain).help(tr("Piloto y conexión USB", "Pilot and USB connection"))
+                            }.buttonStyle(.plain).help(tr("Editar nombre y fuente de vídeo", "Edit pilot name and video input"))
                                 .popover(isPresented: $pilotSettings) { settings }
                         }
                         if model.layout == .multi && model.spotlight {
@@ -133,9 +165,10 @@ struct ChannelView: View {
         .overlay(alignment: .topTrailing) {
             if clean && slot.source?.isDemo == true { Text("DEMO").font(.caption.bold()).circuitBadge().padding(10) }
         }
+        .sheet(isPresented: $wifiSettings) { WalksnailSetup(model: model, slot: slot) }
         .contextMenu {
             if !clean {
-                if !single { Button(tr("Piloto y conexión USB", "Pilot and USB connection")) { pilotSettings = true } }
+                if !single { Button(tr("Editar nombre y fuente de vídeo", "Edit pilot name and video input")) { pilotSettings = true } }
                 Button(tr("Captura PNG", "Save PNG")) { slot.snapshot() }.disabled(!active || slot.savingSnapshot)
                 if !single { Button(tr("Reiniciar cronómetro", "Reset timer")) { slot.resetLaps() } }
                 Button(tr("Pantalla completa", "Fullscreen")) { fullScreen() }
@@ -189,19 +222,21 @@ struct ChannelView: View {
                 }
                 .help(tr("Marcar vuelta", "Mark lap") + " · ⌥\(slot.id + 1)")
                 .accessibilityLabel(tr("Marcar vuelta", "Mark lap") + " · " + slot.name)
-                Button {
-                    model.channel = slot.id
-                    if slot.replayEnabled { slot.saveReplay() } else { videoOptions() }
-                } label: {
-                    Image(systemName: slot.savingReplay ? "hourglass" : "arrow.counterclockwise")
+                if slot.source?.multiOnly != true {
+                    Button {
+                        model.channel = slot.id
+                        if slot.replayEnabled { slot.saveReplay() } else { videoOptions() }
+                    } label: {
+                        Image(systemName: slot.savingReplay ? "hourglass" : "arrow.counterclockwise")
+                    }
+                    .disabled(slot.savingReplay)
+                    .help(
+                        slot.replayEnabled
+                            ? tr("Guardar últimos 30 s", "Save last 30 s")
+                            : tr("Activar repetición y reconectar", "Enable replay and reconnect")
+                    )
+                    .accessibilityLabel(tr("Repetición", "Replay") + " · " + slot.name)
                 }
-                .disabled(slot.savingReplay)
-                .help(
-                    slot.replayEnabled
-                        ? tr("Guardar últimos 30 s", "Save last 30 s")
-                        : tr("Activar repetición y reconectar", "Enable replay and reconnect")
-                )
-                .accessibilityLabel(tr("Repetición", "Replay") + " · " + slot.name)
             }
             Button(action: fullScreen) { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                 .help(tr("Pantalla completa", "Fullscreen"))
@@ -227,7 +262,7 @@ struct ChannelView: View {
                     slot.running
                         ? tr("Esperando vídeo", "Waiting for video")
                         : slot.source == nil
-                            ? tr("Conecta las gafas por USB", "Connect goggles via USB")
+                            ? (single ? tr("Conecta las gafas por USB", "Connect goggles via USB") : tr("Elige la fuente de vídeo", "Select a video input"))
                             : tr("Listo para conectar", "Ready to connect")
                 )
                 .font(.system(size: (single ? 24 : 18) * scale, weight: .bold))
@@ -242,6 +277,10 @@ struct ChannelView: View {
                     )
                     .foregroundStyle(Circuit.dim)
                 }
+                if !single && slot.source == nil && slot.status.isEmpty {
+                    Text(tr("DJI USB · Walksnail Wi-Fi · HDMI o AV por UVC", "DJI USB · Walksnail Wi-Fi · HDMI or AV via UVC"))
+                        .font(.system(size: max(11, 13 * scale))).foregroundStyle(Circuit.dim)
+                }
                 HStack(spacing: 9) {
                     picker
                     connectButton
@@ -254,6 +293,7 @@ struct ChannelView: View {
         VStack(spacing: 6) {
             Label(warning, systemImage: "exclamationmark.triangle.fill")
                 .font(.headline).foregroundStyle(.orange).monospacedDigit()
+            if !clean && !slot.running && !single { picker }
             Button(tr("Reconectar canal", "Reconnect channel")) { model.reconnect(slot) }
                 .buttonStyle(CircuitButton(primary: true, scale: scale)).disabled(slot.finalizingRecording)
                 .help(tr("La grabación continuará en un archivo nuevo.", "Recording will continue in a new file."))
@@ -263,7 +303,10 @@ struct ChannelView: View {
     private var settings: some View {
         VStack(alignment: .leading, spacing: 15) {
             Text(tr("Canal", "Channel") + " \(slot.id + 1)").font(.headline)
-            TextField(tr("Piloto", "Pilot"), text: $slot.name).textFieldStyle(.roundedBorder)
+            PilotNameField(slot: slot).textFieldStyle(.roundedBorder)
+            Text(tr("Pulsa Intro para aplicar el nombre. En OBS elige Solo nombres o Con datos.",
+                    "Press Return to apply. In OBS, choose Names only or With data."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Picker(tr("Color", "Color"), selection: $slot.color) {
                 ForEach(PilotColor.allCases, id: \.self) { color in Text(color.title).tag(color) }
             }
@@ -273,7 +316,7 @@ struct ChannelView: View {
             }
             Button(tr("Reiniciar cronómetro", "Reset timer")) { slot.resetLaps() }
             if !slot.recordingMessage.isEmpty { Text(slot.recordingMessage).font(.caption).textSelection(.enabled) }
-        }.buttonStyle(.automatic).padding(20).frame(width: 345)
+        }.buttonStyle(.automatic).padding(20).frame(width: 390)
     }
 
     private var connectButton: some View {
@@ -287,11 +330,31 @@ struct ChannelView: View {
 
     private var picker: some View {
         Picker("USB", selection: Binding(get: { slot.source }, set: { source in
-            if single { model.chooseLiveSource(source) } else { model.select(source, slot: slot.id) }
+            if single {
+                model.chooseLiveSource(source)
+            } else if source?.isWiFi == true {
+                pilotSettings = false
+                wifiSettings = true
+            } else { model.select(source, slot: slot.id) }
         })) {
             Text(tr("Sin asignar", "Unassigned")).tag(nil as InputSelection?)
             ForEach(model.devices.filter { single || model.available(.usb($0.id), slot: slot.id) }) { device in
-                Text(device.label).tag(InputSelection.usb(device.id) as InputSelection?)
+                Text(single ? device.label : "DJI · " + device.label).tag(InputSelection.usb(device.id) as InputSelection?)
+            }
+            if !single {
+                if case .walksnail(let config) = slot.source {
+                    Text("Wi-Fi · " + config.interface).tag(slot.source)
+                }
+                Divider()
+                Text(slot.source?.isWiFi == true ? tr("Editar Wi-Fi…", "Edit Wi-Fi…") : "Walksnail Goggles X · Wi-Fi…")
+                    .tag(InputSelection.walksnail(WalksnailEndpoint(interface: "")) as InputSelection?)
+                Divider()
+                ForEach(model.captures.filter { model.available(.capture($0.id), slot: slot.id) }) { device in
+                    Text(device.label).tag(InputSelection.capture(device.id) as InputSelection?)
+                }
+                if case .capture(let id) = slot.source, !model.captures.contains(where: { $0.id == id }) {
+                    Text(tr("UVC desconectada", "UVC disconnected")).tag(slot.source)
+                }
             }
             if case .usb(let id) = slot.source, !model.devices.contains(where: { $0.id == id }) {
                 Text(tr("USB desconectado", "USB disconnected")).tag(slot.source)
@@ -299,7 +362,8 @@ struct ChannelView: View {
             #if DEBUG
                 Text("DEMO \(slot.id + 1)").tag(InputSelection.demo(slot.id + 1) as InputSelection?)
             #endif
-        }.labelsHidden().frame(width: 165).accessibilityLabel(single ? tr("Fuente USB", "USB source") : tr("Fuente USB", "USB source") + " \(slot.id + 1)")
+        }.labelsHidden().frame(width: single ? 165 : 192)
+            .accessibilityLabel(single ? tr("Fuente USB", "USB source") : tr("Fuente de vídeo", "Video input") + " \(slot.id + 1)")
             .disabled(slot.running || slot.finalizingRecording)
     }
 }

@@ -89,15 +89,15 @@ public sealed partial class MainWindow
         var latency = new CheckBox { Content = T("Low latency", "Baja latencia"), Foreground = Brushes.White, IsChecked = lowLatency, Margin = new Thickness(0, 16, 0, 0) };
         stack.Children.Add(auto); stack.Children.Add(latency);
         Note(single ? T("Applies on reconnect.", "Se aplica al reconectar.") :
-            T("Applies on reconnect. If FPS falls with several channels, turn it off and reconnect.",
-            "Se aplica al reconectar. Si los FPS bajan con varios canales, desactívala y vuelve a conectar."));
+            T("Applies to DJI and Wi-Fi when reconnected. If FPS drops, disable this option and reconnect.",
+            "Se aplica a DJI y Wi-Fi al reconectar. Si bajan los FPS, desactívala y vuelve a conectar."));
         var replayCheck = new CheckBox { Content = T("Instant replay · up to 30 s", "Repetición instantánea · hasta 30 s"),
             Foreground = Brushes.White, IsChecked = instantReplay };
         stack.Children.Add(replayCheck);
         Note(single ? T("Reconnect to save the original H.264 as MP4. Uses up to 64 MiB of RAM.",
             "Vuelve a conectar para guardar el H.264 original en MP4. Usa hasta 64 MiB de RAM.") :
-            T("Reconnect after changing this setting. Saves original H.264 video as MP4. Uses up to 64 MiB of RAM per channel.",
-            "Vuelve a conectar tras cambiar esta opción. Guarda el H.264 original en MP4. Usa hasta 64 MiB de RAM por canal."));
+            T("DJI only. Reconnect to save original H.264 as MP4. Uses up to 64 MiB per DJI channel. Use Record for UVC and Wi-Fi.",
+            "Solo DJI. Reconecta para guardar el H.264 original en MP4. Usa hasta 64 MiB por canal DJI. Para UVC y Wi-Fi usa Grabar."));
         AddBenchmark(stack, dialog, Selection, quality);
         var apply = Button(T("Apply", "Aplicar"), true); apply.IsDefault = true;
         apply.Click += (_, _) => dialog.DialogResult = true; stack.Children.Add(apply);

@@ -11,6 +11,7 @@ final class MosaicRecorder: @unchecked Sendable {
         var image: CGImage?
         var updated = 0.0
         var demo = false
+        var input = "USB"
     }
     private let lock = NSLock()
     private var feeds = Array(repeating: Feed(), count: 4)
@@ -19,10 +20,10 @@ final class MosaicRecorder: @unchecked Sendable {
     private var offlineLabel = "NO SIGNAL"
     private var recorder: VideoRecorder?
     private var timer: DispatchSourceTimer?
-    func reset(_ index: Int, token: UUID, demo: Bool) {
+    func reset(_ index: Int, token: UUID, demo: Bool, input: String = "USB") {
         lock.lock()
         defer { lock.unlock() }
-        feeds[index] = Feed(token: token, image: nil, updated: 0, demo: demo)
+        feeds[index] = Feed(token: token, image: nil, updated: 0, demo: demo, input: input)
     }
     func update(_ index: Int, token: UUID, image: CGImage) {
         lock.lock()
@@ -73,8 +74,8 @@ final class MosaicRecorder: @unchecked Sendable {
                 let x = CGFloat(index % 2) * 960
                 let y = CGFloat(1 - index / 2) * 540
                 let visible = feed.image != nil && now - feed.updated < 3
-                if visible, let image = feed.image { context.draw(image, in: CGRect(x: x, y: y, width: 960, height: 540)) }
-                let label = "\(channelLabel) \(index + 1) · \(visible ? (feed.demo ? "DEMO · NOT USB" : "USB") : offlineLabel)"
+                if visible, let image = feed.image { context.draw(image, in: CameraFrame.fit(image, in: CGRect(x: x, y: y, width: 960, height: 540))) }
+                let label = "\(channelLabel) \(index + 1) · \(visible ? (feed.demo ? "DEMO · NOT USB" : feed.input) : offlineLabel)"
                 context.setFillColor(CGColor(gray: 0, alpha: 0.75))
                 context.fill(CGRect(x: x, y: y + 506, width: 960, height: 34))
                 let text = NSAttributedString(

@@ -9,7 +9,7 @@ namespace Goggles3.Core;
 // COM/PInvoke translate failing HRESULTs into exceptions. Uncalled methods
 // are slot markers only. ComImport requires inherited slots to be repeated.
 [SupportedOSPlatform("windows")]
-internal static class MediaFoundation
+internal static partial class MediaFoundation
 {
     internal static readonly Guid EnableHardwareTransforms = new("a634a91c-822b-41b9-a494-4de4643612b0");
     internal static readonly Guid MajorType = new("48eba18e-f8c9-4687-bf11-0a74c9f96a8f");
@@ -57,14 +57,19 @@ internal static class MediaFoundation
     internal interface IMFAttributes
     {
         void GetItem(); void GetItemType(); void CompareItem(); void Compare();
-        void GetUInt32(); void GetUInt64(); void GetDouble(); void GetGuid();
-        void GetStringLength(); void GetString(); void GetAllocatedString();
+        [PreserveSig] int GetUInt32(in Guid key, out int value);
+        [PreserveSig] int GetUInt64(in Guid key, out long value);
+        void GetDouble();
+        void GetGuid(in Guid key, out Guid value);
+        void GetStringLength(); void GetString();
+        void GetAllocatedString(in Guid key, out nint value, out int length);
         void GetBlobSize(); void GetBlob(); void GetAllocatedBlob(); void GetUnknown();
         void SetItem(); void DeleteItem(); void DeleteAllItems();
         void SetUInt32(in Guid key, int value);
         void SetUInt64(in Guid key, long value);
         void SetDouble();
         void SetGuid(in Guid key, in Guid value);
+        void SetString(in Guid key, [MarshalAs(UnmanagedType.LPWStr)] string value);
     }
 
     [ComImport, Guid("045fa593-8799-42b8-bc8d-8968c6453507"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -92,7 +97,7 @@ internal static class MediaFoundation
         void SetSampleTime(long timestamp);
         void GetSampleDuration();
         void SetSampleDuration(long duration);
-        void GetBufferCount(); void GetBufferByIndex(); void ConvertToContiguousBuffer();
+        void GetBufferCount(); void GetBufferByIndex(); void ConvertToContiguousBuffer(out IMFMediaBuffer buffer);
         void AddBuffer(IMFMediaBuffer buffer);
     }
 

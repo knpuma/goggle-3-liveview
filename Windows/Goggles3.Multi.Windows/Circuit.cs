@@ -166,7 +166,7 @@ public sealed partial class MainWindow
         Strip(0, "AppIcon", "LiveView", T("LIVE", "DIRECTO"),
             T("Watch your goggles feed live, take snapshots and record your flight.", "Mira la señal de tus gafas en directo, haz capturas y graba el vuelo."));
         Strip(1, "Multi", "Multi", T("MOSAIC", "MOSAICO"),
-            T("Follow four pilots and record each feed or the entire mosaic.", "Sigue a cuatro pilotos y graba cada canal o el mosaico completo."));
+            T("Mix up to four DJI, Walksnail or analog feeds. Record each pilot or the mosaic.", "Combina hasta cuatro señales DJI, Walksnail o analógicas. Graba cada piloto o el mosaico."));
         Strip(2, "SimIcon", "SimView", T("SIMULATOR", "SIMULADOR"),
             T("Send your FPV simulator video to your goggles over USB.", "Envía la imagen de tu simulador FPV a las gafas por USB."));
     }
@@ -219,7 +219,7 @@ public sealed partial class MainWindow
         if (!home)
         {
             Option(menu, T("Fullscreen", "Pantalla completa") + "    F11", () => Fullscreen(null));
-            Option(menu, T("Output for OBS", "Salida para OBS"), OutputOptions);
+            Option(menu, T("Output for OBS or TV", "Salida para OBS o TV"), OutputOptions);
         }
         if (!home && multi)
         {
@@ -236,7 +236,8 @@ public sealed partial class MainWindow
     private void ChannelOptions(Tile tile)
     {
         var menu = new ContextMenu { PlacementTarget = tile.More, Placement = PlacementMode.Top };
-        if (multi) Option(menu, PilotName(tile), () => { }, false);
+        if (multi) Option(menu, T("Edit pilot name", "Editar nombre del piloto"), () =>
+            Dispatcher.BeginInvoke(() => { tile.Name.Focus(); tile.Name.SelectAll(); }));
         Option(menu, T("Save PNG", "Guardar PNG"), () => Snapshot(tile), tile.Snapshot.IsEnabled);
         Option(menu, tile.Connect.Content.ToString()!, () => InvokeButton(tile.Connect), tile.Connect.IsEnabled);
         if (multi) Option(menu, T("Pilot profiles", "Perfiles de pilotos"), PilotOptions);
@@ -252,7 +253,7 @@ public sealed partial class MainWindow
             Option(menu, T("Disconnect all", "Desconectar todas"), () => InvokeButton(disconnectAll), disconnectAll.IsEnabled);
             menu.Items.Add(new Separator());
             foreach (var t in tiles)
-                Option(menu, $"{t.Index+1}   {PilotName(t)}   ·   {t.Connect.Content}", () => InvokeButton(t.Connect), t.Connect.IsEnabled);
+                Option(menu, $"{t.Index+1}   {PilotName(t)}   ·   {t.Source.SelectedItem}   ·   {t.Connect.Content}", () => InvokeButton(t.Connect), t.Connect.IsEnabled);
         }
         else
         {

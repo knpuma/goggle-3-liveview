@@ -128,12 +128,23 @@ public sealed partial class MainWindow
         if (!home) return;
         if (!useMulti)
         {
-            timesWindow?.Close();
-            selected = CameraLayout.LiveSource(selected, tiles.Select(t =>
+            // Leave all reserved Multi inputs and active recordings intact.
+            var liveSource = CameraLayout.LiveSource(selected, tiles.Select(t =>
                 t.HasVideo ? SourceState.Receiving : t.Session != null ? SourceState.Connected :
-                devices.Any(d => d.Id == assignments[t.Index]) ? SourceState.Attached : SourceState.Empty).ToArray());
+                Available(t) ? SourceState.Attached : SourceState.Empty).ToArray(), assignments);
+            if (liveSource == null)
+            {
+                notice.Text = T("LiveView needs a DJI channel. Free one in Multi by selecting Unassigned.",
+                    "LiveView necesita un canal DJI. Libera uno en Multi con Sin asignar.");
+                return;
+            }
+            timesWindow?.Close();
+            selected = liveSource.Value;
         }
-        home = false; multi = useMulti; featured = focus = null; ApplyLayout();
+        else lastCaptureScan = -3;
+        home = false; multi = useMulti; featured = focus = null;
+        RefreshChoices();
+        ApplyLayout();
     }
 
     private void ApplyLayout()
@@ -170,8 +181,10 @@ public sealed partial class MainWindow
         rec.Text = active.Length > 0 ? "● REC  " + string.Join(" · ", active) : "";
         resume.Visibility = ShowIf(tiles.Any(t => t.Session != null || t.Busy) || active.Length > 0);
         resume.Content = T("Resume session", "Volver a la sesión");
-        status.Text = devices.Length == 0 ? T("Connect your goggles via USB", "Conecta tus gafas por USB") :
-            T($"USB goggles detected · {devices.Length}", $"Gafas detectadas por USB · {devices.Length}");
+        status.Text = tiles.Any(t => t.Session != null)
+            ? T($"Active inputs · {tiles.Count(t => t.Session != null)}", $"Entradas activas · {tiles.Count(t => t.Session != null)}")
+            : devices.Length == 0 ? T("Connect goggles or capture devices", "Conecta gafas o capturadoras") :
+                T($"DJI goggles detected · {devices.Length}", $"Gafas DJI detectadas · {devices.Length}");
         LabelButton(start, T("Home", "Inicio"));
         LabelButton(settings, T("Settings", "Ajustes")); LabelButton(tutorial, T("Help", "Ayuda"));
         LabelButton(files, T("Recordings", "Grabaciones")); LabelButton(homePilots, T("Pilots", "Pilotos"));

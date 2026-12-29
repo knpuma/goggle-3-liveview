@@ -1,4 +1,4 @@
-# FPV Studio 0.6.1 para Windows
+# FPV Studio 0.7.1 para Windows
 
 [English](README.md) · [Guía visual de conexión](https://knpuma.github.io/goggle-3-liveview/es.html#configurar) · [Versiones oficiales](https://github.com/knpuma/goggle-3-liveview/releases)
 
@@ -10,19 +10,47 @@ Los visores anteriores requieren una primera descarga manual. Consulta **Configu
 
 | Equipo | Archivo en GitHub |
 | --- | --- |
-| Intel o AMD, x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-x64.zip) |
-| Windows en ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.6.1/FPV-Studio-Windows-arm64.zip) |
+| Intel o AMD, x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/latest/download/FPV-Studio-Windows-x64.zip) |
+| Windows en ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/latest/download/FPV-Studio-Windows-arm64.zip) |
 
 Cierra los visores anteriores. Pulsa **Extraer todo**, elige una carpeta nueva y abre **FPV Studio.exe**. Conserva todos los archivos juntos. Ambos paquetes incluyen español e inglés, .NET 10.0.16 con WPF y el decodificador FFmpeg. Pulsa **ES** o **EN** para cambiar de idioma. Se recomienda Windows 11.
 
-## Conectar las gafas
+## Combinar entradas en Multi
+
+Elige una entrada distinta por canal. Por ejemplo, asigna dos adaptadores USB de DJI, unas Walksnail Goggles X por Wi-Fi y una capturadora de vídeo compuesto para analógico. Puedes utilizar cualquier combinación en los cuatro canales.
+
+- **Walksnail Goggles X por Wi-Fi.** Utiliza la entrada **Walksnail X · Wi-Fi…** con firmware que emita H.264 por RTSP sobre TCP. Consulta los pasos siguientes.
+- **Walksnail por HDMI.** Conecta la salida HDMI de unas gafas compatibles o de un receptor a una capturadora HDMI a USB que Windows reconozca como cámara UVC. Comprueba que admita la resolución y la frecuencia de la salida. Para el sistema Ascent, el [Walksnail Ascent FPV VRX Pro](https://www.caddxfpv.com/products/walksnail-ascent-fpv-vrx-pro) podría conectarse directamente con UVC activado si Windows lo detecta como cámara. Falta probarlo con el receptor físico. Si tus gafas Avatar no emiten por Wi-Fi, utiliza una salida HDMI compatible y una capturadora.
+- **Analógico.** Conecta la salida de vídeo compuesto (CVBS) del receptor a una capturadora USB compatible con el formato PAL o NTSC de la señal. Si el receptor integra una salida UVC, puedes conectarlo directamente.
+- **DJI Goggles 3.** Utiliza la conexión USB directa que se detalla a continuación. Solo los adaptadores DJI requieren configurar RNDIS.
+
+Selecciona la entrada **UVC** por su identificador corto. Windows puede mostrar otras cámaras. Comprueba la imagen de cada piloto antes de la carrera. Elige **Sin asignar** para liberar una entrada antes de moverla a otro canal. **Conectar todas** abre solo las entradas asignadas. LiveView necesita un canal libre de asignaciones UVC y Wi-Fi.
+
+Si falla una capturadora, revisa el permiso de cámara para aplicaciones de escritorio en Windows y cierra otros programas que la utilicen. Cada señal simultánea necesita una entrada independiente visible en Windows. Si se pierden fotogramas, prueba a repartir las capturadoras entre distintos controladores USB y comprueba que admitan la señal. La calidad y el retardo dependen de la salida HDMI o de vídeo compuesto y de la capturadora.
+
+Windows Media Foundation debe poder entregar vídeo progresivo RGB32, directamente o mediante conversión. Multi da preferencia a modos de al menos 24 FPS y hasta 1080p. En igualdad de condiciones prefiere MJPEG para reducir el tráfico USB. Las capturadoras que solo ofrecen vídeo entrelazado sin conversión compatible pueden fallar.
+
+## Walksnail Goggles X por Wi-Fi en Multi
+
+1. Activa la emisión Wi-Fi de las gafas y conecta Windows a su red. Cierra otros visores que estén usando esas gafas.
+2. En la entrada del piloto, elige **Walksnail X · Wi-Fi…**. Selecciona el **Adaptador de red** conectado a esas gafas. Pulsa **Actualizar adaptadores** si aún no aparece.
+3. Para conexión directa conserva la **IPv4 privada** `192.168.42.1` y el **Puerto** `554`. Pulsa **Asignar** y después **Conectar**. La aplicación solicita `/live.ch01` y recibe vídeo H.264. Usa **Grabar** para guardar la señal.
+4. Si pierdes la conexión, comprueba la red, espera unos segundos y vuelve a conectar. Para cambiar el adaptador o el destino, desconecta el canal y vuelve a elegir **Walksnail X · Wi-Fi…**.
+
+Para varias gafas con la misma dirección, conecta **un adaptador Wi-Fi independiente por cada red** y elige el correspondiente en cada canal. Cada conexión queda vinculada al adaptador elegido. Si desaparece, el programa no cambia a otro automáticamente. Algunos controladores de Windows limitan las conexiones simultáneas. Comprueba qué piloto aparece en cada canal antes de emitir.
+
+Otra opción es conectar un router en modo cliente a cada par de gafas y redirigir su puerto TCP 554 a un destino distinto de la red privada de producción, por ejemplo `192.168.10.21:8554` y `192.168.10.22:8554`. Selecciona el adaptador de esa red y el destino correspondiente en cada canal. Mantén RTSP dentro de una red de confianza. Para emitir a internet, reserva una conexión separada, por ejemplo Ethernet.
+
+El modo Wi-Fi es experimental. Se ha probado con servidores RTSP simulados. Falta validar las gafas físicas y las conexiones simultáneas con varios adaptadores en Windows.
+
+## Conectar las gafas DJI
 
 1. Enciende cada par de DJI Goggles 3 y conéctalo al PC con un cable USB de datos.
 2. En las gafas, activa **Configuración → Acerca de → Conexión por cable OTG**. Empuja el botón 5D hacia atrás y activa la opción de compartir la vista en directo con el dispositivo móvil por Wi-Fi. El PC recibe el vídeo por USB y puede seguir conectado a su red Wi-Fi habitual.
 3. Si no tienes un dron vinculado, activa **Grabación de la vista de cámara** en **Configuración → Cámara → Configuración avanzada de la cámara** para ver la pantalla de las gafas.
 4. Abre **LiveView** para ver un canal o **Multi** para el mosaico de 2×2. Asigna un USB distinto a cada canal, escribe el nombre de cada piloto y pulsa **Conectar** o **Conectar todas**. Windows puede pedir permiso de administrador para configurar el adaptador USB de las gafas seleccionadas.
 
-Usa las gafas como pantalla principal durante el vuelo. Si falta imagen, desconecta el canal afectado, reinicia la vista compartida en las gafas y vuelve a conectar. Si el contador USB sigue a cero, revisa el cable de datos y el adaptador de red RNDIS de Microsoft en el Administrador de dispositivos. Conserva el controlador RNDIS.
+Usa las gafas como pantalla principal durante el vuelo. Si falta imagen, desconecta el canal afectado, reinicia la vista compartida en las gafas y vuelve a conectar. Si falta un adaptador DJI, revisa el cable de datos y el adaptador de red RNDIS de Microsoft en el Administrador de dispositivos. Conserva el controlador RNDIS.
 
 ## Controles de la sesión
 
@@ -34,13 +62,13 @@ Usa las gafas como pantalla principal durante el vuelo. Si falta imagen, descone
 ## Multi · Carreras y retransmisión
 
 - **Multi.** Pulsa la imagen de un piloto para ampliarlo. Los otros tres siguen visibles. Pulsa una miniatura para cambiar el piloto destacado o vuelve al mosaico. Con las teclas **1–4** cambias de piloto sin detener la grabación. El MP4 del conjunto conserva el 2×2.
-- **Pilotos.** Guarda nombres, colores y posiciones. Desconecta los canales para cambiar de perfil y comprueba la asignación USB antes de la salida. Si deja de llegar vídeo, el aviso muestra la duración del corte. Reconectar el canal puede cerrar la grabación actual.
-- **Salida para OBS.** Elige **Mosaico**, **Un piloto** o **Seguir visor** y revisa la vista previa. Para dejar solo la imagen, mantén **Mostrar datos** apagado. Actívalo para elegir qué pilotos llevan rótulos. Los gráficos que forman parte del vídeo de las gafas siguen visibles. Pulsa **Abrir salida** y captura esa ventana en OBS sin el cursor. La X del panel permite volver al visor y mantener la salida abierta. Los cambios se aplican al momento. Usa **Cerrar salida** para retirar la ventana. Configura la emisión y el audio en OBS.
+- **Pilotos.** Pulsa el nombre de cada canal para editarlo, incluso durante la carrera. Confirma con Intro o cancela con Esc. Guarda nombres, colores y posiciones en un perfil de pilotos. Desconecta los canales para cambiar de perfil y comprueba las entradas de vídeo antes de la salida. Si deja de llegar vídeo, el aviso muestra la duración del corte. Reconectar el canal puede cerrar la grabación actual.
+- **Salida para OBS y TV.** Elige **Mosaico**, **Un piloto** o **Seguir visor** y revisa la vista previa. **Solo imagen** oculta los rótulos de Studio. **Solo nombres** muestra el nombre de cada piloto. **Con datos** añade las métricas de vídeo y el cronómetro. Elige qué pilotos llevan rótulos. Los gráficos que forman parte del vídeo de las gafas siguen visibles. Pulsa **Abrir salida** y captura esa ventana en OBS sin el cursor. La X del panel permite volver al visor y mantener la salida abierta. Los cambios se aplican al momento. Usa **Cerrar salida** para retirar la ventana. Para usar una TV, mueve la ventana de salida a la pantalla extendida y haz doble clic para maximizarla. Configura la emisión y el audio en OBS.
 - **Tiempos.** Abre la tabla independiente para ver las vueltas completadas, el cronómetro en curso, la última vuelta y la mejor de cada piloto. El primer paso por meta inicia la cuenta. Cada paso posterior cierra una vuelta e inicia otra. Para marcar manualmente utiliza la bandera del piloto o pulsa **Mayús + 1–4**. Con **L** marcas al piloto seleccionado. Para una nueva salida reinicia los cronómetros. Guarda el informe de sesión antes de cerrar para conservar tiempos, cortes, FPS y descartes locales. Un fotograma omitido en la vista previa no demuestra pérdida en el enlace de radio.
 - **Cronometraje.** Conecta primero las cámaras y después el cronómetro. Usa la IPv4 privada del equipo en la red local de confianza o 127.0.0.1 en el mismo ordenador. Las consultas son HTTP de solo lectura y no envían imágenes, credenciales ni nombres. El programa consulta aproximadamente cada segundo y calcula los intervalos con las marcas de origen. Se ignoran los pasos anteriores al conectar. Para cambiar de manga o corregir los tiempos, detén la lectura y vuelve a conectar. Evita combinar marcas manuales y externas en la misma manga.
 - **RotorHazard.** Selecciona un puesto distinto por piloto. Puerto habitual 5000. La lectura en directo requiere que el servidor entregue los pasos en `/api/race/current`. Si esa ruta falla, consulta una manga guardada con su ID y ronda. La consulta muestra los intervalos sin cambiar la sesión.
 - **FPVTrackside.** Selecciona una carrera en una versión con API REST v1 y activa el servidor HTTP. Puerto habitual 8080. Usa nombres idénticos y únicos en ambos programas. La lectura utiliza `/api/v1/races/current`. Si el organizador utiliza LapRF, los datos llegan a través de FPVTrackside. Esta versión no controla directamente el dispositivo.
-- **Vídeo.** Activa la repetición antes de conectar. Guarda hasta 30 segundos por canal en MP4 H.264 sin recomprimir, desde un fotograma clave completo. El búfer está limitado a unos 64 MiB por piloto. La duración puede ser menor según la señal. Para sesiones largas divide el MP4 cada 5 o 10 minutos. Si la sesión se interrumpe, los segmentos ya cerrados permanecen guardados.
+- **Vídeo.** La repetición instantánea está disponible en las entradas directas de DJI. Actívala antes de conectar. Guarda hasta 30 segundos por canal en MP4 H.264 sin recomprimir, desde un fotograma clave completo. El búfer está limitado a unos 64 MiB por piloto. La duración puede ser menor según la señal. Para sesiones largas divide el MP4 cada 5 o 10 minutos. Si la sesión se interrumpe, los segmentos ya cerrados permanecen guardados.
 - **Rendimiento.** Antes de la carrera prueba el codificador con canales sintéticos. La recomendación depende del equipo y del perfil. Prueba también el montaje real con OBS y todas las grabaciones. El tiempo libre estimado depende del espacio disponible y de las tasas objetivo de los archivos activos.
 
 ## Grabación y latencia
@@ -53,10 +81,10 @@ En cualquiera de los visores, pulsa el botón que muestra el códec y la tasa de
 | Equilibrada | 12 Mb/s | 8 Mb/s |
 | Alta calidad | 24 Mb/s | 16 Mb/s |
 
-La grabación depende de los codificadores disponibles en Windows Media Foundation. Si falla HEVC, prueba H.264. Si se pierden fotogramas al grabar varios canales, reduce la cantidad de grabaciones simultáneas o baja la calidad. El vídeo de entrada por USB sigue en H.264.
+La grabación depende de los codificadores disponibles en Windows Media Foundation. Si falla HEVC, prueba H.264. Si se pierden fotogramas al grabar varios canales, reduce la cantidad de grabaciones simultáneas o baja la calidad. El vídeo de entrada directa de DJI sigue en H.264. Las entradas UVC se ajustan al formato de grabación con bandas negras cuando sea necesario.
 
 - **Grabar al recibir imagen tras conectar** inicia la grabación del canal al llegar la primera imagen.
-- **Baja latencia** se aplica al reconectar. Si bajan los FPS con varios canales, desactívala y vuelve a conectar.
+- **Baja latencia** se aplica a DJI y Wi-Fi al reconectar. Si bajan los FPS con varios canales, desactívala y vuelve a conectar.
 
 ## Actualizaciones
 

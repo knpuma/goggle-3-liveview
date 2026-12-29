@@ -100,8 +100,8 @@ struct VideoOptions: View {
             .font(.caption).foregroundStyle(.secondary)
             Text(
                 tr(
-                    "Reconecta para aplicar estas dos opciones. Si bajan los FPS, desactiva la baja latencia y vuelve a conectar.",
-                    "Reconnect to apply these two options. If FPS drops, disable low latency and reconnect.")
+                    "La baja latencia se aplica a DJI y Wi-Fi al reconectar. La repetición solo está disponible para DJI. Si bajan los FPS, desactiva la baja latencia y vuelve a conectar.",
+                    "Low latency applies to DJI and Wi-Fi on reconnect. Replay is available for DJI only. If FPS drops, disable low latency and reconnect.")
             )
             .font(.caption).foregroundStyle(.secondary)
         }.padding(20).frame(width: 380).fixedSize(horizontal: false, vertical: true)

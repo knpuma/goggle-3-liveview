@@ -19,7 +19,7 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
     public event Action<RecordingResult>? RecordingEnded;
 
     private readonly bool lowLatency;
-    private readonly InstantReplay? replay;
+    private InstantReplay? replay;
     public bool ReplayEnabled => replay != null;
 
     public FfmpegVideoSession(string decoderPath, bool lowLatency = false, bool instantReplay = false)
@@ -38,6 +38,43 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
          "-probesize","65536","-analyzeduration","0","-f","h264","-r","60","-i","pipe:0",
          "-an","-pix_fmt","bgra","-vf","scale=1920:1080","-fps_mode","passthrough","-threads","1","-f","rawvideo","pipe:1"];
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void StartCapture(string id)
+    {
+        if (!CaptureDevice.IsCapture(id)) throw new ArgumentException("Expected a video capture device.", nameof(id));
+        StartCapture((deliver, token) => CaptureSource.Run(id, deliver, token));
+    }
+
+    internal void StartCapture(Action<Action<byte[]>, CancellationToken> capture)
+    {
+        if (worker != null) throw new InvalidOperationException("The session is already running.");
+        replay = null; // Captured BGRX has no H.264 stream to retain.
+        worker = Task.Factory.StartNew(() =>
+        {
+            try
+            {
+                capture(Publish, lifetime.Token);
+                if (!lifetime.IsCancellationRequested) Ended?.Invoke("USB video capture stopped.");
+            }
+            catch (Exception error)
+            {
+                if (!lifetime.IsCancellationRequested)
+                {
+                    string message = $"USB video capture · 0x{error.HResult:X8}";
+                    Log?.Invoke(message);
+                    Ended?.Invoke(message);
+                }
+            }
+            finally { _ = StopRecordingAsync(); }
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+
+    private void Publish(byte[] pixels)
+    {
+        lock (recordingLock) recorder?.Append(pixels);
+        Frame?.Invoke(pixels);
+    }
+
     public void Start(UdpVideoReceiver receiver)
     {
         receiver.Bitrate += rate => Bitrate?.Invoke(rate);
@@ -47,6 +84,26 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
             await input.WriteAsync(data, ct).ConfigureAwait(false);
             replay?.Append(data);
         }, token));
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void StartWifi(WalksnailEndpoint endpoint, WalksnailAdapter adapter)
+    {
+        replay = null;
+        Begin((input, token) =>
+        {
+            var meter = Stopwatch.StartNew();
+            long bytes = 0;
+            return endpoint.ReceiveAsync(adapter, async (data, ct) =>
+            {
+                await input.WriteAsync(data, ct).ConfigureAwait(false);
+                bytes += data.Length;
+                if (meter.Elapsed.TotalSeconds < 1) return;
+                Bitrate?.Invoke(bytes * 8e-6 / meter.Elapsed.TotalSeconds);
+                bytes = 0;
+                meter.Restart();
+            }, token);
+        }, sourceName: "Wi-Fi");
     }
 
     // Explicit local-file test mode, never passed off as a live USB session.
@@ -66,7 +123,7 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
         }
     }, paced: true);
 
-    private void Begin(Func<Stream, CancellationToken, Task> source, bool paced = false)
+    private void Begin(Func<Stream, CancellationToken, Task> source, bool paced = false, string sourceName = "USB")
     {
         if (worker != null) throw new InvalidOperationException("The session is already running.");
         decoder = CreateProcess(decoderPath, DecoderArguments(lowLatency));
@@ -80,7 +137,7 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
             {
                 try { await source(active.StandardInput.BaseStream, lifetime.Token).ConfigureAwait(false); }
                 catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
-                catch (Exception error) { sourceFailure = error; Log?.Invoke("USB reception: " + error.Message); }
+                catch (Exception error) { sourceFailure = error; Log?.Invoke($"{sourceName} reception: " + error.Message); }
                 finally { active.StandardInput.Close(); }
             });
             try
@@ -106,13 +163,12 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
                         if (delay > 0) await Task.Delay(TimeSpan.FromSeconds(delay), lifetime.Token).ConfigureAwait(false);
                     }
                     frames++;
-                    lock (recordingLock) recorder?.Append(pixels);
-                    Frame?.Invoke(pixels);
+                    Publish(pixels);
                 }
                 await active.WaitForExitAsync(lifetime.Token).ConfigureAwait(false);
-                if (sourceFailure != null) throw new IOException("USB reception: " + sourceFailure.Message, sourceFailure);
+                if (sourceFailure != null) throw new IOException($"{sourceName} reception: " + sourceFailure.Message, sourceFailure);
                 if (active.ExitCode != 0) throw new IOException($"The decoder exited with code {active.ExitCode}.");
-                Ended?.Invoke(paced ? "End of local test recording." : "The USB connection has closed.");
+                Ended?.Invoke(paced ? "End of local test recording." : $"The {sourceName} connection has closed.");
             }
             catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
             catch (Exception error) { Log?.Invoke(error.Message); Ended?.Invoke(error.Message); }
@@ -155,7 +211,7 @@ public sealed class FfmpegVideoSession : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        lifetime.Cancel();
+        await lifetime.CancelAsync().ConfigureAwait(false);
         if (decoder != null) StopProcess(decoder);
         if (worker != null) await worker.ConfigureAwait(false);
         await StopRecordingAsync().ConfigureAwait(false);

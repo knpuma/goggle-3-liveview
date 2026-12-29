@@ -55,6 +55,15 @@ final class VideoRecorder: @unchecked Sendable {
     }
 
     func append(_ bytes: Data, capturedAt time: Double = ProcessInfo.processInfo.systemUptime) {
+        enqueue(.bytes(bytes), capturedAt: time)
+    }
+
+    func append(_ image: CGImage, capturedAt time: Double) {
+        enqueue(.image(image), capturedAt: time)
+    }
+
+    private enum Frame: Sendable { case bytes(Data), image(CGImage) }
+    private func enqueue(_ frame: Frame, capturedAt time: Double) {
         lock.lock()
         guard !closing else {
             lock.unlock()
@@ -95,25 +104,18 @@ final class VideoRecorder: @unchecked Sendable {
                     return
                 }
                 var pixel: CVPixelBuffer?
-                guard bytes.count == 1920 * 1080 * 4,
-                    CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pixel) == kCVReturnSuccess,
+                guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pixel) == kCVReturnSuccess,
                     let pixel
                 else {
                     failure = tr("No se pudo preparar el vídeo.", "Could not prepare a video frame.")
                     finish()
                     return
                 }
-                CVPixelBufferLockBaseAddress(pixel, [])
-                if let destination = CVPixelBufferGetBaseAddress(pixel) {
-                    let stride = CVPixelBufferGetBytesPerRow(pixel)
-                    bytes.withUnsafeBytes { data in
-                        guard let base = data.baseAddress else { return }
-                        for row in 0..<1080 {
-                            memcpy(destination.advanced(by: row * stride), base.advanced(by: row * 1920 * 4), 1920 * 4)
-                        }
-                    }
+                guard Self.write(frame, to: pixel) else {
+                    failure = tr("No se pudo copiar la imagen.", "Could not copy the video frame.")
+                    finish()
+                    return
                 }
-                CVPixelBufferUnlockBaseAddress(pixel, [])
                 if firstTime == nil { firstTime = time }
                 let timestamp = CMTime(seconds: time - (firstTime ?? time), preferredTimescale: 60000)
                 if adaptor.append(pixel, withPresentationTime: timestamp) {
@@ -127,6 +129,31 @@ final class VideoRecorder: @unchecked Sendable {
             }
         }
     }
+    private static func write(_ frame: Frame, to pixel: CVPixelBuffer) -> Bool {
+        guard CVPixelBufferLockBaseAddress(pixel, []) == kCVReturnSuccess else { return false }
+        defer { CVPixelBufferUnlockBaseAddress(pixel, []) }
+        guard let destination = CVPixelBufferGetBaseAddress(pixel) else { return false }
+        let stride = CVPixelBufferGetBytesPerRow(pixel)
+        switch frame {
+        case .bytes(let bytes):
+            guard bytes.count == 1920 * 1080 * 4 else { return false }
+            bytes.withUnsafeBytes { data in
+                guard let base = data.baseAddress else { return }
+                for row in 0..<1080 {
+                    memcpy(destination.advanced(by: row * stride), base.advanced(by: row * 1920 * 4), 1920 * 4)
+                }
+            }
+        case .image(let image):
+            guard let context = CGContext(data: destination, width: 1920, height: 1080, bitsPerComponent: 8,
+                bytesPerRow: stride, space: CameraFrame.rgb, bitmapInfo: CameraFrame.flags) else { return false }
+            let bounds = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+            context.setFillColor(CGColor(gray: 0, alpha: 1))
+            context.fill(bounds)
+            context.draw(image, in: CameraFrame.fit(image, in: bounds))
+        }
+        return true
+    }
+
     func finish() {
         lock.lock()
         guard !closing else {

@@ -13,7 +13,7 @@ import Testing
     model.slots[1].recording = true
     model.mosaicRecording = true
     model.output = .pilot(3)
-    model.outputData = true
+    model.overlay = .details
     model.switchPilot(0)
     model.enterFromHome(.single)
     #expect(model.channel == 1 && model.outputChannel == 1)
@@ -39,9 +39,9 @@ import Testing
 @Test @MainActor func outputDataIsIndependentOfSpotlight() {
     let model = MultiModel()
     model.layout = .multi
-    #expect(!model.outputData)
+    #expect(model.overlay == .clean)
     #expect((0..<4).allSatisfy { !model.outputShowsData(for: $0) })
-    model.outputData = true
+    model.overlay = .details
     model.hiddenOutputPilots = [0, 3]
     #expect((0..<4).map(model.outputShowsData) == [false, true, true, false])
     model.switchPilot(0)
@@ -60,7 +60,7 @@ import Testing
     #expect(!model.outputShowsData(for: 0))
     model.hiddenOutputPilots.remove(0)
     #expect(model.outputShowsData(for: 0))
-    model.outputData = false
+    model.overlay = .clean
     #expect(!model.outputShowsData(for: 0))
     #expect(model.channel == 0 && model.spotlight && model.thumbnails.count == 3)
 }
@@ -100,6 +100,7 @@ import Testing
     try capture(Workspace(model: model, showHome: false), "offline-live", 960, 620)
     model.layout = .multi
     try capture(Workspace(model: model, showHome: false), "offline-multi", 960, 620)
+    try capture(WalksnailSetup(model: model, slot: model.slots[0]), "wifi-setup", 530, 400)
     let blank = try capture(OutputCanvas(model: model), "obs-empty", 640, 360)
     for y in stride(from: 0, to: blank.pixelsHigh, by: 4) {
         for x in stride(from: 0, to: blank.pixelsWide, by: 4) {
@@ -136,11 +137,18 @@ import Testing
         }
         try capture(LiveTimingBoard(model: race), "times", 900, 444)
     }
-    model.updateDevices((0..<4).map { DetectedDevice(id: UInt64($0 + 1), label: "USB · \($0+1)") })
+    model.updateDevices((0..<2).map { DetectedDevice(id: UInt64($0 + 1), label: "USB · \($0+1)") })
+    model.updateCaptures(CaptureDevice.labels([("vid1", "HDMI Video"), ("vid2", "AV Video")]))
+    model.select(.capture("vid1"), slot: 2)
+    model.select(.capture("vid2"), slot: 3)
     for (i, slot) in model.slots.enumerated() {
         slot.name = ["Álex", "Luna", "Hugo", "Vega"][i]
         slot.image = atlas.cropping(to: CGRect(x: i % 2 * w + 2, y: i / 2 * h + 2, width: w - 4, height: h - 4))
-        slot.fps = [60, 60, 58, 60][i]
+        if i == 3, let image = slot.image {
+            let width = image.height * 4 / 3
+            slot.image = image.cropping(to: CGRect(x: (image.width - width) / 2, y: 0, width: width, height: image.height))
+        }
+        slot.fps = [60, 60, 30, 25][i]
         slot.bitrate = [13.2, 12.4, 11.8, 13.4][i]
         slot.running = true
         slot.recording = true
@@ -154,7 +162,10 @@ import Testing
     try capture(Workspace(model: model, showHome: false), "spotlight")
     try capture(OutputCanvas(model: model), "obs-only", 960, 540)
     try capture(OutputOptions(model: model), "obs-panel-clean", 824, 466)
-    model.outputData = true
+    model.overlay = .names
+    try capture(OutputCanvas(model: model), "obs-names", 1280, 720)
+    try capture(OutputOptions(model: model), "obs-names-panel", 824, 466)
+    model.overlay = .details
     model.hiddenOutputPilots = [0, 3]
     try capture(CleanOutput(model: model), "obs-two-data", 960, 540)
     try capture(OutputOptions(model: model), "obs-panel", 824, 466)
@@ -219,7 +230,7 @@ import Testing
         #expect(model.layout == .multi && !model.spotlight)
         try await click(x: 350, y: 170)
         try #require(model.spotlight)
-        try await click(x: 225, y: 175)
+        try await click(x: 253, y: 175)
         #expect(!model.spotlight)
         #expect(model.slots.allSatisfy(\.recording) && model.mosaicRecording)
         try await click(x: 460, y: 39)

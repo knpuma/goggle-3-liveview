@@ -58,13 +58,13 @@ struct PilotProfilesView: View {
             }
             Text(
                 tr(
-                    "Las posiciones 1–4 corresponden al mosaico. Al aplicar un perfil, selecciona manualmente cada USB, también en futuros inicios.",
-                    "Positions 1–4 match the grid. After applying a profile, select each USB port manually, including next time the app starts."
+                    "Las posiciones 1–4 corresponden al mosaico. Al aplicar un perfil, selecciona manualmente cada fuente, también en futuros inicios.",
+                    "Positions 1–4 match the grid. After applying a profile, select each input manually, including next time the app starts."
                 )
             )
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Toggle(
-                tr("Selección manual de nuevos USB", "Select new USB ports manually"),
+                tr("Selección manual de nuevas DJI", "Select new DJI goggles manually"),
                 isOn: $model.manualSources
             )
             .disabled(!model.canApplyProfile)

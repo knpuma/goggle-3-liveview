@@ -63,14 +63,16 @@ public sealed partial class MainWindow
         gridMode.Visibility = ShowIf(multi && featured != null);
         LabelButton(gridMode, "2×2", T("Back to 2×2 mosaic", "Volver al mosaico 2×2"));
         timing.Visibility = mark.Visibility = ShowIf(multi);
-        usbMenu.Content = multi ? $"●   USB {devices.Length}/4  ▾" : "●   USB  ▾";
-        usbMenu.Foreground = (multi ? devices.Length > 0 : devices.Any(d => d.Id == assignments[selected])) ? Mint : Muted;
-        usbMenu.ToolTip = T("Connect or disconnect goggles", "Conectar o desconectar gafas");
+        usbMenu.Content = multi ? $"●  {T("IN", "ENT")} {tiles.Count(Available)}/4  ▾" : "●   USB  ▾";
+        usbMenu.Foreground = (multi ? tiles.Any(Available) : Available(current)) ? Mint : Muted;
+        usbMenu.ToolTip = multi
+            ? T("Assigned inputs available · Connect or disconnect channels", "Entradas asignadas disponibles · Conectar o desconectar canales")
+            : T("Connect or disconnect goggles", "Conectar o desconectar gafas");
         string source = !multi ? "LiveView" : obs.View == OutputView.Follow ? T("Follow", "Visor") :
             cleanSolo is int slot ? PilotName(tiles[slot]) : T("Mosaic", "Mosaico");
         output.MaxWidth = 188; output.Foreground = clean == null ? Brushes.White : Mint;
         LabelButton(output, "OBS · " + (source.Length > 9 ? source[..9] + "…" : source),
-            T("Independent output for OBS", "Salida independiente para OBS") + " · " + source);
+            T("Independent output for OBS or TV", "Salida independiente para OBS o TV") + " · " + source);
         LabelButton(video, profile.Codec == RecordingCodec.Avc ? "H.264" : "H.265",
             T("Video, replay and performance test", "Vídeo, repetición y prueba de rendimiento") + $" · {profile.Mbps} Mb/s");
         LabelButton(capture, T("Save PNG", "Guardar PNG") + (multi ? " · " + PilotName(current) : ""));
@@ -149,7 +151,9 @@ public sealed partial class MainWindow
         bool show = multi ? obs.ShowOverlay(t.Index, cleanSolo, t.HasVideo) : liveData && t.Index == selected && t.HasVideo;
         t.OutputOverlay.Visibility = ShowIf(show);
         if (!show) return;
-        t.OutputName.Text = multi ? $"{t.Index+1:00}   {name}" : "LiveView";
+        bool namesOnly = multi && obs.NamesOnly;
+        ((Border)t.OutputData.Parent).Visibility = ShowIf(!namesOnly);
+        t.OutputName.Text = !multi ? "LiveView" : namesOnly ? name : $"{t.Index+1:00}   {name}";
         t.OutputName.Foreground = multi ? palette[t.ColorIndex] : Mint;
         var clock = multi ? t.Entry?.Timer : null;
         string lap = clock?.Running(Stopwatch.GetTimestamp()) is { } elapsed ?

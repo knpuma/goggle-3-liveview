@@ -28,8 +28,8 @@ struct Home: View {
                 ModeRow(
                     index: 1, scale: scale, title: "Multi", tag: tr("MOSAICO", "MOSAIC"),
                     description: tr(
-                        "Sigue a cuatro pilotos y graba cada canal o el mosaico completo.",
-                        "Follow up to four pilots and record each feed or the complete mosaic.")
+                        "Combina hasta cuatro señales DJI, Walksnail Wi-Fi y HDMI o AV por UVC. Graba por piloto o en mosaico.",
+                        "Mix up to four DJI, Walksnail Wi-Fi and HDMI or AV feeds via UVC. Record each pilot or the grid.")
                 ) {
                     choose(.multi)
                 }
@@ -56,11 +56,11 @@ struct Home: View {
                     if model.mosaicRecording { Text("● REC 2×2").foregroundStyle(Circuit.red) }
                 } else {
                     HStack(spacing: 12) {
-                        SignalLight(color: model.devices.isEmpty ? Circuit.dim : Circuit.lime)
+                        SignalLight(color: model.inputCount == 0 ? Circuit.dim : Circuit.lime)
                         Text(
-                            model.devices.isEmpty
-                                ? tr("Conecta las gafas por USB", "Connect goggles via USB")
-                                : tr("Gafas detectadas", "Goggles detected") + " · \(model.devices.count)")
+                            model.inputCount == 0
+                                ? tr("Conecta tus fuentes de vídeo", "Connect your video inputs")
+                                : tr("Entradas detectadas", "Detected inputs") + " · \(model.inputCount)")
                     }
                 }
                 Spacer(minLength: 0)

@@ -43,8 +43,8 @@ public sealed class StudioUpdateTests
             Release("v2.1.0", beta: true), Release("v3.0.0", state: "new"),
             Release("v4.0.0", "../" + X64), Release("v5.0.0/../path"), Release("v6.0.0.1"),
             Release("v7.0.0", "FPV-Studio-Mac-Universal.dmg"), Release("v8.0.0", "Goggle-3-LiveView-Windows-x64.zip"))));
-        Assert.Equal("0.10.0", (await StudioUpdate.CheckAsync(architecture: "x64", client: client))?.Version);
-        Assert.Equal("0.8.0", (await StudioUpdate.CheckAsync(architecture: "arm64", client: client))?.Version);
+        Assert.Equal("0.10.0", (await StudioUpdate.CheckAsync(architecture: "x64", currentVersion: "0.6.1", client: client))?.Version);
+        Assert.Equal("0.8.0", (await StudioUpdate.CheckAsync(architecture: "arm64", currentVersion: "0.6.1", client: client))?.Version);
         Assert.Null(await StudioUpdate.CheckAsync(architecture: "x64", currentVersion: "0.10.0", client: client));
         await Assert.ThrowsAsync<PlatformNotSupportedException>(() => StudioUpdate.CheckAsync(architecture: "../x64", client: client));
     }
@@ -54,7 +54,7 @@ public sealed class StudioUpdateTests
     {
         using var client = new HttpClient(new Handler(uri => uri.Query.EndsWith("page=1", StringComparison.Ordinal)
             ? Releases(Enumerable.Repeat(Release("v0.7.0"), 100).ToArray()) : Releases(Release("v0.8.0"))));
-        Assert.Equal("0.8.0", (await StudioUpdate.CheckAsync(architecture: "x64", client: client))?.Version);
+        Assert.Equal("0.8.0", (await StudioUpdate.CheckAsync(architecture: "x64", currentVersion: "0.6.1", client: client))?.Version);
     }
 
     [Theory]
@@ -65,7 +65,7 @@ public sealed class StudioUpdateTests
     public async Task InvalidMetadataDoesNotDowngradeToEarlierRelease(long size, string? digest)
     {
         using var client = new HttpClient(new Handler(_ => Releases(Release("v0.7.0"), Release("v0.8.0", size: size, digest: digest))));
-        await Assert.ThrowsAsync<InvalidDataException>(() => StudioUpdate.CheckAsync(architecture: "x64", client: client));
+        await Assert.ThrowsAsync<InvalidDataException>(() => StudioUpdate.CheckAsync(architecture: "x64", currentVersion: "0.6.1", client: client));
     }
 
     [Fact]
@@ -82,15 +82,15 @@ public sealed class StudioUpdateTests
             },
             _ => throw new InvalidOperationException()
         }));
-        Assert.Equal("0.7.0", (await StudioUpdate.CheckAsync(architecture: "arm64", client: client))?.Version);
-        await Assert.ThrowsAsync<HttpRequestException>(() => StudioUpdate.CheckAsync(architecture: "x64", client: client));
+        Assert.Equal("0.7.0", (await StudioUpdate.CheckAsync(architecture: "arm64", currentVersion: "0.6.1", client: client))?.Version);
+        await Assert.ThrowsAsync<HttpRequestException>(() => StudioUpdate.CheckAsync(architecture: "x64", currentVersion: "0.6.1", client: client));
     }
 
     [Fact]
     public async Task DownloadValidatesBytesAndRejectsBadDestinations()
     {
         using var api = new HttpClient(new Handler(_ => Releases(Release("v0.7.0"))));
-        var update = Assert.IsType<StudioUpdate>(await StudioUpdate.CheckAsync(architecture: "x64", client: api));
+        var update = Assert.IsType<StudioUpdate>(await StudioUpdate.CheckAsync(architecture: "x64", currentVersion: "0.6.1", client: api));
         var folder = Directory.CreateTempSubdirectory("fpv-test-");
         try
         {

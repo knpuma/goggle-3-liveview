@@ -3,6 +3,17 @@ import Combine
 import GogglesUSBSupport
 import MultiCore
 
+enum BroadcastOverlay: Int, CaseIterable {
+    case clean, names, details
+    var title: String {
+        switch self {
+        case .clean: tr("Solo imagen", "Video only")
+        case .names: tr("Solo nombres", "Names only")
+        case .details: tr("Con datos", "With data")
+        }
+    }
+}
+
 struct DetectedDevice: Identifiable, Equatable {
     let id: UInt64
     let label: String
@@ -20,12 +31,12 @@ final class MultiModel: ObservableObject {
         return output.source(layout: single ? .single : .multi, channel: fullscreenPilot ?? channel)
     }
     @Published var outputOpen = false
-    @Published var outputData = false
+    @Published var overlay = BroadcastOverlay.clean
     @Published var liveStats = false
     @Published var hiddenOutputPilots: Set<Int> = []
     func outputShowsData(for index: Int) -> Bool {
         if layout == .single { return liveStats && index == channel }
-        guard outputData, slots.indices.contains(index), !hiddenOutputPilots.contains(index) else { return false }
+        guard overlay != .clean, slots.indices.contains(index), !hiddenOutputPilots.contains(index) else { return false }
         if let source = outputChannel { return index == source }
         return true
     }
@@ -59,23 +70,30 @@ final class MultiModel: ObservableObject {
         return slots.filter { $0.id != channel }
     }
 
-    func enterFromHome(_ mode: Layout) {
+    @discardableResult
+    func enterFromHome(_ mode: Layout) -> Bool {
+        let ordered = ([slots[channel]] + slots.filter { $0.id != channel }).filter { $0.source?.multiOnly != true }
+        if mode == .single && ordered.isEmpty {
+            message = tr("Libera un canal en Multi para usar LiveView con las DJI.",
+                         "Free a channel in Multi to use LiveView with DJI goggles.")
+            return false
+        }
         fullscreenPilot = nil
         if mode != layout { spotlight = false }
         layout = mode
-        guard mode == .single else { return }
-        let ordered = [slots[channel]] + slots.filter { $0.id != channel }
+        guard mode == .single else { scanCaptures(); return true }
         let preferred = ordered.first { $0.image != nil } ?? ordered.first { $0.running }
             ?? ordered.first { slot in
                 if case .usb(let id) = slot.source { return devices.contains { $0.id == id } }
                 return slot.source?.isDemo == true
             }
-        if let preferred { channel = preferred.id }
+        channel = preferred?.id ?? ordered[0].id
+        return true
     }
 
     // Reuse a USB assignment without moving another pilot's device or stopping a recording.
     func chooseLiveSource(_ source: InputSelection?) {
-        guard layout == .single, !slots[channel].running, !slots[channel].finalizingRecording else { return }
+        guard layout == .single, source?.multiOnly != true, !slots[channel].running, !slots[channel].finalizingRecording else { return }
         if let source, let existing = slots.first(where: { $0.source == source }) {
             channel = existing.id
         } else {
@@ -125,11 +143,26 @@ final class MultiModel: ObservableObject {
             select(nil, slot: slot.id)
             slot.name = pilot.name
             slot.color = pilot.color
-            slot.status = tr("Selecciona el USB del piloto", "Select the pilot's USB port")
+            slot.status = tr("Selecciona la fuente del piloto", "Select the pilot's input")
         }
         return true
     }
     @Published private(set) var devices: [DetectedDevice] = []
+    @Published private(set) var captures: [CaptureDevice] = []
+    private var scanning = false
+    var inputCount: Int { devices.count + captures.count + slots.filter { $0.source?.isWiFi == true }.count }
+    func updateCaptures(_ values: [CaptureDevice]) {
+        if captures != values { captures = values }
+    }
+    private func scanCaptures() {
+        guard !scanning, layout == .multi else { return }
+        scanning = true
+        Task { [weak self] in
+            let values = await Task.detached(priority: .utility) { CaptureDevice.discover() }.value
+            self?.updateCaptures(values)
+            self?.scanning = false
+        }
+    }
     @Published var message = ""
     @Published var layout = Layout.single
     @Published var channel = 0
@@ -214,6 +247,7 @@ final class MultiModel: ObservableObject {
                 id: id, label: "USB · \(String(device.locationID ?? 0, radix: 16).uppercased())")
         }.sorted { $0.id < $1.id }
         updateDevices(detected)
+        scanCaptures()
         if mosaicRecording && !slots.contains(where: { $0.running || $0.onFinalized != nil }) {
             toggleMosaicRecording()
         }
@@ -244,7 +278,8 @@ final class MultiModel: ObservableObject {
         }
     }
     func select(_ source: InputSelection?, slot: Int) {
-        guard slots.indices.contains(slot), !slots[slot].running, !slots[slot].finalizingRecording
+        guard layout == .multi || source?.multiOnly != true,
+              slots.indices.contains(slot), !slots[slot].running, !slots[slot].finalizingRecording
         else { return }
         do {
             try assignments.assign(source, to: slot)
@@ -254,7 +289,7 @@ final class MultiModel: ObservableObject {
             objectWillChange.send()
         } catch {
             message = tr(
-                "Ese USB ya está asignado.", "Each USB device can only be assigned to one channel.")
+                "Esa fuente ya está asignada.", "Each input can only be assigned to one channel.")
         }
     }
     func available(_ source: InputSelection, slot: Int) -> Bool {
@@ -271,16 +306,22 @@ final class MultiModel: ObservableObject {
         if slot.finalizingRecording { slot.onFinalized = connect } else { connect() }
     }
     func start(_ slot: ViewerModel, resumeRecording: Bool = false) {
-        guard slot.source != nil else { return }
+        guard slot.source != nil, layout == .multi || slot.source?.multiOnly != true else { return }
         guard !openingSim, NSRunningApplication.runningApplications(withBundleIdentifier: simID).isEmpty
         else {
             message = tr(
-                "Cierra SimView para recibir vídeo por USB.", "Quit SimView to receive video over USB.")
+                "Cierra SimView para recibir vídeo.", "Quit SimView to receive video.")
             return
         }
         if case .usb(let id) = slot.source, !devices.contains(where: { $0.id == id }) {
             slot.status = tr("Vuelve a seleccionar el USB.", "Select the USB port again.")
             return
+        }
+        if case .capture(let id) = slot.source {
+            guard layout == .multi, captures.contains(where: { $0.id == id }) else {
+                slot.status = tr("Selecciona una capturadora conectada.", "Select a connected capture device.")
+                return
+            }
         }
         slot.start(resumeRecording: resumeRecording)
     }
