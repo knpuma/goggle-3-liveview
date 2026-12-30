@@ -1,7 +1,7 @@
 1 ICON "../assets/FPVStudio.ico"
 1 VERSIONINFO
-FILEVERSION 0,8,4,17
-PRODUCTVERSION 0,8,4,17
+FILEVERSION 0,8,5,18
+PRODUCTVERSION 0,8,5,18
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0
 FILEOS 0x40004L
@@ -13,11 +13,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "knpuma"
             VALUE "FileDescription", "FPV Studio"
-            VALUE "FileVersion", "0.8.4.17"
+            VALUE "FileVersion", "0.8.5.18"
             VALUE "InternalName", "FPVStudio"
             VALUE "OriginalFilename", "FPV Studio.exe"
             VALUE "ProductName", "FPV Studio"
-            VALUE "ProductVersion", "0.8.4"
+            VALUE "ProductVersion", "0.8.5"
         END
     END
     BLOCK "VarFileInfo"

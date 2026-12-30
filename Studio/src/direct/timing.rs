@@ -45,7 +45,7 @@ impl Bits {
     }
 }
 
-pub(super) fn fps(sps: &[u8]) -> Option<f64> {
+fn sequence(sps: &[u8]) -> Option<(Bits, Option<(u16, u16)>)> {
     let (&header, payload) = sps.split_first()?;
     if header & 31 != 7 || payload.len() > 4096 {
         return None;
@@ -64,6 +64,7 @@ pub(super) fn fps(sps: &[u8]) -> Option<f64> {
         zeros = if byte == 0 { zeros + 1 } else { 0 };
     }
     let profile = b.read(8)?;
+    let mut simple = matches!(profile, 66 | 77 | 100);
     b.read(16)?;
     b.ue()?;
     if matches!(
@@ -74,8 +75,9 @@ pub(super) fn fps(sps: &[u8]) -> Option<f64> {
         if chroma == 3 {
             b.flag()?;
         }
-        b.ue()?;
-        b.ue()?;
+        let luma = b.ue()?;
+        let color = b.ue()?;
+        simple &= chroma == 1 && luma == 0 && color == 0;
         b.flag()?;
         if b.flag()? {
             for i in 0..if chroma == 3 { 12 } else { 8 } {
@@ -86,7 +88,11 @@ pub(super) fn fps(sps: &[u8]) -> Option<f64> {
         }
     }
     b.ue()?;
-    match b.ue()? {
+    // POC type 2 has no B-picture presentation reordering. Other
+    // configurations keep the general-purpose muxer.
+    let order = b.ue()?;
+    simple &= order == 2;
+    match order {
         0 => {
             b.ue()?;
         }
@@ -107,17 +113,34 @@ pub(super) fn fps(sps: &[u8]) -> Option<f64> {
     }
     b.ue()?;
     b.flag()?;
-    b.ue()?;
-    b.ue()?;
+    let width = b.ue()?.checked_add(1)?.checked_mul(16)?;
+    let height = b.ue()?.checked_add(1)?.checked_mul(16)?;
     if !b.flag()? {
         return None;
     }
     b.flag()?;
+    let mut crop = [0; 4];
     if b.flag()? {
-        for _ in 0..4 {
-            b.ue()?;
+        for edge in &mut crop {
+            *edge = b.ue()?;
         }
     }
+    let dimensions = if simple {
+        let w = width.checked_sub((crop[0] + crop[1]).checked_mul(2)?)?;
+        let h = height.checked_sub((crop[2] + crop[3]).checked_mul(2)?)?;
+        (w > 0 && w <= 8192 && h > 0 && h <= 8192).then_some((w as u16, h as u16))
+    } else {
+        None
+    };
+    Some((b, dimensions))
+}
+
+pub(super) fn dimensions(sps: &[u8]) -> Option<(u16, u16)> {
+    sequence(sps)?.1
+}
+
+pub(super) fn fps(sps: &[u8]) -> Option<f64> {
+    let (mut b, _) = sequence(sps)?;
     if !b.flag()? {
         return None;
     }
@@ -158,6 +181,7 @@ mod tests {
             .unwrap()
             + 3;
         let sps = &probe[p..];
+        assert_eq!(dimensions(sps), Some((1920, 1080)));
         let rate = fps(sps).unwrap();
         assert!((5.0..=240.0).contains(&rate));
         for n in 0..40 {
