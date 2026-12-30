@@ -1,5 +1,6 @@
 mod monitor;
 mod recording;
+mod sources;
 use crate::{
     engine::{self, Feed, Res, Work, err},
     input, media,
@@ -104,6 +105,11 @@ fn preview(
     }
     let pixels = Arc::get_mut(img).unwrap();
     pixels.size = size;
+    #[cfg(windows)]
+    if step == 2 && data.len() == media::nv12::SIZE {
+        crate::preview_simd::half(data, &mut pixels.pixels);
+        return img.clone();
+    }
     pixels.pixels.clear();
     pixels.pixels.reserve(size[0] * size[1]);
     if data.len() == media::nv12::SIZE {
@@ -218,7 +224,7 @@ pub struct Studio {
     next: Instant,
     heat: u32,
     round: u32,
-    parked: Option<(usize, String)>,
+    live_id: String,
     obs: bool,
     live_output: Option<usize>,
     program: usize,
@@ -295,7 +301,7 @@ impl Studio {
             next: Instant::now(),
             heat: 1,
             round: 1,
-            parked: None,
+            live_id: String::new(),
             obs: false,
             live_output: None,
             program: 0,
@@ -347,33 +353,14 @@ impl Studio {
             .into();
             return;
         }
-        if m == Mode::Live {
-            let free = (0..4)
-                .find(|&i| self.prefs.grid.ids[i].starts_with("dji:"))
-                .or_else(|| (0..4).find(|&i| self.slots[i].input.is_none()));
-            let Some(i) = free else {
-                self.note = t(
-                    self.prefs.es,
-                    "Libera un canal en Multi.",
-                    "Free one channel in Multi.",
-                )
-                .into();
-                return;
-            };
-            self.channel = i;
-            if !self.prefs.grid.ids[i].starts_with("dji:") {
-                self.parked = Some((i, std::mem::take(&mut self.prefs.grid.ids[i])))
-            }
+        if !self.route_allowed(m) {
+            return;
         }
         if m == Mode::Home {
-            if let Some((i, id)) = self.parked.take() {
-                if self.slots[i].input.is_none() {
-                    self.prefs.grid.ids[i] = id
-                }
-            }
             self.live_output = (self.mode == Mode::Live).then_some(self.channel)
         } else {
-            self.selected = None
+            self.selected = None;
+            self.live_output = None;
         }
         self.mode = m;
         self.pane = Pane::None;
@@ -390,24 +377,35 @@ impl Studio {
             s.auto = false;
             return;
         }
-        let id = self.prefs.grid.ids[i].clone();
-        if id.is_empty()
-            || self
+        let id = self.source_id(i).to_owned();
+        if id.is_empty() || self.input_taken(i, &id) {
+            self.note = if self.mode == Mode::Live {
+                t(es, "Elige una entrada.", "Choose an input.")
+            } else {
+                t(
+                    es,
+                    "Elige una entrada distinta por piloto.",
+                    "Choose a separate input for each pilot.",
+                )
+            }
+            .into();
+            return;
+        }
+        // Reuse a matching Multi slot so a running feed can follow the user
+        // through Home without changing any saved assignment.
+        let i = if self.mode == Mode::Live {
+            self.channel = self
                 .prefs
                 .grid
                 .ids
                 .iter()
-                .enumerate()
-                .any(|(j, x)| j != i && *x == id)
-        {
-            self.note = t(
-                es,
-                "Elige una entrada distinta por piloto.",
-                "Choose a separate input for each pilot.",
-            )
-            .into();
-            return;
-        }
+                .position(|k| k == &id)
+                .unwrap_or(i);
+            self.channel
+        } else {
+            i
+        };
+        let s = &mut self.slots[i];
         self.check.reset(i);
         s.shown = 0;
         s.skip = 0;
@@ -457,22 +455,7 @@ impl Studio {
             if let Ok((devices, adapters)) = self.scan.take().unwrap().join() {
                 self.devices = devices;
                 self.adapters = adapters;
-                if self.mode == Mode::Live
-                    && !self
-                        .devices
-                        .iter()
-                        .any(|(id, _)| id == &self.prefs.grid.ids[self.channel])
-                    && self.slots[self.channel].input.is_none()
-                {
-                    self.prefs.grid.ids[self.channel].clear()
-                }
-                if self.mode == Mode::Live && self.prefs.grid.ids[self.channel].is_empty() {
-                    if let Some((id, _)) =
-                        self.devices.iter().find(|(id, _)| id.starts_with("dji:"))
-                    {
-                        self.prefs.grid.ids[self.channel] = id.clone()
-                    }
-                }
+                self.suggest_live_source();
             }
         }
         if self.updates.as_ref().is_some_and(|h| h.is_finished()) {
@@ -514,7 +497,11 @@ impl Studio {
             let s = &mut self.slots[i];
             if s.input.as_ref().is_some_and(Work::finished) {
                 if let Err(e) = s.input.take().unwrap().join() {
-                    self.note = format!("{} · {e}", self.prefs.grid.names[i])
+                    self.note = if self.mode == Mode::Live || self.live_output == Some(i) {
+                        format!("LiveView · {e}")
+                    } else {
+                        format!("{} · {e}", self.prefs.grid.names[i])
+                    }
                 }
                 if let Some(r) = &self.recordings[i] {
                     r.stop()
@@ -694,8 +681,8 @@ impl Studio {
                 "LiveView",
                 t(
                     es,
-                    "Vídeo en directo y grabación desde unas DJI Goggles 3 por USB.",
-                    "View and record one pair of DJI Goggles 3 over USB.",
+                    "Visualiza y graba una señal DJI, Walksnail o analógica.",
+                    "View and record one DJI, Walksnail or analog feed.",
                 ),
             ),
             (
@@ -835,12 +822,7 @@ impl Studio {
                     time.elapsed().as_secs()
                 )
             } else if self.mode == Mode::Live {
-                t(
-                    es,
-                    "Conecta las gafas por USB y activa OTG y la vista compartida.",
-                    "Connect your goggles via USB and enable OTG and LiveView sharing.",
-                )
-                .into()
+                sources::hint(es, &self.live_id).into()
             } else {
                 format!("{}  {:02}", t(es, "Entrada", "Input"), i + 1)
             };
@@ -853,17 +835,19 @@ impl Studio {
             );
         }
         let info = if program { self.prefs.overlays } else { 2 };
-        if info == 0 || program && self.mode != Mode::Live && !grid.visible[i] {
+        let live =
+            self.mode == Mode::Live || (self.mode == Mode::Home && self.live_output == Some(i));
+        if info == 0 || program && !live && !grid.visible[i] {
             return;
         }
-        let mut label = if self.mode == Mode::Live {
+        let mut label = if live {
             "LiveView".into()
         } else {
             grid.names[i].clone()
         };
         if info == 2 && r.width() > 330. {
             label.push_str(&format!("   {} fps", s.fps));
-            if self.mode != Mode::Live && self.clock[i].running() != "—" {
+            if !live && self.clock[i].running() != "—" {
                 label.push_str(&format!(
                     "   L{}   {}",
                     self.clock[i].laps.len(),
@@ -958,58 +942,9 @@ impl Studio {
                 // supplies a long name or the performance panel is open.
                 let visible = ui.clip_rect().right() - ui.cursor().left();
                 let w = (visible - if multi { 416. } else { 360. }).clamp(115., 400.);
-                let id = self.prefs.grid.ids[i].clone();
-                let label = self
-                    .devices
-                    .iter()
-                    .find(|(k, _)| *k == id)
-                    .map(|d| d.1.clone())
-                    .unwrap_or_else(|| {
-                        if id.is_empty() {
-                            t(es, "Sin asignar", "Unassigned").into()
-                        } else {
-                            id.clone()
-                        }
-                    });
-                ui.add_enabled_ui(!running, |ui| {
-                    ui.set_max_width(w);
-                    ComboBox::from_id_salt("input")
-                        .width(w)
-                        .truncate()
-                        .selected_text(label)
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(
-                                &mut self.prefs.grid.ids[i],
-                                String::new(),
-                                t(es, "Sin asignar", "Unassigned"),
-                            );
-                            for (key, label) in &self.devices {
-                                if !multi && !key.starts_with("dji:") {
-                                    continue;
-                                }
-                                let taken = self
-                                    .prefs
-                                    .grid
-                                    .ids
-                                    .iter()
-                                    .enumerate()
-                                    .any(|(j, k)| j != i && k == key);
-                                ui.add_enabled_ui(!taken, |ui| {
-                                    ui.selectable_value(
-                                        &mut self.prefs.grid.ids[i],
-                                        key.clone(),
-                                        label,
-                                    );
-                                });
-                            }
-                            if multi && ui.button("Walksnail · RTSP").clicked() {
-                                self.channel = i;
-                                self.wifi.count = 1;
-                                self.pane = Pane::Wifi;
-                                ui.close_menu()
-                            }
-                        });
-                });
+                self.source_picker(ui, i, w, running);
+                let id = self.source_id(i);
+                let dji = id.starts_with("dji:");
                 if ui
                     .add_enabled(
                         running || !id.is_empty(),
@@ -1019,18 +954,20 @@ impl Studio {
                             t(es, "Conectar", "Connect")
                         }),
                     )
-                    .on_hover_text(if cfg!(windows) {
+                    .on_hover_text(if running {
+                        t(
+                            es,
+                            "Desconecta esta entrada y finaliza su grabación.",
+                            "Disconnect this input and finish its recording.",
+                        )
+                    } else if cfg!(windows) && dji {
                         t(
                             es,
                             "Windows puede pedir autorización para configurar el adaptador USB.",
                             "Windows may request approval to configure the USB adapter.",
                         )
                     } else {
-                        t(
-                            es,
-                            "Activa OTG y la vista compartida en las DJI.",
-                            "Enable OTG and sharing on DJI goggles.",
-                        )
+                        sources::hint(es, id)
                     })
                     .clicked()
                 {
@@ -1064,10 +1001,7 @@ impl Studio {
                 {
                     self.clock[i].mark(Instant::now())
                 }
-                if self.prefs.profile.replay
-                    && running
-                    && id.starts_with("dji:")
-                    && ui.button("Replay 30 s").clicked()
+                if self.prefs.profile.replay && running && dji && ui.button("Replay 30 s").clicked()
                 {
                     if let Some(data) = self.slots[i].source.replay.lock().unwrap().snapshot() {
                         self.jobs.push(thread::spawn(move || {
@@ -1307,7 +1241,12 @@ impl Studio {
                 }
             }
             Pane::Wifi => {
+                let multi = self.mode == Mode::Multi;
                 let w = &mut self.wifi;
+                if !multi {
+                    w.count = 1;
+                    ui.small(t(es,"Conecta el equipo a la red de las Goggles X. Usa la dirección y la ruta RTSP de tu emisor H.264. Tras asignar la señal, pulsa Conectar.","Join the Goggles X network. Enter the private address and RTSP path for your H.264 stream. Assign the feed, then press Connect."));
+                }
                 ui.label(t(
                     es,
                     "IPv4 privada de las gafas o del router",
@@ -1315,7 +1254,11 @@ impl Studio {
                 ));
                 ui.text_edit_singleline(&mut w.host);
                 ui.horizontal(|ui| {
-                    ui.label(t(es, "Primer puerto", "First port"));
+                    ui.label(if multi {
+                        t(es, "Primer puerto", "First port")
+                    } else {
+                        t(es, "Puerto", "Port")
+                    });
                     ui.add(DragValue::new(&mut w.port).range(1..=65535));
                 });
                 ui.label(t(es, "Ruta RTSP", "RTSP path"));
@@ -1334,10 +1277,12 @@ impl Studio {
                             ui.selectable_value(&mut w.adapter, id.clone(), label);
                         }
                     });
-                ui.add(
-                    Slider::new(&mut w.count, 1..=4 - self.channel)
-                        .text(t(es, "Pilotos", "Pilots")),
-                );
+                if multi {
+                    ui.add(
+                        Slider::new(&mut w.count, 1..=4 - self.channel)
+                            .text(t(es, "Pilotos", "Pilots")),
+                    );
+                }
                 if w.count > 1 {
                     ui.label(t(
                         es,
@@ -1362,30 +1307,37 @@ impl Studio {
                     let i = self.channel + n;
                     ok &= input::valid_endpoint(&id)
                         && self.slots[i].input.is_none()
-                        && !self
-                            .prefs
-                            .grid
-                            .ids
-                            .iter()
-                            .enumerate()
-                            .any(|(j, k)| *k == id && j != i);
-                    ui.label(format!("{} · {id}", self.prefs.grid.names[i]));
+                        && (!multi
+                            || !self
+                                .prefs
+                                .grid
+                                .ids
+                                .iter()
+                                .enumerate()
+                                .any(|(j, k)| *k == id && j != i));
+                    if multi {
+                        ui.label(format!("{} · {id}", self.prefs.grid.names[i]));
+                    }
                     ids.push(id)
                 }
                 if ui
                     .add_enabled(ok, Button::new(t(es, "Asignar", "Assign")))
                     .clicked()
                 {
-                    self.prefs.grid.ids[self.channel..self.channel + w.count]
-                        .clone_from_slice(&ids);
+                    if multi {
+                        self.prefs.grid.ids[self.channel..self.channel + w.count]
+                            .clone_from_slice(&ids);
+                    } else {
+                        self.choose_source(self.channel, ids.remove(0));
+                    }
                     self.pane = Pane::None
                 }
                 if !ok {
-                    ui.label(t(
-                        es,
-                        "Revisa la dirección, los puertos y los canales ocupados.",
-                        "Check address, ports and occupied slots.",
-                    ));
+                    ui.label(if multi {
+                        t(es, "Revisa la dirección, los puertos y los canales ocupados.", "Check address, ports and occupied slots.")
+                    } else {
+                        t(es, "Comprueba la IPv4 privada, el puerto y la ruta sin espacios. Desconecta la entrada actual antes de asignar otra.", "Check the private IPv4 address, port and path without spaces. Disconnect the current feed before assigning another.")
+                    });
                 }
             }
             Pane::Timing => {
@@ -1606,6 +1558,21 @@ impl Studio {
                     .clicked()
                 {
                     self.search()
+                }
+                if self.mode == Mode::Live
+                    && ui
+                        .add_enabled(
+                            self.slots[self.channel].input.is_none(),
+                            Button::new("Walksnail · RTSP"),
+                        )
+                        .on_hover_text(t(
+                            es,
+                            "Configura una señal de red H.264 de las Goggles X.",
+                            "Set up an H.264 network feed from Goggles X.",
+                        ))
+                        .clicked()
+                {
+                    self.edit_rtsp(self.channel);
                 }
                 if self.mode == Mode::Multi {
                     if ui

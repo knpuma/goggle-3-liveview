@@ -27,6 +27,7 @@ const HISTORY: usize = 24 * 1024 * 1024;
 const WAITING: u8 = 0;
 const COPYING: u8 = 1;
 const OVERFLOW: u8 = 2;
+const REORDERED: u8 = 3;
 
 #[derive(Default)]
 pub(crate) struct Tap(Mutex<Option<Stream>>);
@@ -45,6 +46,7 @@ struct Stream {
     bytes: usize,
     count: u64,
     declared: Option<f64>,
+    reordered: bool,
 }
 
 #[derive(Clone, Default, PartialEq)]
@@ -171,6 +173,9 @@ impl Stream {
                 return;
             }
             if kind == 7 {
+                if &*self.headers.sps != n.as_slice() {
+                    self.reordered = false;
+                }
                 self.declared = timing::fps(n);
                 self.headers.sps = n.as_slice().into();
             } else {
@@ -184,6 +189,15 @@ impl Stream {
         }
         if first {
             self.count += 1;
+            // first_mb_in_slice=0 (1), followed by slice_type=1 (010)
+            // or 6 (00111). Raw B slices need presentation timestamps
+            // that a direct, decode-order copy cannot recover.
+            if kind == 1 && (n[1] & 0xf0 == 0xa0 || n[1] & 0xfc == 0x9c) {
+                self.reordered = true;
+                if let Some(out) = self.output.take() {
+                    out.session.status.store(REORDERED, Release);
+                }
+            }
             self.current = Some(Picture {
                 at: self.first_slice.take().unwrap_or_else(Instant::now),
                 number: self.count,
@@ -353,7 +367,7 @@ pub(crate) fn prepare(
     {
         let mut tap = feed.direct.0.lock().unwrap();
         let stream = tap.as_mut()?;
-        if stream.output.is_some() {
+        if stream.output.is_some() || stream.reordered {
             return None;
         }
         stream.trim(epoch);
@@ -515,6 +529,7 @@ fn run(
     }
     match session.status.load(Acquire) {
         COPYING => Ok(()),
+        REORDERED => Err("H.264 · B-frames".into()),
         OVERFLOW => Err("H.264 · Cola llena / Buffer full".into()),
         _ => Err("H.264 · Sin fotograma clave / No keyframe".into()),
     }
@@ -739,6 +754,21 @@ mod tests {
         assert!(!next.key);
         assert_eq!(next.bytes, [0, 0, 0, 1, 1, 128, 4, 0, 0, 3, 1]);
         assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn b_slices_require_reencoding_for_this_input_only() {
+        for slice in [0xa1, 0x9d] {
+            let f = Arc::new(Feed::default());
+            f.direct.connect();
+            f.direct.push(&[
+                0, 0, 1, 7, 3, 0, 0, 1, 8, 7, 0, 0, 1, 5, 128, 0, 0, 1, 1, slice, 0, 0, 1,
+            ]);
+            assert!(prepare(&f, "Reordered", 0, Instant::now()).is_none());
+            f.direct.disconnect();
+            f.direct.connect();
+            assert!(prepare(&f, "New", 0, Instant::now()).is_some());
+        }
     }
 
     #[test]

@@ -64,7 +64,7 @@ impl Studio {
     }
     fn selected_feed(&self, i: usize) -> bool {
         (self.mode == Mode::Multi || self.channel == i)
-            && (self.slots[i].input.is_some() || !self.prefs.grid.ids[i].is_empty())
+            && (self.slots[i].input.is_some() || !self.source_id(i).is_empty())
     }
     pub(super) fn resources(&mut self, ui: &mut Ui) {
         let es = self.prefs.es;
