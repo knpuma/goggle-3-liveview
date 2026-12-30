@@ -645,13 +645,14 @@ dependencies = [
 
 [[package]]
 name = "fpv-studio"
-version = "0.8.4"
+version = "0.8.5"
 dependencies = [
  "base64",
  "block2 0.6.2",
  "eframe",
  "image",
  "libc",
+ "memchr",
  "objc2 0.6.5",
  "serde",
  "serde_json",

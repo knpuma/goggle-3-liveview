@@ -1,6 +1,6 @@
 [package]
 name = "fpv-studio"
-version = "0.8.4"
+version = "0.8.5"
 license = "AGPL-3.0-only"
 edition = "2024"
 publish = false
@@ -9,6 +9,7 @@ publish = false
 eframe = { version = "=0.31.1", default-features = false, features = ["default_fonts", "glow"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 socket2 = { version = "0.5", features = ["all"] }
+memchr = "2.7"
 base64 = "0.22"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
