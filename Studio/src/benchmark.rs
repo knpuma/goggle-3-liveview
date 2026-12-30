@@ -20,7 +20,7 @@ const TARGET: u64 = FPS * SECONDS;
 type Res<T> = Result<T, String>;
 
 #[cfg(target_os = "macos")]
-fn available(path: &Path) -> Option<u64> {
+pub(crate) fn available(path: &Path) -> Option<u64> {
     let p = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).ok()?;
     let mut info = std::mem::MaybeUninit::uninit();
     // statfs initializes the complete structure on success.
@@ -33,7 +33,7 @@ fn available(path: &Path) -> Option<u64> {
     }
 }
 #[cfg(windows)]
-fn available(path: &Path) -> Option<u64> {
+pub(crate) fn available(path: &Path) -> Option<u64> {
     use std::{os::windows::ffi::OsStrExt, ptr::null_mut};
     #[link(name = "kernel32")]
     unsafe extern "system" {

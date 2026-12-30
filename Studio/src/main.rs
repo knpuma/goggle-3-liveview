@@ -1,7 +1,9 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod benchmark;
 mod cadence;
+mod direct;
 mod engine;
+mod health;
 mod input;
 mod media;
 mod prefs;

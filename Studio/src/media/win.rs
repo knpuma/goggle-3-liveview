@@ -195,11 +195,103 @@ impl Attr {
         }
     }
 }
+#[path = "win_gpu.rs"]
+mod gpu;
+
+static ENCODERS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+static LAST_ENCODER: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+pub fn encoder_status() -> String {
+    let Ok(mut names) = ENCODERS.lock().map(|list| list.clone()) else {
+        return String::new();
+    };
+    if names.is_empty() {
+        return LAST_ENCODER.lock().map(|s| s.clone()).unwrap_or_default();
+    }
+    names.sort();
+    names.dedup();
+    names.join(" / ")
+}
+
+struct Label(String);
+impl Label {
+    fn new(name: String) -> Self {
+        if let Ok(mut active) = ENCODERS.lock() {
+            active.push(name.clone());
+        }
+        Self(name)
+    }
+    fn cpu_input(&mut self) {
+        if self.0.ends_with(" · CPU") {
+            return;
+        }
+        if let Ok(mut active) = ENCODERS.lock() {
+            if let Some(item) = active.iter_mut().find(|s| **s == self.0) {
+                self.0.push_str(" · CPU");
+                item.clone_from(&self.0);
+            }
+        }
+    }
+}
+impl Drop for Label {
+    fn drop(&mut self) {
+        if let Ok(mut active) = ENCODERS.lock() {
+            if let Some(i) = active.iter().position(|s| s == &self.0) {
+                active.swap_remove(i);
+            }
+        }
+        if let Ok(mut last) = LAST_ENCODER.lock() {
+            last.clone_from(&self.0);
+        }
+    }
+}
+
+// Use a direct write-only lock on pooled NV12 surfaces. A normal
+// IMFMediaBuffer lock may stage the entire image twice to hide row padding.
+fn fill_pooled(sample: &Com, video: &Video<'_>) -> Res<()> {
+    let buf = gpu::buffer(sample)?;
+    let surface = buf.query(BUFFER_2D)?;
+    let mut first = null_mut();
+    let mut base = null_mut();
+    let mut pitch = 0i32;
+    let mut len = 0u32;
+    unsafe {
+        check(
+            call!(surface.0,10,2=>u32,&mut first=>*mut *mut u8,&mut pitch=>*mut i32,&mut base=>*mut *mut u8,&mut len=>*mut u32),
+        )?;
+        let _unlock = Unlock(&surface);
+        if base.is_null()
+            || base != first
+            || pitch < W as i32
+            || pitch as usize * (H + H / 2) != len as usize
+        {
+            return Err("Unexpected pooled NV12 plane layout".into());
+        }
+        let pixels = std::slice::from_raw_parts_mut(first, len as usize);
+        let pitch = pitch as usize;
+        let (y, uv) = pixels.split_at_mut(pitch * H);
+        nv12::write(video.borrowed(), y, pitch, uv, pitch);
+    }
+    unsafe { check(call!(buf.0,6,nv12::SIZE as u32=>u32)) }
+}
+
+impl<'a> Video<'a> {
+    fn borrowed(&self) -> Video<'a> {
+        match self {
+            Video::Single(bytes) => Video::Single(bytes),
+            Video::Grid(frames) => Video::Grid(frames),
+        }
+    }
+}
+
 pub struct Writer {
     sink: Com,
     stream: u32,
     duration: i64,
     pending: Option<(Com, i64)>,
+    gpu: Option<gpu::Gpu>,
+    system: Option<gpu::Pool>,
+    label: Label,
     // COM and MF shutdown must be the last operation on the writer thread.
     _runtime: Runtime,
 }
@@ -210,33 +302,76 @@ impl Writer {
         if url[..url.len() - 1].contains(&0) {
             return Err("Invalid MP4 path".into());
         }
-        let configure = |hw: u32| -> Res<(Com, u32)> {
+        let codec = if hevc { HEVC } else { H264 };
+        let configure = |adapter: Option<&gpu::Adapter>, hw: u32| -> Res<_> {
             let options = Attr::new()?;
             options.set(ENABLE_HARDWARE_TRANSFORMS, hw)?;
+            let input = Attr::stream(NV12_FORMAT, fps)?;
+            input.set(DEFAULT_STRIDE, W as _)?;
+            let gpu = adapter
+                .map(|a| gpu::Gpu::new(a, &input, &options, fps))
+                .transpose()?;
             let sink = Com::new(|p| unsafe {
                 MFCreateSinkWriterFromURL(url.as_ptr(), NIL, options.ptr(), p)
             })?;
-            let output = Attr::stream(if hevc { HEVC } else { H264 }, fps)?;
+            let output = Attr::stream(codec, fps)?;
             output.set(AVERAGE_BITRATE, bitrate)?;
             output.set(VIDEO_PROFILE, if hevc { 1 } else { 100 })?;
-            let input = Attr::stream(NV12_FORMAT, fps)?;
-            input.set(DEFAULT_STRIDE, W as _)?;
             let mut stream = 0u32;
             unsafe {
                 check(call!(sink.0,3,output.ptr()=>Ptr,&mut stream=>*mut u32))?;
                 check(call!(sink.0,4,stream=>u32,input.ptr()=>Ptr,NIL=>Ptr))?;
+            }
+            let encoder = gpu::identify(&sink, stream, adapter);
+            if adapter.is_some() && !encoder.as_ref().is_some_and(|e| e.aware) {
+                return Err("Encoder does not accept D3D11 textures".into());
+            }
+            unsafe {
                 check(call!(sink.0, 5))?;
             }
-            Ok((sink, stream))
+            let mode = if hw == 0 {
+                "CPU"
+            } else if encoder.as_ref().is_some_and(|e| e.hardware) {
+                "HW"
+            } else {
+                "Auto"
+            };
+            let name = encoder
+                .as_ref()
+                .map(|e| e.name.as_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| adapter.map_or("Media Foundation", |a| a.vendor));
+            let label = Label::new(format!(
+                "{} · {} · {}{}",
+                name,
+                if hevc { "HEVC" } else { "H.264" },
+                mode,
+                if gpu.is_some() { " · D3D11" } else { "" }
+            ));
+            let system = if gpu.is_none() {
+                gpu::Pool::system(&input)
+            } else {
+                None
+            };
+            Ok((sink, stream, gpu, system, label))
         };
         // MF creates/truncates the output for each fresh writer. A saturated
-        // hardware encoder may fall back to the same codec in software.
-        let (sink, stream) = configure(1).or_else(|_| configure(0))?;
+        // encoder can fall back to another adapter or to system-memory samples.
+        let (sink, stream, gpu, system, label) = match gpu::adapters(codec)
+            .iter()
+            .find_map(|a| configure(Some(a), 1).ok())
+        {
+            Some(writer) => writer,
+            None => configure(None, 1).or_else(|_| configure(None, 0))?,
+        };
         Ok(Self {
             sink,
             stream,
             duration: 10_000_000 / i64::from(fps),
             pending: None,
+            gpu,
+            system,
+            label,
             _runtime: runtime,
         })
     }
@@ -252,9 +387,15 @@ impl Writer {
             check(call!(self.sink.0,6,self.stream=>u32,sample.0=>Ptr))
         }
     }
-    pub(super) fn push(&mut self, video: Video<'_>, ms: i64) -> Res<()> {
-        self.submit(Some(ms * 10_000))?;
-        const N: usize = W * H * 3 / 2;
+    fn system_sample(&mut self, video: &Video<'_>) -> Res<Com> {
+        const N: usize = nv12::SIZE;
+        if let Some(sample) = self.system.as_ref().and_then(|pool| pool.next().ok()) {
+            if fill_pooled(&sample, video).is_ok() {
+                return Ok(sample);
+            }
+            // Some MF implementations expose only contiguous memory.
+            self.system = None;
+        }
         unsafe {
             let buf = Com::new(|p| MFCreateMemoryBuffer(N as u32, p))?;
             let mut data = null_mut();
@@ -267,15 +408,34 @@ impl Writer {
                 }
                 let out = std::slice::from_raw_parts_mut(data, N);
                 let (y, uv) = out.split_at_mut(W * H);
-                nv12::write(video, y, W, uv, W);
+                nv12::write(video.borrowed(), y, W, uv, W);
             }
             check(call!(buf.0,6,N as u32=>u32))?;
             let sample = Com::new(|p| MFCreateSample(p))?;
             check(call!(sample.0,42,buf.0=>Ptr))?;
-            check(call!(sample.0,36,ms*10_000=>i64))?;
-            self.pending = Some((sample, ms * 10_000));
-            Ok(())
+            Ok(sample)
         }
+    }
+    pub(super) fn push(&mut self, video: Video<'_>, ms: i64) -> Res<()> {
+        self.submit(Some(ms * 10_000))?;
+        let sample = if let Some((sample, full_gpu)) =
+            self.gpu.as_mut().and_then(|g| g.encode(&video).ok())
+        {
+            if !full_gpu {
+                self.label.cpu_input();
+            }
+            sample
+        } else {
+            if self.gpu.is_some() {
+                self.label.cpu_input();
+            }
+            self.system_sample(&video)?
+        };
+        unsafe {
+            check(call!(sample.0,36,ms*10_000=>i64))?;
+        }
+        self.pending = Some((sample, ms * 10_000));
+        Ok(())
     }
     pub fn finish(mut self) -> Res<()> {
         self.submit(None)?;

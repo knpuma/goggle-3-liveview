@@ -1,6 +1,6 @@
 //! One producer per input. The preview and recorders share immutable frames.
 //! No consumer can build an unbounded queue or block a USB read.
-use crate::{input, media, replay::Replay};
+use crate::{direct, input, media, replay::Replay};
 use serde::{Deserialize, Serialize};
 use std::{
     io::{Read, Write},
@@ -60,7 +60,16 @@ pub fn decoder() -> Res<Command> {
     let path = if path.exists() {
         path
     } else {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../third_party/ffmpeg/ffmpeg")
+        let asset = if cfg!(all(windows, target_arch = "aarch64")) {
+            "../Windows/third_party/ffmpeg-arm64/ffmpeg.exe"
+        } else if cfg!(windows) {
+            "../Windows/third_party/ffmpeg-x64/ffmpeg.exe"
+        } else if cfg!(target_arch = "x86_64") {
+            "../third_party/ffmpeg/ffmpeg-intel"
+        } else {
+            "../third_party/ffmpeg/ffmpeg"
+        };
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(asset)
     };
     let mut c = Command::new(path);
     quiet(&mut c).args(["-hide_banner", "-loglevel", "error"]);
@@ -72,6 +81,7 @@ pub struct Profile {
     pub hardware: bool,
     pub low: bool,
     pub replay: bool,
+    pub direct: bool,
     pub auto: bool,
     pub hevc: bool,
     pub quality: usize,
@@ -83,6 +93,7 @@ impl Default for Profile {
             hardware: true,
             low: false,
             replay: false,
+            direct: false,
             auto: false,
             hevc: false,
             quality: 1,
@@ -159,8 +170,12 @@ pub struct Feed {
     pub count: AtomicU64,
     pub cuts: AtomicU64,
     pub replay: Mutex<Replay>,
+    pub(crate) direct: direct::Tap,
 }
 impl Feed {
+    pub fn direct_status(&self) -> Option<bool> {
+        self.direct.status()
+    }
     pub fn frame(&self) -> Option<Arc<Frame>> {
         self.preview
             .lock()
@@ -216,6 +231,7 @@ impl Feed {
         self.spare.lock().unwrap().take()
     }
     pub fn clear(&self) {
+        self.direct.disconnect();
         *self.preview.lock().unwrap() = Preview::default();
         self.spare.lock().unwrap().take();
         *self.replay.lock().unwrap() = Replay::default();
@@ -256,10 +272,14 @@ impl Drop for Work {
 struct Link {
     pipe: std::process::ChildStdin,
     replay: Option<Arc<Feed>>,
+    direct: Option<Arc<Feed>>,
 }
 impl Write for Link {
     fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
         let n = self.pipe.write(b)?;
+        if let Some(source) = &self.direct {
+            source.direct.push(&b[..n]);
+        }
         if let Some(source) = &self.replay {
             source.replay.lock().unwrap().append(&b[..n])
         }
@@ -273,6 +293,11 @@ pub fn connect(id: String, f: Arc<Feed>, p: Profile) -> Work {
     f.clear();
     f.count.store(0, Relaxed);
     f.cuts.store(0, Relaxed);
+    let compressed = id.starts_with("dji:")
+        || (cfg!(any(test, feature = "ui-check")) && id.starts_with("demo:"));
+    if compressed {
+        f.direct.connect();
+    }
     Work::start(move |stop| {
         if id.starts_with("uvc:") {
             return media::capture(&id, move |buf| f.publish(buf), stop);
@@ -328,18 +353,24 @@ pub fn connect(id: String, f: Arc<Feed>, p: Profile) -> Work {
             .stdout(Stdio::piped())
             .spawn()
             .map_err(err)?;
+        let _resource = crate::health::child(proc.id());
         let link = Link {
             pipe: proc.stdin.take().unwrap(),
             replay: (p.replay && id.starts_with("dji:")).then(|| f.clone()),
+            direct: compressed.then(|| f.clone()),
         };
         let mut out = proc.stdout.take().unwrap();
         let flag = stop.clone();
         let writer = thread::spawn(move || {
             #[cfg(any(test, feature = "ui-check"))]
             if let Some(path) = id.strip_prefix("demo:") {
-                return std::io::copy(&mut std::fs::File::open(path).map_err(err)?, &mut { link })
-                    .map(|_| ())
-                    .map_err(err);
+                let mut link = link;
+                std::io::copy(&mut std::fs::File::open(path).map_err(err)?, &mut link)
+                    .map_err(err)?;
+                if let Some(source) = &link.direct {
+                    source.direct.eof();
+                }
+                return Ok(());
             }
             input::stream(&id, link, flag)
         });
@@ -448,6 +479,13 @@ impl Drop for Sampler {
 // and ten decoded NV12 frames occupy less than four BGRA frames.
 const RECORD_DEPTH: usize = 10;
 pub fn record(feeds: Vec<Arc<Feed>>, p: Profile, name: String, skipped: Arc<AtomicU64>) -> Work {
+    if p.direct
+        && !p.hevc
+        && feeds.len() == 1
+        && let Some(w) = direct::record(&feeds[0], &name, p.minutes)
+    {
+        return w;
+    }
     let single = if feeds.len() == 1 {
         let (sender, receiver) = std::sync::mpsc::sync_channel(RECORD_DEPTH);
         *feeds[0].writer.lock().unwrap() = Some(sender);

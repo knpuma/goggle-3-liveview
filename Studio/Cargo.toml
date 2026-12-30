@@ -1,6 +1,6 @@
 [package]
 name = "fpv-studio"
-version = "0.8.2"
+version = "0.8.3"
 license = "AGPL-3.0-only"
 edition = "2024"
 publish = false

@@ -17,6 +17,8 @@ mod platform;
 #[path = "media/win.rs"]
 mod platform;
 
+pub use platform::encoder_status;
+
 const W: usize = 1920;
 const H: usize = 1080;
 const BYTES: usize = W * H * 4;
