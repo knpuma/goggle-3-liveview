@@ -11,6 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(not(windows))]
 pub(super) fn helper() -> Option<PathBuf> {
     let root = std::env::current_exe()
         .ok()?
@@ -18,6 +19,29 @@ pub(super) fn helper() -> Option<PathBuf> {
         .parent()?
         .join("Helpers/DJI Goggles 3 SimView.app");
     root.is_dir().then_some(root)
+}
+
+#[cfg(windows)]
+pub(super) fn adb_path() -> Option<PathBuf> {
+    // Restrict lookup to the application and explicit SDK locations.
+    // Avoid executable lookup in the working directory or a shell.
+    let app = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    let roots = [
+        Some(app),
+        std::env::var_os("ANDROID_HOME").map(PathBuf::from),
+        std::env::var_os("ANDROID_SDK_ROOT").map(PathBuf::from),
+        std::env::var_os("LOCALAPPDATA").map(|v| PathBuf::from(v).join("Android/Sdk")),
+    ];
+    roots
+        .into_iter()
+        .flatten()
+        .filter(|root| root.is_absolute())
+        .map(|root| root.join("platform-tools/adb.exe"))
+        .find(|exe| {
+            exe.is_file()
+                && exe.with_file_name("AdbWinApi.dll").is_file()
+                && exe.with_file_name("AdbWinUsbApi.dll").is_file()
+        })
 }
 
 fn goggles(text: &str) -> Option<&str> {
@@ -44,7 +68,7 @@ fn goggles(text: &str) -> Option<&str> {
 }
 // All bridge calls, including cleanup during app shutdown, have deadlines.
 fn adb(adb: &std::path::Path, args: &[&str]) -> Option<String> {
-    let mut child = Command::new(adb)
+    let mut child = crate::engine::quiet(&mut Command::new(adb))
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -77,6 +101,9 @@ struct Forward {
 }
 impl Forward {
     fn new() -> Option<Self> {
+        #[cfg(windows)]
+        let path = adb_path()?;
+        #[cfg(not(windows))]
         let path = helper()?.join("Contents/Resources/PlatformTools/adb");
         let list = adb(&path, &["devices", "-l"])?;
         let serial = goggles(&list)?.to_owned();
@@ -258,7 +285,7 @@ mod tests {
 #[test]
 fn pattern_to_eyepiece() {
     use super::codec;
-    // Exercise the real VideoToolbox encoder and framing against a bounded test peer.
+    // Exercise the native encoder and framing against a bounded test peer.
     let server = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let port = server.local_addr().unwrap().port();
     let peer = thread::spawn(move || {

@@ -1,0 +1,77 @@
+name: FPV Studio · SimView Windows ARM64 checks
+on:
+  push:
+    branches: [codex/studio-sim-086-checkarm]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-sim-086-windows-arm64-mf
+  cancel-in-progress: true
+
+jobs:
+  native-tests:
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    env:
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Studio
+            Native
+            assets
+            Windows/scripts
+            Windows/third_party/ffmpeg-arm64
+
+      - name: Prepare Windows resources and isolated test output
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors
+          Get-CimInstance Win32_VideoController | Select-Object Name
+          rustc -vV
+          cargo --version
+          $bin = 'C:\Program Files\LLVM\bin'
+          $env:PATH = "$bin;$env:PATH"
+          rustup target add aarch64-pc-windows-msvc
+          $compiler = (Get-Command llvm-rc.exe).Source
+          $windres = Join-Path $env:RUNNER_TEMP 'aarch64-w64-mingw32-windres.exe'
+          Copy-Item -LiteralPath $compiler -Destination $windres
+          & $windres --version
+          if ($LASTEXITCODE) { throw 'Windows resource compiler unavailable' }
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "WINDRES=$windres" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $scratch = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'studio-video-test')
+          "FPV_TEST_DIR=$($scratch.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Check Media Foundation on the disposable runner
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $libraries = 'mf.dll', 'mfplat.dll', 'mfreadwrite.dll'
+          if ($libraries | Where-Object { -not (Test-Path "$env:SystemRoot\System32\$_") }) {
+            $result = Install-WindowsFeature -Name Server-Media-Foundation
+            if (-not $result.Success) { throw 'Cannot enable Media Foundation' }
+          }
+          foreach ($library in $libraries) {
+            if (-not (Test-Path "$env:SystemRoot\System32\$library")) { throw "Missing $library" }
+          }
+
+      - name: Verify SimView, local playback, USB protocol and shared video engines
+        shell: pwsh
+        run: |
+          $env:FPV_SIM_TEST_WIRE = "$env:RUNNER_TEMP\simview.h264"
+          cargo test --locked --manifest-path Studio/Cargo.toml --target aarch64-pc-windows-msvc --config profile.test.package.fpv-studio.opt-level=3 -- --test-threads=1 --nocapture
+          if ($LASTEXITCODE) { throw 'Windows tests failed' }
+          if (!(Test-Path $env:FPV_SIM_TEST_WIRE)) { throw 'Missing test stream' }
+          $tool = Resolve-Path "Windows/third_party/ffmpeg-arm64/ffmpeg.exe"
+          $out = "$env:RUNNER_TEMP\decoded.yuv"
+          & $tool -nostdin -loglevel error -xerror -f h264 -i $env:FPV_SIM_TEST_WIRE -pix_fmt nv12 -fps_mode passthrough -f rawvideo $out
+          if ($LASTEXITCODE -or (Get-Item $out).Length -ne (60*1920*1080*3/2)) { throw 'Invalid video stream' }
+          Write-Host "SimView verified 60 decoded frames at 1920x1080"

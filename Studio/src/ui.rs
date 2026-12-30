@@ -204,7 +204,7 @@ struct Wifi {
 pub struct Studio {
     #[cfg(feature = "ui-check")]
     stage: usize,
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    #[cfg(any(windows, all(target_os = "macos", target_arch = "aarch64")))]
     sim: crate::sim::Sim,
     prefs: Prefs,
     mode: Mode,
@@ -323,7 +323,7 @@ impl Studio {
             last: Instant::now(),
             icons,
             art: artwork(ctx, include_bytes!("../../assets/Modes.png"), "Modes", 1600),
-            #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+            #[cfg(any(windows, all(target_os = "macos", target_arch = "aarch64")))]
             sim: Default::default(),
         }
     }
@@ -340,7 +340,7 @@ impl Studio {
         }
     }
     fn go(&mut self, m: Mode) {
-        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        #[cfg(any(windows, all(target_os = "macos", target_arch = "aarch64")))]
         if self.mode == Mode::Sim {
             self.sim.stop()
         }
@@ -699,15 +699,19 @@ impl Studio {
                 "SimView",
                 t(
                     es,
-                    "Envía la imagen del simulador del Mac a tus gafas DJI.",
-                    "Stream your Mac simulator to your DJI goggles.",
+                    "Envía el vídeo de tu simulador a las gafas DJI.",
+                    "Stream your simulator to your DJI goggles.",
                 ),
             ),
         ]
         .into_iter()
         .enumerate()
         {
-            let enabled = i != 2 || cfg!(all(target_os = "macos", target_arch = "aarch64"));
+            let enabled = i != 2
+                || cfg!(any(
+                    windows,
+                    all(target_os = "macos", target_arch = "aarch64")
+                ));
             let r = Rect::from_min_size(pos2(x, y + 47. + (h + 13.) * i as f32), vec2(w, h));
             let hit = ui.interact(
                 r,
@@ -772,7 +776,11 @@ impl Studio {
                 if enabled {
                     t(es, "Abrir", "Open")
                 } else {
-                    t(es, "Solo Mac · Apple Silicon", "Apple Silicon Mac only")
+                    t(
+                        es,
+                        "Requiere Apple Silicon",
+                        "Requires Apple Silicon on Mac",
+                    )
                 },
                 FontId::proportional(14.),
                 if enabled { BLACK } else { tint },
@@ -1641,13 +1649,13 @@ impl Studio {
         CentralPanel::default().show(ctx, |ui| match self.mode {
             Mode::Home => self.home(ui),
             Mode::Sim => {
-                #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+                #[cfg(any(windows, all(target_os = "macos", target_arch = "aarch64")))]
                 self.sim.ui(ui, es);
-                #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+                #[cfg(not(any(windows, all(target_os = "macos", target_arch = "aarch64"))))]
                 ui.label(t(
                     es,
                     "Solo Mac con Apple Silicon",
-                    "Apple Silicon Mac only",
+                    "Requires Apple Silicon on Mac",
                 ));
             }
             _ => {
@@ -1682,7 +1690,7 @@ impl eframe::App for Studio {
         self.check_view(ctx);
     }
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
-        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        #[cfg(any(windows, all(target_os = "macos", target_arch = "aarch64")))]
         self.sim.stop();
         for r in self.recordings.iter().flatten() {
             r.stop()
