@@ -188,6 +188,7 @@ mod tests {
             };
             sock.write_all(&bridge_frame(Message::Info(info)).unwrap())
                 .unwrap();
+            let mut video = vec![];
             let mut configured = false;
             let mut count = 0;
             loop {
@@ -213,7 +214,8 @@ mod tests {
                     }
                     Message::Video(v) => {
                         assert!(configured);
-                        assert_eq!(v.access_unit, vec![0, 0, 0, 1, 0x65, count]);
+                        assert_eq!(&v.access_unit[..5], &[0, 0, 1, 9, 240]);
+                        video.extend_from_slice(&v.access_unit);
                         let receipt = bridge_frame(Message::Frame(wire::Frame {
                             pts_us: v.pts_us,
                             received_us: 1000,
@@ -229,14 +231,36 @@ mod tests {
                 }
             }
             assert_eq!(count, 60);
+            if let Some(path) = std::env::var_os("FPV_SIM_TEST_WIRE_V4") {
+                std::fs::write(path, video).unwrap();
+            }
         });
         let stats = Arc::new(Mutex::new(Stats::default()));
         let mut session = Display::start(options, stats.clone(), &AtomicBool::new(false)).unwrap();
-        for n in 0..60 {
-            session.frame(&[0, 0, 0, 1, 0x65, n], true).unwrap();
-            thread::sleep(Duration::from_millis(1));
+        use crate::sim::codec;
+        let mut encoder = codec::Encoder::new(100, 40_000_000).unwrap();
+        let mut raw = vec![];
+        let mut data = vec![];
+        let mut sent = 0;
+        let mut next = 0;
+        let deadline = Instant::now() + Duration::from_secs(8);
+        while sent < 60 && Instant::now() < deadline {
+            let frame = codec::Surface::pattern(next).unwrap();
+            if encoder.submit(&frame, 10000 * next as i64).unwrap() {
+                next += 1;
+            }
+            while let Some(sample) = encoder.next().unwrap() {
+                let key = codec::unit(&sample, &mut raw, &mut data).unwrap();
+                session.frame(&data, key).unwrap();
+                sent += 1;
+                if sent == 60 {
+                    break;
+                }
+            }
             session.poll().unwrap();
+            thread::sleep(Duration::from_millis(4));
         }
+        assert_eq!(sent, 60);
         for _ in 0..200 {
             session.poll().unwrap();
             if stats.lock().unwrap().received == 60 {

@@ -67,6 +67,7 @@ jobs:
         shell: pwsh
         run: |
           $env:FPV_SIM_TEST_WIRE = "$env:RUNNER_TEMP\simview.h264"
+          $env:FPV_SIM_TEST_WIRE_V4 = "$env:RUNNER_TEMP\simview-v4.h264"
           cargo test --locked --manifest-path Studio/Cargo.toml --target aarch64-pc-windows-msvc --config profile.test.package.fpv-studio.opt-level=3 -- --test-threads=1 --nocapture
           if ($LASTEXITCODE) { throw 'Windows tests failed' }
           if (!(Test-Path $env:FPV_SIM_TEST_WIRE)) { throw 'Missing test stream' }
@@ -75,3 +76,7 @@ jobs:
           & $tool -nostdin -loglevel error -xerror -f h264 -i $env:FPV_SIM_TEST_WIRE -pix_fmt nv12 -fps_mode passthrough -f rawvideo $out
           if ($LASTEXITCODE -or (Get-Item $out).Length -ne (60*1920*1080*3/2)) { throw 'Invalid video stream' }
           Write-Host "SimView verified 60 decoded frames at 1920x1080"
+          $out4 = "$env:RUNNER_TEMP\v4.yuv"
+          & $tool -nostdin -loglevel error -xerror -f h264 -i $env:FPV_SIM_TEST_WIRE_V4 -pix_fmt nv12 -fps_mode passthrough -f rawvideo $out4
+          if ($LASTEXITCODE -or (Get-Item $out4).Length -ne (60*1920*1080*3/2)) { throw 'Invalid v4 video stream' }
+          Write-Host "SimView verified 60 decoded frames at 1920x1080 over Eyepiece v4"

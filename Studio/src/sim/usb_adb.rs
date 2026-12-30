@@ -288,7 +288,7 @@ mod tests {
         let mut info = [0u8; 20];
         info[..9].copy_from_slice(&[69, 80, 0x85, 0, 12, 0, 0, 0, 1]);
         let mut report = [0; 48];
-        report[..8].copy_from_slice(&[69, 80, 0x84, 0, 40, 0, 0, 0, 0]);
+        report[..8].copy_from_slice(&[69, 80, 0x84, 0, 40, 0, 0, 0]);
         report[24..32].copy_from_slice(&2000u64.to_le_bytes());
         let incoming = [
             pkt(
