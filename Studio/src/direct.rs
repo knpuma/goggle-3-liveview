@@ -221,7 +221,10 @@ impl Tap {
 }
 
 pub(crate) fn record(feed: &Arc<Feed>, name: &str, minutes: u32) -> Option<Work> {
-    let (sender, rx) = mpsc::sync_channel(64);
+    // A decoder can read the entire probe window at startup. At low bitrates
+    // this may contain hundreds of tiny frames, especially on Windows.
+    // The byte budget above is still enforced independently per recording.
+    let (sender, rx) = mpsc::sync_channel(512);
     let session = Arc::new(Session::default());
     {
         let mut tap = feed.direct.0.lock().unwrap();
