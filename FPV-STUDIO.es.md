@@ -1,4 +1,4 @@
-# FPV Studio 0.8.0 para Mac y Windows
+# FPV Studio 0.8.1 para Mac y Windows
 
 ![Selector de FPV Studio](docs/assets/studio-080-home-es.webp)
 
@@ -6,9 +6,9 @@ Cierra los visores anteriores y descarga el paquete que corresponda a tu equipo.
 
 | Equipo | Archivo en GitHub | Modos |
 | --- | --- | --- |
-| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
+| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
 
 **En Mac**, abre el DMG y arrastra FPV Studio a Aplicaciones. Se conserva el identificador de Goggle 3 LiveView. Por el cambio de nombre, Finder puede conservar también el visor anterior. Abre FPV Studio en adelante.
 

@@ -81,11 +81,51 @@ enum Pane {
     Timing,
     Wifi,
 }
+// Update the same texture storage while the feed dimensions stay fixed. A
+// second viewport may still own the previous upload until paint completes.
+fn preview(
+    staging: &mut Option<Arc<ColorImage>>,
+    data: &[u8],
+    size: [usize; 2],
+    step: usize,
+) -> Arc<ColorImage> {
+    let empty = || {
+        Arc::new(ColorImage {
+            size,
+            pixels: Vec::new(),
+        })
+    };
+    let img = staging.get_or_insert_with(empty);
+    if Arc::get_mut(img).is_none() {
+        *img = empty();
+    }
+    let pixels = Arc::get_mut(img).unwrap();
+    pixels.size = size;
+    pixels.pixels.clear();
+    pixels.pixels.reserve(size[0] * size[1]);
+    if data.len() == media::nv12::SIZE {
+        let add = |[r, g, b]: [u8; 3]| pixels.pixels.push(Color32::from_rgb(r, g, b));
+        if step == 2 {
+            media::nv12::visit::<2>(data, add)
+        } else {
+            media::nv12::visit::<1>(data, add)
+        }
+        return img.clone();
+    }
+    for row in data.chunks_exact(7680).step_by(step) {
+        pixels.pixels.extend(
+            row.chunks_exact(step * 4)
+                .map(|p| Color32::from_rgb(p[2], p[1], p[0])),
+        );
+    }
+    img.clone()
+}
 #[derive(Default)]
 struct Channel {
     source: Arc<Feed>,
     input: Option<Work>,
     texture: Option<TextureHandle>,
+    staging: Option<Arc<ColorImage>>,
     shown: u64,
     skip: u64,
     auto: bool,
@@ -102,6 +142,7 @@ impl Channel {
         }
         let Some(f) = self.source.frame() else {
             self.texture = None;
+            self.staging = None;
             if self.input.is_some() {
                 self.lost.get_or_insert(Instant::now());
             } else {
@@ -117,18 +158,14 @@ impl Channel {
         self.skip += f.number.saturating_sub(self.shown + 1);
         self.shown = f.number;
         let step = if full { 1 } else { 2 };
-        let mut pixels = Vec::with_capacity(size[0] * size[1]);
-        for row in f.pixels.chunks_exact(7680).step_by(step) {
-            pixels.extend(
-                row.chunks_exact(step * 4)
-                    .map(|p| Color32::from_rgb(p[2], p[1], p[0])),
-            )
-        }
-        let img = ColorImage { size, pixels };
-        if let Some(tex) = self.texture.as_mut() {
-            tex.set(img, TextureOptions::LINEAR)
-        } else {
-            self.texture = Some(ctx.load_texture(format!("Feed-{i}"), img, TextureOptions::LINEAR))
+        let img = preview(&mut self.staging, &f.pixels, size, step);
+        match &mut self.texture {
+            Some(tex) if tex.size() == size => tex.set_partial([0, 0], img, TextureOptions::LINEAR),
+            Some(tex) => tex.set(img, TextureOptions::LINEAR),
+            None => {
+                self.texture =
+                    Some(ctx.load_texture(format!("Feed-{i}"), img, TextureOptions::LINEAR))
+            }
         }
     }
 }
@@ -451,7 +488,8 @@ impl Studio {
             {
                 s.refresh(ctx, i, second, full)
             } else {
-                s.texture = None
+                s.texture = None;
+                s.staging = None;
             }
             if s.auto && s.source.frame().is_some() {
                 s.auto = false;
@@ -1790,5 +1828,29 @@ impl Studio {
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(UserData::new(self.stage)))
         }
         ctx.request_repaint_after(Duration::from_millis(100));
+    }
+}
+
+#[cfg(test)]
+mod video_tests {
+    use super::*;
+    #[test]
+    fn staging_is_reused_and_pending_uploads_stay_immutable() {
+        let mut pixels = vec![128; media::nv12::SIZE];
+        pixels[..1920 * 1080].fill(16);
+        let mut slot = None;
+        let first = preview(&mut slot, &pixels, [960, 540], 2);
+        assert_eq!(first.pixels.len(), 960 * 540);
+        assert_eq!(first.pixels[0], Color32::BLACK);
+        pixels[..1920 * 1080].fill(235);
+        let next = preview(&mut slot, &pixels, [960, 540], 2);
+        assert_eq!(next.pixels[0], Color32::WHITE);
+        assert_eq!(first.pixels[0], Color32::BLACK);
+        let ptr = next.pixels.as_ptr();
+        drop(next);
+        let last = preview(&mut slot, &pixels, [960, 540], 2);
+        assert_eq!(ptr, last.pixels.as_ptr());
+        let big = preview(&mut slot, &pixels, [1920, 1080], 1);
+        assert_eq!(big.pixels.len(), 1920 * 1080);
     }
 }

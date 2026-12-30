@@ -1,4 +1,4 @@
-# FPV Studio 0.8.0
+# FPV Studio 0.8.1
 
 Switch apps through **Home**. Before opening SimView, disconnect video feeds, wait for the recordings to finish saving and close the output and timing windows.
 

@@ -153,6 +153,7 @@ fn pattern(phase: usize) -> Arc<Frame> {
         p.copy_from_slice(&[(x + y * 2) as u8, (x ^ y) as u8, (x / 3 + y) as u8, 255]);
     }
     Arc::new(Frame {
+        spare: Default::default(),
         pixels,
         number: phase as u64,
         at: Instant::now(),
@@ -172,22 +173,22 @@ fn measure(profile: Profile, tmp: &Scratch) -> Res<([u64; STREAMS], f64)> {
             queues.push(tx);
             let startup = ready.clone();
             jobs.push(scope.spawn(move || -> Res<u64> {
-                let mut writer = Recorder::new(&path, profile.hevc, profile.bitrate(), FPS as u32)?;
-                let mut canvas = if index == 4 {
-                    vec![0; SIZE]
-                } else {
-                    Vec::new()
-                };
+                let mut writer = Recorder::new(
+                    &path,
+                    profile.hevc,
+                    profile.bitrate(),
+                    FPS as u32,
+                    index != 4,
+                )?;
                 startup.send(()).map_err(engine::err)?;
                 drop(startup);
                 for (tick, frames) in rx {
-                    let pixels = if index == 4 {
-                        engine::mosaic(&frames, &mut canvas);
-                        &canvas
+                    let pts = tick * 1000 / FPS;
+                    if index == 4 {
+                        writer.push_grid(&frames, pts)?;
                     } else {
-                        &frames[index].as_ref().unwrap().pixels
-                    };
-                    writer.push(pixels, tick * 1000 / FPS)?;
+                        writer.push(&frames[index].as_ref().unwrap().pixels, pts)?;
+                    }
                 }
                 writer.finish()?;
                 samples(&path).map_err(engine::err)

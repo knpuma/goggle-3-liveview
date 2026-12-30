@@ -1,4 +1,4 @@
-# FPV Studio 0.8.0
+# FPV Studio 0.8.1
 
 **Inicio** permite cambiar de aplicación. Antes de abrir SimView, detén las entradas de vídeo, espera a que se guarden las grabaciones y cierra las ventanas de salida y tiempos.
 

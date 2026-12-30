@@ -36,7 +36,8 @@ fn property(service: u32, key: &CStr) -> Option<i64> {
             return None;
         }
         let mut v = 0i64;
-        let ok = CFGetTypeID(p) == CFNumberGetTypeID() && CFNumberGetValue(p, 4, (&raw mut v).cast()) != 0;
+        let ok = CFGetTypeID(p) == CFNumberGetTypeID()
+            && CFNumberGetValue(p, 4, (&raw mut v).cast()) != 0;
         CFRelease(p);
         ok.then_some(v)
     }

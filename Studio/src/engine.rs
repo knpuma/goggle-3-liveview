@@ -1,6 +1,6 @@
 //! One producer per input. The preview and recorders share immutable frames.
 //! No consumer can build an unbounded queue or block a USB read.
-use crate::{input, media, replay::Replay, tiles};
+use crate::{input, media, replay::Replay};
 use serde::{Deserialize, Serialize};
 use std::{
     io::{Read, Write},
@@ -95,13 +95,29 @@ impl Profile {
         (if self.hevc { 4 } else { 6 }) * 1_000_000 << self.quality.min(2)
     }
 }
+// One spare buffer per feed, returned by the last reader even if a recorder
+// outlives the display. Weak references prevent retention after disconnect.
+type Spare = Mutex<Option<Vec<u8>>>;
 pub struct Frame {
+    pub(crate) spare: std::sync::Weak<Spare>,
     pub pixels: Vec<u8>,
     pub number: u64,
     pub at: Instant,
 }
+impl Drop for Frame {
+    fn drop(&mut self) {
+        if let Some(spare) = self.spare.upgrade() {
+            if let Ok(mut slot) = spare.try_lock() {
+                if slot.is_none() {
+                    *slot = Some(std::mem::take(&mut self.pixels));
+                }
+            }
+        }
+    }
+}
 #[derive(Default)]
 pub struct Feed {
+    spare: Arc<Spare>,
     writer: Mutex<Option<std::sync::mpsc::SyncSender<Arc<Frame>>>>,
     latest: Mutex<Option<Arc<Frame>>>,
     pub count: AtomicU64,
@@ -117,12 +133,17 @@ impl Feed {
             .filter(|f| f.at.elapsed() < Duration::from_secs(2))
     }
     fn publish(&self, pixels: Vec<u8>) -> Option<Vec<u8>> {
-        if pixels.len() != SIZE {
+        if pixels.len() != SIZE && pixels.len() != media::nv12::SIZE {
             return None;
         }
         let at = Instant::now();
         let number = self.count.fetch_add(1, Relaxed) + 1;
-        let frame = Arc::new(Frame { pixels, number, at });
+        let frame = Arc::new(Frame {
+            pixels,
+            number,
+            at,
+            spare: Arc::downgrade(&self.spare),
+        });
         if let Some(tx) = self.writer.lock().unwrap().as_ref() {
             let _ = tx.try_send(frame.clone());
         }
@@ -130,10 +151,12 @@ impl Feed {
         if at.duration_since(old.at) > Duration::from_millis(500) {
             self.cuts.fetch_add(1, Relaxed);
         }
-        Arc::try_unwrap(old).ok().map(|f| f.pixels)
+        drop(old);
+        self.spare.lock().unwrap().take()
     }
     pub fn clear(&self) {
         *self.latest.lock().unwrap() = None;
+        self.spare.lock().unwrap().take();
         *self.replay.lock().unwrap() = Replay::default();
     }
 }
@@ -199,6 +222,9 @@ pub fn connect(id: String, f: Arc<Feed>, p: Profile) -> Work {
             "1",
             "-hwaccel",
             if p.hardware { "auto" } else { "none" },
+            // Default untagged HD sources to BT.709 before the scale filter.
+            "-colorspace",
+            "bt709",
             "-flags2",
             "+showall",
             "-threads",
@@ -223,9 +249,9 @@ pub fn connect(id: String, f: Arc<Feed>, p: Profile) -> Work {
                 "pipe:0",
                 "-an",
                 "-pix_fmt",
-                "bgra",
+                "nv12",
                 "-vf",
-                "scale=1920:1080",
+                "scale=1920:1080:out_color_matrix=bt709:out_range=tv",
                 "-fps_mode",
                 "passthrough",
                 "-threads",
@@ -255,9 +281,12 @@ pub fn connect(id: String, f: Arc<Feed>, p: Profile) -> Work {
         });
         let flag = stop.clone();
         let reader = thread::spawn(move || {
-            let mut pixels = vec![0; SIZE];
+            let mut pixels = vec![0; media::nv12::SIZE];
             while !flag.load(Acquire) && out.read_exact(&mut pixels).is_ok() {
-                pixels = f.publish(pixels).unwrap_or_else(|| vec![0; SIZE]);
+                pixels = f
+                    .publish(pixels)
+                    .filter(|v| v.len() == media::nv12::SIZE)
+                    .unwrap_or_else(|| vec![0; media::nv12::SIZE]);
             }
         });
         while !stop.load(Acquire) && !reader.is_finished() {
@@ -280,32 +309,12 @@ pub fn connect(id: String, f: Arc<Feed>, p: Profile) -> Work {
         Ok(())
     })
 }
-pub fn mosaic(frames: &[Option<Arc<Frame>>], canvas: &mut [u8]) {
-    assert_eq!(canvas.len(), SIZE);
-    for i in 0..4 {
-        if let Some(Some(f)) = frames.get(i) {
-            // Distinct immutable input and exclusive output of known dimensions.
-            unsafe {
-                tiles::fpv_tile(
-                    f.pixels.as_ptr(),
-                    f.pixels.len(),
-                    canvas.as_mut_ptr(),
-                    canvas.len(),
-                    7680,
-                    i as u32,
-                    1,
-                );
-            }
-        } else {
-            for row in canvas.chunks_exact_mut(7680).skip(i / 2 * 540).take(540) {
-                row[i % 2 * 3840..i % 2 * 3840 + 3840].fill(0)
-            }
-        }
-    }
-}
+// Preserve the ten-frame burst allowance. The queue holds only references,
+// and ten decoded NV12 frames occupy less than four BGRA frames.
+const RECORD_DEPTH: usize = 10;
 pub fn record(feeds: Vec<Arc<Feed>>, p: Profile, name: String, skipped: Arc<AtomicU64>) -> Work {
     let single = if feeds.len() == 1 {
-        let (sender, receiver) = std::sync::mpsc::sync_channel(10);
+        let (sender, receiver) = std::sync::mpsc::sync_channel(RECORD_DEPTH);
         *feeds[0].writer.lock().unwrap() = Some(sender);
         Some(receiver)
     } else {
@@ -322,11 +331,7 @@ pub fn record(feeds: Vec<Arc<Feed>>, p: Profile, name: String, skipped: Arc<Atom
         }
         let _subscription = Subscription(single.as_ref().map(|_| feeds[0].clone()));
         let mut encoder: Option<media::Recorder> = None;
-        let mut canvas = if feeds.len() > 1 {
-            vec![0; SIZE]
-        } else {
-            Vec::new()
-        };
+
         let mut last = [0u64; 4];
         let mut start = Instant::now();
         let mut tick = start;
@@ -346,15 +351,15 @@ pub fn record(feeds: Vec<Arc<Feed>>, p: Profile, name: String, skipped: Arc<Atom
                 }
                 break;
             }
-            let frames: Vec<_> = if let Some(rx) = &single {
+            let frames: [Option<Arc<Frame>>; 4] = if let Some(rx) = &single {
                 let Ok(next) = rx.recv_timeout(Duration::from_millis(40)) else {
                     continue;
                 };
-                vec![Some(next)]
+                [Some(next), None, None, None]
             } else {
                 thread::sleep(tick.saturating_duration_since(Instant::now()));
                 tick = (tick + interval).max(Instant::now());
-                feeds.iter().map(|f| f.frame()).collect()
+                std::array::from_fn(|i| feeds.get(i).and_then(|f| f.frame()))
             };
             let Some(at) = frames.iter().flatten().map(|f| f.at).max() else {
                 continue;
@@ -387,25 +392,20 @@ pub fn record(feeds: Vec<Arc<Feed>>, p: Profile, name: String, skipped: Arc<Atom
                     p.hevc,
                     p.bitrate(),
                     30,
+                    single.is_some() && frames[0].as_ref().is_some_and(|f| f.pixels.len() == SIZE),
                 )?);
                 start = if single.is_some() { at } else { Instant::now() };
             }
-            let pixels = if feeds.len() == 1 {
-                &frames[0].as_ref().unwrap().pixels
-            } else {
-                mosaic(&frames, &mut canvas);
-                &canvas
-            };
             let enc = encoder.as_mut().unwrap();
-            if let Err(e) = enc.push(
-                pixels,
-                if single.is_some() {
-                    at.saturating_duration_since(start)
-                } else {
-                    start.elapsed()
-                }
-                .as_millis() as u64,
-            ) {
+            let result = if single.is_some() {
+                enc.push(
+                    &frames[0].as_ref().unwrap().pixels,
+                    at.saturating_duration_since(start).as_millis() as u64,
+                )
+            } else {
+                enc.push_grid(&frames, start.elapsed().as_millis() as u64)
+            };
+            if let Err(e) = result {
                 let _ = encoder.take().unwrap().finish();
                 return Err(e);
             }
@@ -417,10 +417,13 @@ pub fn record(feeds: Vec<Arc<Feed>>, p: Profile, name: String, skipped: Arc<Atom
     })
 }
 pub fn snapshot(frame: Arc<Frame>, slot: usize) -> Res<()> {
-    let mut rgba = frame.pixels.clone();
-    for px in rgba.chunks_exact_mut(4) {
-        px.swap(0, 2);
-        px[3] = 255
+    let mut rgba = Vec::with_capacity(SIZE);
+    if frame.pixels.len() == media::nv12::SIZE {
+        media::nv12::visit::<1>(&frame.pixels, |[r, g, b]| rgba.extend([r, g, b, 255]));
+    } else {
+        for p in frame.pixels.chunks_exact(4) {
+            rgba.extend([p[2], p[1], p[0], 255]);
+        }
     }
     image::save_buffer(
         output(&format!("Pilot-{slot}"), "png")?,
@@ -442,13 +445,73 @@ mod tests {
             f.publish(vec![n; SIZE]);
         }
         assert_eq!(f.frame().unwrap().pixels[0], 4);
-        let mut canvas = vec![5; SIZE];
-        mosaic(&[None, f.frame(), None, None], &mut canvas);
-        assert_eq!(canvas[0], 0);
-        assert_eq!(canvas[3840], 4);
-        assert_eq!(canvas[SIZE - 1], 0);
         f.clear();
         assert!(f.frame().is_none());
+        assert!(f.spare.lock().unwrap().is_none());
+    }
+    #[test]
+    fn burst_while_encoder_is_busy() {
+        let f = Feed::default();
+        let (tx, rx) = std::sync::mpsc::sync_channel(RECORD_DEPTH);
+        *f.writer.lock().unwrap() = Some(tx);
+        for i in 1..=11 {
+            f.publish(vec![i; media::nv12::SIZE]);
+        }
+        assert_eq!(f.frame().unwrap().number, 11);
+        let queued: Vec<_> = rx.try_iter().map(|frame| frame.pixels[0]).collect();
+        assert_eq!(queued, (1..=10).collect::<Vec<_>>());
+        f.publish(vec![12; media::nv12::SIZE]);
+        assert_eq!(rx.try_recv().unwrap().number, 12);
+    }
+    #[test]
+    fn recycle_after_last_consumer() {
+        let f = Feed::default();
+        let data = vec![7; media::nv12::SIZE];
+        let ptr = data.as_ptr();
+        f.publish(data);
+        let held = f.frame().unwrap();
+        assert!(f.publish(vec![8; media::nv12::SIZE]).is_none());
+        assert_eq!(held.pixels[0], 7);
+        drop(held);
+        let returned = f.publish(vec![9; media::nv12::SIZE]).unwrap();
+        assert_eq!(returned.as_ptr(), ptr);
+        assert_eq!(f.frame().unwrap().pixels[0], 9);
+        assert!(f.publish(vec![0; 7]).is_none());
+        assert_eq!(f.count.load(Relaxed), 3);
+    }
+    #[test]
+    #[ignore = "requires native H.264 and HEVC encoders and FPV_TEST_DIR"]
+    fn both_codecs() {
+        let _dir = std::env::var("FPV_TEST_DIR").unwrap();
+        let compressed = Feed::default();
+        let camera = Feed::default();
+        let mut yuv = vec![128; media::nv12::SIZE];
+        yuv[..1920 * 1080].fill(235);
+        compressed.publish(yuv);
+        camera.publish([0, 0, 255, 255].repeat(1920 * 1080));
+        let slots = [compressed.frame(), camera.frame(), None, None];
+        for hevc in [false, true] {
+            for i in 0..3 {
+                let name = format!("codec-{}-{i}", if hevc { "hevc" } else { "avc" });
+                let mut w = media::Recorder::new(
+                    &output(&name, "mp4").unwrap(),
+                    hevc,
+                    12_000_000,
+                    30,
+                    i == 1,
+                )
+                .unwrap();
+                for n in 0..30 {
+                    let pts = n * 1000 / 30;
+                    if i == 2 {
+                        w.push_grid(&slots, pts).unwrap()
+                    } else {
+                        w.push(&slots[i].as_ref().unwrap().pixels, pts).unwrap()
+                    }
+                }
+                w.finish().unwrap();
+            }
+        }
     }
     #[test]
     #[ignore = "requires packaged decoder, four H.264 fixtures and native MP4 encoders"]

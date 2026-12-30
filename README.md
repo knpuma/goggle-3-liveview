@@ -1,18 +1,18 @@
 <p align="center"><img src="docs/assets/studio-icon.webp" width="104" alt="FPV Studio"></p>
 
-# FPV Studio 0.8.0
+# FPV Studio 0.8.1
 
-[**Español**](#español) · [**English**](#english) · [GitHub Releases](https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.8.0) · [SHA-256](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/SHA256SUMS.txt)
+[**Español**](#español) · [**English**](#english) · [GitHub Releases](https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.8.1) · [SHA-256](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/SHA256SUMS.txt)
 
 | Sistema · Platform | Descarga · Download |
 | --- | --- |
-| macOS 14+ · Apple Silicon / Intel | [**Mac Universal · DMG**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Mac-Universal.dmg) |
-| Windows 11 · Intel / AMD | [**Windows x64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Windows-x64.zip) |
-| Windows 11 · ARM | [**Windows ARM64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Windows-arm64.zip) |
+| macOS 14+ · Apple Silicon / Intel | [**Mac Universal · DMG**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Mac-Universal.dmg) |
+| Windows 11 · Intel / AMD | [**Windows x64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Windows-x64.zip) |
+| Windows 11 · ARM | [**Windows ARM64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Windows-arm64.zip) |
 
 ## Español
 
-FPV Studio reúne tres herramientas para ver, grabar y retransmitir vídeo FPV. **La versión 0.8.0 incorpora una interfaz y un motor de vídeo escritos en Rust** para Mac y Windows. El emisor de SimView también se ha reescrito en Rust para Mac con Apple Silicon.
+FPV Studio reúne tres herramientas para ver, grabar y retransmitir vídeo FPV. **LiveView y Multi necesitan menos memoria para procesar señales H.264 en la versión 0.8.1.** El motor en Rust reutiliza búferes y texturas, y compone el mosaico directamente en la memoria del codificador. Mantiene las grabaciones individuales y el mosaico a 1080p.
 
 - **LiveView** muestra una señal de DJI Goggles 3 por USB. Guarda capturas PNG y vídeos MP4 en H.264 o H.265 si el equipo admite HEVC.
 - **Multi** combina hasta cuatro pilotos. Mezcla DJI por USB, vídeo HDMI o analógico AV/CVBS mediante capturadoras UVC y Walksnail Goggles X por RTSP experimental. Edita nombres, registra vueltas y graba las cuatro señales y el mosaico. En OBS puedes mostrar solo la imagen, los nombres o los datos de carrera.
@@ -20,11 +20,11 @@ FPV Studio reúne tres herramientas para ver, grabar y retransmitir vídeo FPV. 
 
 [Web en español](https://knpuma.github.io/goggle-3-liveview/es.html) · [Guía de Mac y Windows](FPV-STUDIO.es.md) · [Windows y USB](Windows/LEEME.md) · [Guía rápida](Studio/GUIA.md)
 
-![Inicio de FPV Studio 0.8.0 en español](docs/assets/studio-080-home-es.webp)
+![Inicio de FPV Studio en español](docs/assets/studio-080-home-es.webp)
 
 ### Instalación y actualización
 
-Desde FPV Studio 0.7.4, pulsa **Inicio → Actualizar**, confirma la descarga y espera a que se verifique el SHA-256. Cierra la aplicación antes de sustituirla. Si vienes de los visores independientes, instala FPV Studio manualmente una vez.
+En FPV Studio 0.8.0 o 0.7.4, pulsa **Inicio → Actualizar**, confirma la descarga y espera a que se verifique el SHA-256. Cierra la aplicación antes de sustituirla. Si vienes de los visores independientes, instala FPV Studio manualmente una vez.
 
 - **Mac** · Abre el DMG y arrastra FPV Studio a Aplicaciones. La firma es local y la aplicación carece de notarización de Apple.
 - **Windows** · Extrae todo el ZIP en una carpeta nueva y abre **FPV Studio.exe**. Conserva los archivos juntos. El paquete funciona sin instalar .NET ni Rust.
@@ -64,7 +64,7 @@ Gracias a **Álvaro ([@alantoad](https://github.com/alantoad))** por su contribu
 
 ## English
 
-FPV Studio brings together three tools for viewing, recording and broadcasting FPV video. **Version 0.8.0 introduces a Rust desktop interface and video engine** for Mac and Windows. The SimView sender has also been rewritten in Rust for Apple Silicon Macs.
+FPV Studio brings together three tools for viewing, recording and broadcasting FPV video. **Version 0.8.1 reduces the memory LiveView and Multi need to process H.264 feeds.** The Rust engine reuses buffers and textures and writes the mosaic directly into the encoder buffer. Individual and mosaic recordings remain at 1080p.
 
 - **LiveView** displays one pair of DJI Goggles 3 over USB. Save PNG snapshots and H.264 or H.265 MP4 recordings on systems with a compatible encoder.
 - **Multi** combines up to four pilots. Mix DJI USB feeds, HDMI or analog AV/CVBS through UVC capture devices and experimental Walksnail Goggles X RTSP feeds. Edit names, time laps and record the four feeds and mosaic. Choose clean video, names or racing data for OBS.
@@ -72,11 +72,11 @@ FPV Studio brings together three tools for viewing, recording and broadcasting F
 
 [English website](https://knpuma.github.io/goggle-3-liveview/) · [Mac and Windows guide](FPV-STUDIO.md) · [Windows and USB](Windows/README.md) · [Quick start](Studio/GUIDE.md)
 
-![FPV Studio 0.8.0 Home in English](docs/assets/studio-080-home-en.webp)
+![FPV Studio Home in English](docs/assets/studio-080-home-en.webp)
 
 ### Install or update
 
-From FPV Studio 0.7.4, select **Home → Update**, confirm the download and wait for SHA-256 verification. Quit before replacing the app. If you have a standalone viewer, install FPV Studio manually once.
+In FPV Studio 0.8.0 or 0.7.4, select **Home → Update**, confirm the download and wait for SHA-256 verification. Quit before replacing the app. If you have a standalone viewer, install FPV Studio manually once.
 
 - **Mac** · Open the DMG and drag FPV Studio to Applications. The app is ad hoc signed and has not been notarized by Apple.
 - **Windows** · Extract the entire ZIP into a new folder and open **FPV Studio.exe**. Keep the files together. No .NET or Rust installation is needed.

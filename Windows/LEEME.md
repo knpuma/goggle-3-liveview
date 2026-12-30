@@ -1,10 +1,10 @@
-# FPV Studio 0.8.0 para Windows
+# FPV Studio 0.8.1 para Windows
 
 [English](README.md) · [Guía visual de conexión](https://knpuma.github.io/goggle-3-liveview/es.html#configurar) · [Versiones oficiales](https://github.com/knpuma/goggle-3-liveview/releases)
 
 FPV Studio reúne **LiveView** y **Multi**. La tarjeta de SimView aparece desactivada en Windows. SimView requiere un Mac con Apple Silicon.
 
-## Equipo para cuatro pilotos · 0.8.0
+## Equipo para cuatro pilotos · 0.8.1
 
 Estos requisitos son orientativos para **Multi con cuatro pilotos y una emisión de OBS a 1080p y 30 fps**. Usa la columna **Recomendado** si también vas a grabar las cuatro señales a la vez. El rendimiento depende de las entradas, los controladores y las escenas de OBS.
 

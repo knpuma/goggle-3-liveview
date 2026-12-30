@@ -45,6 +45,14 @@ unsafe extern "C" {
     static AVVideoAverageBitRateKey: Id;
     static AVVideoMaxKeyFrameIntervalDurationKey: Id;
     static AVVideoExpectedSourceFrameRateKey: Id;
+    static AVVideoAllowFrameReorderingKey: Id;
+    static AVVideoColorPropertiesKey: Id;
+    static AVVideoColorPrimariesKey: Id;
+    static AVVideoColorPrimaries_ITU_R_709_2: Id;
+    static AVVideoTransferFunctionKey: Id;
+    static AVVideoTransferFunction_ITU_R_709_2: Id;
+    static AVVideoYCbCrMatrixKey: Id;
+    static AVVideoYCbCrMatrix_ITU_R_709_2: Id;
     static AVCaptureDeviceTypeExternal: Id;
     static AVCaptureSessionPreset1280x720: Id;
 }
@@ -63,6 +71,10 @@ unsafe extern "C" {
     fn CVPixelBufferGetPixelFormatType(pixel: Id) -> u32;
     fn CVPixelBufferGetBaseAddress(pixel: Id) -> *mut u8;
     fn CVPixelBufferGetDataSize(pixel: Id) -> usize;
+    fn CVPixelBufferGetPlaneCount(pixel: Id) -> usize;
+    fn CVPixelBufferGetBaseAddressOfPlane(pixel: Id, plane: usize) -> *mut u8;
+    fn CVPixelBufferGetBytesPerRowOfPlane(pixel: Id, plane: usize) -> usize;
+    fn CVPixelBufferGetHeightOfPlane(pixel: Id, plane: usize) -> usize;
 }
 #[link(name = "CoreMedia", kind = "framework")]
 unsafe extern "C" {
@@ -101,6 +113,7 @@ unsafe extern "C" {
     fn dispatch_sync_f(queue: Id, context: Id, work: extern "C" fn(Id));
     static _NSConcreteGlobalBlock: u8;
 }
+const NV12: u32 = u32::from_be_bytes(*b"420v");
 const BGRA: u32 = u32::from_be_bytes(*b"BGRA");
 macro_rules! class {
     ($name:literal) => {
@@ -235,7 +248,7 @@ pub struct Writer {
     closing: bool,
 }
 impl Writer {
-    pub fn new(path: &Path, hevc: bool, bitrate: u32, fps: u32) -> Res<Self> {
+    pub fn new(path: &Path, hevc: bool, bitrate: u32, fps: u32, bgra: bool) -> Res<Self> {
         let _pool = Pool::new();
         let name = CString::new(path.as_os_str().as_encoded_bytes()).map_err(|e| e.to_string())?;
         unsafe {
@@ -256,6 +269,17 @@ impl Writer {
                     },
                 ),
                 (AVVideoWidthKey, number(W as _)),
+                (
+                    AVVideoColorPropertiesKey,
+                    dict(&[
+                        (AVVideoColorPrimariesKey, AVVideoColorPrimaries_ITU_R_709_2),
+                        (
+                            AVVideoTransferFunctionKey,
+                            AVVideoTransferFunction_ITU_R_709_2,
+                        ),
+                        (AVVideoYCbCrMatrixKey, AVVideoYCbCrMatrix_ITU_R_709_2),
+                    ]),
+                ),
                 (AVVideoHeightKey, number(H as _)),
                 (
                     AVVideoCompressionPropertiesKey,
@@ -263,6 +287,10 @@ impl Writer {
                         (AVVideoAverageBitRateKey, number(bitrate)),
                         (AVVideoMaxKeyFrameIntervalDurationKey, number(2)),
                         (AVVideoExpectedSourceFrameRateKey, number(fps)),
+                        (
+                            AVVideoAllowFrameReorderingKey,
+                            msg!(class!("NSNumber"),"numberWithBool:",0=>i8),
+                        ),
                     ]),
                 ),
             ]);
@@ -276,7 +304,10 @@ impl Writer {
             )?;
             msg!(input.0,"setExpectsMediaDataInRealTime:",1=>i8;());
             let attrs = dict(&[
-                (kCVPixelBufferPixelFormatTypeKey, number(BGRA)),
+                (
+                    kCVPixelBufferPixelFormatTypeKey,
+                    number(if bgra { BGRA } else { NV12 }),
+                ),
                 (kCVPixelBufferWidthKey, number(W as _)),
                 (kCVPixelBufferHeightKey, number(H as _)),
                 (kCVPixelBufferIOSurfacePropertiesKey, dict(&[])),
@@ -300,7 +331,7 @@ impl Writer {
             })
         }
     }
-    pub fn push(&mut self, bgra: &[u8], ms: i64) -> Res<()> {
+    pub(super) fn push(&mut self, video: Video<'_>, ms: i64) -> Res<()> {
         let _pool = Pool::new();
         unsafe {
             let start = Instant::now();
@@ -322,7 +353,13 @@ impl Writer {
                 return Err("No encoder buffer".into());
             }
             let pixel = Pixel(buf);
-            {
+            if CVPixelBufferGetPixelFormatType(buf) == BGRA {
+                let Video::Single(bgra) = video else {
+                    return Err("Expected single camera".into());
+                };
+                if bgra.len() != BYTES {
+                    return Err("Camera format changed".into());
+                }
                 let _lock = Lock::new(buf, 0)?;
                 let dest = CVPixelBufferGetBaseAddress(buf);
                 let pitch = CVPixelBufferGetBytesPerRow(buf);
@@ -341,6 +378,38 @@ impl Writer {
                         std::ptr::copy_nonoverlapping(row.as_ptr(), dest.add(y * pitch), W * 4);
                     }
                 }
+            } else {
+                if CVPixelBufferGetPixelFormatType(buf) != NV12
+                    || CVPixelBufferGetWidth(buf) != W
+                    || CVPixelBufferGetHeight(buf) != H
+                    || CVPixelBufferGetPlaneCount(buf) != 2
+                    || CVPixelBufferLockBaseAddress(buf, 0) != 0
+                {
+                    return Err("Invalid encoder buffer".into());
+                }
+                let _lock = Lock(buf, 0);
+                let plane = |index: usize, height: usize| -> Res<(*mut u8, usize)> {
+                    let ptr = CVPixelBufferGetBaseAddressOfPlane(buf, index);
+                    let stride = CVPixelBufferGetBytesPerRowOfPlane(buf, index);
+                    if ptr.is_null()
+                        || stride < W
+                        || stride > isize::MAX as usize / height
+                        || CVPixelBufferGetHeightOfPlane(buf, index) != height
+                    {
+                        return Err("Invalid encoder plane".into());
+                    }
+                    Ok((ptr, stride))
+                };
+                let (y, ys) = plane(0, H)?;
+                let (uv, us) = plane(1, H / 2)?;
+                // Core Video supplies distinct Y and UV planes under the write lock.
+                nv12::write(
+                    video,
+                    std::slice::from_raw_parts_mut(y, ys * H),
+                    ys,
+                    std::slice::from_raw_parts_mut(uv, us * (H / 2)),
+                    us,
+                );
             }
             if msg!(self.adaptor.0,"appendPixelBuffer:withPresentationTime:",pixel.0=>Id,time(ms)=>Time;i8)
                 == 0

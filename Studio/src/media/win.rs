@@ -204,7 +204,7 @@ pub struct Writer {
     _runtime: Runtime,
 }
 impl Writer {
-    pub fn new(path: &Path, hevc: bool, bitrate: u32, fps: u32) -> Res<Self> {
+    pub fn new(path: &Path, hevc: bool, bitrate: u32, fps: u32, _bgra: bool) -> Res<Self> {
         let runtime = Runtime::start()?;
         let url: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
         if url[..url.len() - 1].contains(&0) {
@@ -252,7 +252,7 @@ impl Writer {
             check(call!(self.sink.0,6,self.stream=>u32,sample.0=>Ptr))
         }
     }
-    pub fn push(&mut self, bgra: &[u8], ms: i64) -> Res<()> {
+    pub(super) fn push(&mut self, video: Video<'_>, ms: i64) -> Res<()> {
         self.submit(Some(ms * 10_000))?;
         const N: usize = W * H * 3 / 2;
         unsafe {
@@ -265,7 +265,9 @@ impl Writer {
                 if data.is_null() || len < N as u32 {
                     return Err("Invalid NV12 buffer".into());
                 }
-                nv12::convert::<W>(bgra, std::slice::from_raw_parts_mut(data, N));
+                let out = std::slice::from_raw_parts_mut(data, N);
+                let (y, uv) = out.split_at_mut(W * H);
+                nv12::write(video, y, W, uv, W);
             }
             check(call!(buf.0,6,N as u32=>u32))?;
             let sample = Com::new(|p| MFCreateSample(p))?;

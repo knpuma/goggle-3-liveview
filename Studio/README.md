@@ -1,4 +1,4 @@
-# FPV Studio 0.8.0 · Rust
+# FPV Studio 0.8.1 · Rust
 
 This crate builds the FPV Studio desktop application. It retains the existing Mac bundle identifier, recording folder and package names. Home, LiveView, Multi, the SimView sender on Apple Silicon, the OBS and timing windows, recording and update controls share a single application. The source is licensed under AGPL-3.0-only. See the [package notices](packaging/THIRD_PARTY_NOTICES.md) for separate components.
 
@@ -23,6 +23,6 @@ For visual checks, build with `--features ui-check` and set `FPV_UI_DIR` to an e
 ## Video paths
 
 - DJI USB and Walksnail inputs deliver H.264 to the bundled FFmpeg decoder. Hardware selection uses VideoToolbox on Mac and D3D11VA on Windows when available. The application starts one decoder process per compressed stream. UVC capture uses AVFoundation or Media Foundation directly.
-- Each preview takes the most recent shared frame. Each recording has a separate bounded queue. The 2×2 recorder draws on its own 30 Hz clock. Individual videos use capture timestamps and the OBS overlay remains separate.
+- Decoded H.264 video stays in limited-range NV12 (BT.709) until a preview or snapshot needs RGB. UVC frames use BGRA. Each preview takes the latest shared frame and updates its texture in place. Individual recording queues hold up to ten pending frames. The mosaic writes directly into the encoder planes, including mixed BGRA and NV12 inputs. The 2×2 recorder draws on its own 30 Hz clock. Individual videos use capture timestamps and the OBS overlay remains separate.
 - SimView captures a selected window or screen through ScreenCaptureKit and encodes via VideoToolbox. First-time receiver preparation still uses the original signed helper. The receiver on the goggles is a separate component.
 - Settings migrate on first launch. Reassign USB inputs after restarting because the OS can change device identities. The updater downloads verified packages and never replaces an active program.

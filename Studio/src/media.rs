@@ -8,9 +8,8 @@ use std::{
     },
 };
 
-#[cfg(any(windows, test))]
 #[path = "media/nv12.rs"]
-mod nv12;
+pub(crate) mod nv12;
 #[cfg(target_os = "macos")]
 #[path = "media/mac.rs"]
 mod platform;
@@ -86,13 +85,19 @@ pub fn capture(
     platform::capture(id, frame, stop)
 }
 
+type Grid = [Option<Arc<crate::engine::Frame>>; 4];
+enum Video<'a> {
+    Single(&'a [u8]),
+    Grid(&'a Grid),
+}
+
 pub struct Recorder {
     sink: platform::Writer,
     last_ms: Option<u64>,
 }
 
 impl Recorder {
-    pub fn new(path: &Path, hevc: bool, bitrate: u32, fps: u32) -> Res<Self> {
+    pub fn new(path: &Path, hevc: bool, bitrate: u32, fps: u32, bgra: bool) -> Res<Self> {
         if !(1..=240).contains(&fps)
             || bitrate == 0
             || !path
@@ -105,16 +110,25 @@ impl Recorder {
             return Err("Recording file already exists".into());
         }
         Ok(Self {
-            sink: platform::Writer::new(path, hevc, bitrate, fps)?,
+            sink: platform::Writer::new(path, hevc, bitrate, fps, bgra)?,
             last_ms: None,
         })
     }
-    pub fn push(&mut self, bgra: &[u8], pts_ms: u64) -> Res<()> {
+    pub fn push(&mut self, data: &[u8], pts_ms: u64) -> Res<()> {
+        if data.len() != BYTES && data.len() != nv12::SIZE {
+            return Err("Invalid frame".into());
+        }
+        self.submit(Video::Single(data), pts_ms)
+    }
+    pub fn push_grid(&mut self, frames: &Grid, pts_ms: u64) -> Res<()> {
+        self.submit(Video::Grid(frames), pts_ms)
+    }
+    fn submit(&mut self, video: Video<'_>, pts_ms: u64) -> Res<()> {
         let pts = self.last_ms.map_or(pts_ms, |last| pts_ms.max(last + 1));
-        if bgra.len() != BYTES || pts > i64::MAX as u64 / 10000 {
+        if pts > i64::MAX as u64 / 10000 {
             return Err("Invalid frame or timestamp".into());
         }
-        self.sink.push(bgra, pts as i64)?;
+        self.sink.push(video, pts as i64)?;
         self.last_ms = Some(pts);
         Ok(())
     }
