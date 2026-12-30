@@ -29,6 +29,14 @@ enum Fault {
     Source,
     Usb,
     #[cfg(windows)]
+    Missing,
+    #[cfg(windows)]
+    Changed,
+    #[cfg(windows)]
+    Starting,
+    #[cfg(windows)]
+    Interface,
+    #[cfg(windows)]
     Multiple,
     #[cfg(windows)]
     Receiver,
@@ -45,6 +53,8 @@ struct Stats {
     dropped: u32,
     missed: u64,
     ms: f32,
+    #[cfg(windows)]
+    phase: windows_usb::Phase,
     connected: bool,
     disconnected: bool,
     pending: VecDeque<u64>,
@@ -61,6 +71,8 @@ impl Default for Stats {
             dropped: 0,
             missed: 0,
             ms: 0.,
+            #[cfg(windows)]
+            phase: Default::default(),
             connected: false,
             disconnected: false,
             pending: VecDeque::with_capacity(512),
@@ -276,6 +288,30 @@ impl Fault {
                 es,
                 "Autoriza la grabación de pantalla para FPV Studio en Privacidad y seguridad y vuelve a abrir la aplicación.",
                 "Allow Screen Recording for FPV Studio in Privacy & Security, then reopen the app.",
+            ),
+            #[cfg(windows)]
+            Self::Missing => t(
+                es,
+                "No se detectaron las Goggles 3. Enciéndelas y comprueba el cable USB de datos.",
+                "Goggles 3 not detected. Power them on and check the USB data cable.",
+            ),
+            #[cfg(windows)]
+            Self::Changed => t(
+                es,
+                "Han cambiado las gafas o el puerto USB. Se canceló el envío.",
+                "The headset or USB port changed. Streaming cancelled.",
+            ),
+            #[cfg(windows)]
+            Self::Starting => t(
+                es,
+                "El receptor no terminó de arrancar. No se envió vídeo.",
+                "The receiver did not finish starting. No video was sent.",
+            ),
+            #[cfg(windows)]
+            Self::Interface => t(
+                es,
+                "Gafas detectadas. No se ha encontrado una interfaz ADB o PC Display compatible.",
+                "Goggles detected. No compatible ADB or PC Display interface found.",
             ),
             #[cfg(windows)]
             Self::Multiple => t(
@@ -543,6 +579,19 @@ impl Sim {
         {
             if busy { self.stop() } else { self.begin() }
         }
+        #[cfg(windows)]
+        if busy && !stopping && self.cfg.mode != Mode::Local {
+            let (connected, phase) = {
+                let stats = self.stats.lock().unwrap();
+                (stats.connected, stats.phase)
+            };
+            if !connected {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spinner();
+                    ui.label(phase.label(es));
+                });
+            }
+        }
         if self.lookup.is_some() {
             ui.spinner();
         }
@@ -565,7 +614,7 @@ impl Sim {
                 .show(ui, |ui| {
                     #[cfg(windows)]
                     {
-                        ui.label(l("Conecta unas DJI Goggles 3 por USB y pulsa Transmitir. SimView detecta el receptor y abre la conexión.", "Connect one pair of DJI Goggles 3 via USB and press Start streaming. SimView detects the receiver and opens the connection."));
+                        ui.label(l("Pulsa Transmitir. SimView espera hasta 18 segundos a que aparezcan las gafas por USB y conecta con el receptor.", "Select Start streaming. SimView waits up to 18 seconds for the USB goggles and connects to the receiver."));
                         ui.small(l("Requiere PC Display en las gafas o Eyepiece v1 activo por ADB. Solo para simulación, nunca en vuelo.", "Requires PC Display on the goggles or Eyepiece v1 running over ADB. For simulation only, never in flight."));
                         ui.collapsing(l("Licencias USB", "USB licenses"), |ui| {
                             ui.small("Eyepiece © Zuim · AGPL-3.0-or-later");
