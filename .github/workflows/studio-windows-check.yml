@@ -1,0 +1,40 @@
+name: FPV Studio · Windows decoder validation
+on:
+  push:
+    branches: [codex/studio-083-media]
+permissions:
+  contents: read
+jobs:
+  media:
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Windows/third_party/ffmpeg-x64
+            fixtures
+      - name: Decode and verify the four input files
+        shell: python
+        run: |
+          import subprocess as sp, pathlib as pl, os
+          exe='Windows/third_party/ffmpeg-x64/ffmpeg.exe'
+          for x in ['-version','-hwaccels']:
+              res=sp.run([exe,x],capture_output=True,timeout=10)
+              print(x, res.returncode,res.stdout[:180],res.stderr[:128],flush=True)
+          data=pl.Path('fixtures/channel-1.h264').read_bytes()
+          for hw in ['auto','none','skip']:
+              for threads in [2,1]:
+                  a=[exe,'-loglevel','verbose','-filter_threads','1']
+                  if hw!='skip':a+=['-hwaccel',hw]
+                  a+=['-colorspace','bt709','-flags2','+showall','-threads',str(threads),'-probesize','65536','-analyzeduration','0','-r','30','-f','h264','-i','pipe:0','-an','-pix_fmt','nv12','-vf','scale=1920:1080:out_color_matrix=bt709:out_range=tv','-fps_mode','passthrough','-threads','1','-f','rawvideo','-thread_queue_size','2','pipe:1']
+                  res=sp.run(a,input=data,stdout=sp.DEVNULL,stderr=sp.PIPE,timeout=30)
+                  print('DECODE',hw, threads,hex(res.returncode),res.stderr[-360:],flush=True)
+          a=[exe,'-loglevel','verbose','-framerate','60','-f','h264','-i','pipe:0','-c:v','copy','-f','mp4','a.mp4']
+          res=sp.run(a,input=data,stdout=sp.DEVNULL,stderr=sp.PIPE,timeout=30)
+          print('COPY',hex(res.returncode),res.stderr[-450:],flush=True)
+          for n in range(1,5):
+              data=pl.Path('fixtures/channel-%s.h264'%n).read_bytes()
+              res=sp.run([exe,'-loglevel','verbose','-f','h264','-i','pipe:0','-f','rawvideo','-pix_fmt','nv12','pipe:1'],input=data,stdout=sp.DEVNULL,stderr=sp.PIPE,timeout=30)
+              print('BASIC',n,hex(res.returncode),res.stderr[-512:],flush=True)
