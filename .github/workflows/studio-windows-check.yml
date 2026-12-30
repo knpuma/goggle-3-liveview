@@ -76,3 +76,9 @@ jobs:
         shell: pwsh
         run: |
           cargo test --locked --manifest-path Studio/Cargo.toml --target x86_64-pc-windows-msvc --config profile.test.package.fpv-studio.opt-level=3 -- --ignored --exact benchmark::tests::encode_and_cleanup --nocapture
+
+      - name: Validate capture, preview and five MP4 files through the live engine
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          cargo test --locked --manifest-path Studio/Cargo.toml --target x86_64-pc-windows-msvc --config profile.test.package.fpv-studio.opt-level=3 -- --ignored --exact engine::tests::preview_and_recording_together --nocapture

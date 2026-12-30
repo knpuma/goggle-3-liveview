@@ -632,6 +632,67 @@ mod tests {
         assert_eq!(f.count.load(Relaxed), 3);
     }
     #[test]
+    #[ignore = "requires five native H.264 encoders and an empty FPV_TEST_DIR"]
+    fn preview_and_recording_together() {
+        let root = PathBuf::from(std::env::var_os("FPV_TEST_DIR").unwrap());
+        let feeds: Vec<_> = (0..4).map(|_| Arc::new(Feed::default())).collect();
+        let jobs: Vec<_> = (0..5)
+            .map(|i| {
+                record(
+                    if i == 4 {
+                        feeds.clone()
+                    } else {
+                        vec![feeds[i].clone()]
+                    },
+                    Profile::default(),
+                    format!("Cadence-{i}"),
+                    Default::default(),
+                )
+            })
+            .collect();
+        let mut reusable: [Option<Vec<u8>>; 4] = Default::default();
+        let mut previews = [0; 4];
+        let start = Instant::now();
+        for n in 0..90 {
+            let time = start + Duration::from_secs_f64(n as f64 / 30.);
+            thread::sleep(time.saturating_duration_since(Instant::now()));
+            for (i, f) in feeds.iter().enumerate() {
+                let mut data = reusable[i]
+                    .take()
+                    .unwrap_or_else(|| vec![128; media::nv12::SIZE]);
+                data[..1920 * 1080].fill(16 + ((n + i * 25) % 210) as u8);
+                reusable[i] = f.publish(data);
+                let (frame, more) = f.preview(false).unwrap();
+                assert!(!more);
+                assert_eq!(frame.number, previews[i] + 1);
+                previews[i] = frame.number;
+            }
+        }
+        for job in &jobs {
+            job.stop();
+        }
+        for job in jobs {
+            job.join().unwrap();
+        }
+        assert_eq!(previews, [90; 4]);
+        let mut files = std::fs::read_dir(root)
+            .unwrap()
+            .flatten()
+            .filter(|f| f.file_name().to_string_lossy().starts_with("Cadence-"))
+            .map(|f| f.path())
+            .collect::<Vec<_>>();
+        files.sort();
+        assert_eq!(files.len(), 5);
+        for p in files {
+            let n = crate::benchmark::samples(&p).unwrap();
+            println!(
+                "{}: {n} encoded frames",
+                p.file_name().unwrap().to_string_lossy()
+            );
+            assert!(n > 0);
+        }
+    }
+    #[test]
     #[ignore = "requires native H.264 and HEVC encoders and FPV_TEST_DIR"]
     fn both_codecs() {
         let _dir = std::env::var("FPV_TEST_DIR").unwrap();
