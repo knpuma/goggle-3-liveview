@@ -1,0 +1,28 @@
+# FPV Studio 0.8.0 · Rust
+
+This crate builds the FPV Studio desktop application. It retains the existing Mac bundle identifier, recording folder and package names. Home, LiveView, Multi, the SimView sender on Apple Silicon, the OBS and timing windows, recording and update controls share a single application. The source is licensed under AGPL-3.0-only. See the [package notices](packaging/THIRD_PARTY_NOTICES.md) for separate components.
+
+## Build and verification
+
+Follow [the packaging instructions](packaging/README.md) to create the universal Mac DMG and Windows x64 and ARM64 ZIPs. The ordinary release build excludes the UI test driver. Running the desktop binary outside a bundle requires the appropriate FFmpeg executable alongside it. On Apple Silicon the signed helper in the bundle provides the receiver setup and ADB resources.
+
+Run the portable tests for your host with the native toolchain and the target linker installed.
+
+```sh
+cargo test --locked --release --manifest-path Studio/Cargo.toml
+```
+
+For the Mac integration check, set `FPV_FIXTURES` to a directory with four elementary H.264 streams named `channel-1.h264` through `channel-4.h264`, each 150 frames at 1080p30. Use an empty folder for `FPV_TEST_DIR`. The following command also exercises five native encoders and downloads the official 0.7.4 package to a temporary directory to test integrity checks. It does not install it.
+
+```sh
+cargo test --locked --release --manifest-path Studio/Cargo.toml -- --include-ignored --test-threads=1
+```
+
+For visual checks, build with `--features ui-check` and set `FPV_UI_DIR` to an existing output directory. The test captures the app's own framebuffer. To exercise the live pipeline instead, set `FPV_RACE_FIXTURES` and `FPV_TEST_DIR` to the input and output directories. This mode opens the output and timing windows and records four feeds plus the mosaic. The OBS application, physical devices, Windows drivers and internet broadcast must be checked separately.
+
+## Video paths
+
+- DJI USB and Walksnail inputs deliver H.264 to the bundled FFmpeg decoder. Hardware selection uses VideoToolbox on Mac and D3D11VA on Windows when available. The application starts one decoder process per compressed stream. UVC capture uses AVFoundation or Media Foundation directly.
+- Each preview takes the most recent shared frame. Each recording has a separate bounded queue. The 2×2 recorder draws on its own 30 Hz clock. Individual videos use capture timestamps and the OBS overlay remains separate.
+- SimView captures a selected window or screen through ScreenCaptureKit and encodes via VideoToolbox. First-time receiver preparation still uses the original signed helper. The receiver on the goggles is a separate component.
+- Settings migrate on first launch. Reassign USB inputs after restarting because the OS can change device identities. The updater downloads verified packages and never replaces an active program.

@@ -1,0 +1,33 @@
+[package]
+name = "fpv-studio"
+version = "0.8.0"
+license = "AGPL-3.0-only"
+edition = "2024"
+publish = false
+
+[dependencies]
+eframe = { version = "=0.31.1", default-features = false, features = ["default_fonts", "glow"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+socket2 = { version = "0.5", features = ["all"] }
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2.12", default-features = false }
+sha2 = "0.10"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+
+[profile.release]
+strip = true
+codegen-units = 8
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = {version="0.59", features=["Win32_NetworkManagement_IpHelper","Win32_NetworkManagement_Ndis","Win32_Networking_WinSock","Win32_System_Registry","Win32_UI_Shell","Win32_System_Threading","Win32_Foundation","Win32_UI_WindowsAndMessaging"]}
+
+[features]
+ui-check = []
