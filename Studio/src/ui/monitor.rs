@@ -2,6 +2,7 @@ use super::*;
 
 #[derive(Default)]
 pub(super) struct Preflight {
+    pub(super) rates: [recording::Rates; 5],
     previous: [(u64, u64, u64); 4],
     drops: [(u64, u64, u64); 4],
     stable: [u8; 4],
@@ -9,7 +10,11 @@ pub(super) struct Preflight {
     grid_drops: u64,
 }
 impl Preflight {
+    pub(super) fn reset_output(&mut self, i: usize) {
+        self.rates[i].encoded = None;
+    }
     pub fn reset(&mut self, i: usize) {
+        self.rates[i] = recording::Rates::default();
         self.stable[i] = 0;
         self.drops[i] = (0, 0, 0);
         self.previous[i] = (0, 0, 0);
@@ -36,6 +41,11 @@ fn percent(value: Option<f64>) -> String {
 impl Studio {
     pub(super) fn refresh_check(&mut self) {
         for (i, s) in self.slots.iter().enumerate() {
+            self.check.rates[i] = recording::Rates {
+                source: s.source.bitrate(),
+                fps: s.source.source_fps(),
+                encoded: s.source.encoded_bitrate(),
+            };
             let live = s.input.is_some() && s.fps > 0 && s.lost.is_none();
             self.check.observe(
                 i,
@@ -47,6 +57,7 @@ impl Studio {
                 ),
             );
         }
+        self.check.rates[4].encoded = engine::mosaic_bitrate();
         let grid = self.skips[4].load(Relaxed);
         self.check.grid_drops = grid.saturating_sub(self.check.last_grid);
         self.check.last_grid = grid;
@@ -117,17 +128,26 @@ impl Studio {
                     t(es, "Vista", "View")
                 ));
             }
-            if let Some(started) = s.source.direct_status() {
-                ui.label(if started {
-                    t(
-                        es,
-                        "H.264 original · Grabando",
-                        "Original H.264 · Recording",
-                    )
-                } else {
-                    t(es, "Esperando fotograma clave", "Waiting for a keyframe")
+            let rates = self.check.rates[i];
+            if s.input.is_some() && (rates.fps.is_some() || rates.source.is_some()) {
+                ui.horizontal_wrapped(|ui| {
+                    ui.small(t(es, "Origen", "Source"));
+                    if let Some(fps) = rates.fps {
+                        ui.small(format!("{fps:.2} fps"));
+                    }
+                    if let Some(bits) = rates.source {
+                        ui.small(format!("{:.1} Mb/s", bits as f64 / 1e6));
+                    }
                 });
             }
+            if self.recordings[i].is_some() {
+                self.recording_badge(ui, i, true);
+            }
+        }
+        if self.recordings[4].is_some() {
+            ui.separator();
+            ui.strong(t(es, "Mosaico", "Grid"));
+            self.recording_badge(ui, 4, true);
         }
         if self.recordings[4].is_some() && self.check.grid_drops > 0 {
             ui.colored_label(
@@ -168,6 +188,7 @@ impl Studio {
                 "Free space unavailable",
             ));
         }
+        self.storage_estimate(ui);
         #[cfg(windows)]
         if let Some(ok) = engine::decoder_acceleration() {
             ui.small(t(

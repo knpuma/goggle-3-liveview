@@ -1,0 +1,156 @@
+name: FPV Studio · Windows x64 checks
+on:
+  push:
+    branches: [codex/studio-084-check22]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-084-windows22-x64-mf
+  cancel-in-progress: true
+
+jobs:
+  native-tests:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Studio
+            Native
+            assets
+            Windows/scripts
+            Windows/third_party/ffmpeg-x64
+            fixtures
+
+      - name: Prepare Windows resources and isolated test output
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors
+          Get-CimInstance Win32_VideoController | Select-Object Name
+          rustc -vV
+          cargo --version
+          $bin = 'C:\Program Files\LLVM\bin'
+          $env:PATH = "$bin;$env:PATH"
+          $tool = Get-Command llvm-windres.exe, x86_64-w64-mingw32-windres.exe, windres.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($tool) {
+            $windres = $tool.Source
+          } else {
+            # LLVM's resource compiler selects GNU-compatible arguments from its executable name.
+            $compiler = (Get-Command llvm-rc.exe).Source
+            $bin = Split-Path -Parent $compiler
+            $windres = Join-Path $env:RUNNER_TEMP 'x86_64-w64-mingw32-windres.exe'
+            Copy-Item -LiteralPath $compiler -Destination $windres
+          }
+          & $windres --version
+          if ($LASTEXITCODE) { throw 'Windows resource compiler unavailable' }
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "WINDRES=$windres" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $scratch = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'studio-video-test')
+          "FPV_TEST_DIR=$($scratch.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Check Media Foundation on the disposable runner
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $libraries = 'mf.dll', 'mfplat.dll', 'mfreadwrite.dll'
+          if ($libraries | Where-Object { -not (Test-Path "$env:SystemRoot\System32\$_") }) {
+            $result = Install-WindowsFeature -Name Server-Media-Foundation
+            if (-not $result.Success) { throw 'Cannot enable Media Foundation' }
+          }
+          foreach ($library in $libraries) {
+            if (-not (Test-Path "$env:SystemRoot\System32\$library")) { throw "Missing $library" }
+          }
+
+      - name: Run shared timing, preview, NV12 and queue tests on Windows
+        shell: pwsh
+        run: |
+          cargo test --locked --manifest-path Studio/Cargo.toml --target x86_64-pc-windows-msvc --config profile.test.package.fpv-studio.opt-level=3 -- --test-threads=1
+
+      - name: Check D3D11 mosaic if the runner has a vendor video device
+        shell: pwsh
+        run: |
+          $video = Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'NVIDIA|Intel|AMD|Radeon' }
+          if ($video) {
+            cargo test --locked --manifest-path Studio/Cargo.toml --target x86_64-pc-windows-msvc --config profile.test.package.fpv-studio.opt-level=3 -- --ignored d3d11_mosaic_readback --nocapture
+          } else {
+            Write-Host "D3D11: no physical vendor adapter on this runner"
+          }
+
+      - name: Exercise four H.264 recordings and the mosaic with Media Foundation
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          cargo test --locked --manifest-path Studio/Cargo.toml --target x86_64-pc-windows-msvc --config profile.test.package.fpv-studio.opt-level=3 -- --ignored --exact benchmark::tests::encode_and_cleanup --nocapture
+
+      - name: Check four compressed H.264 feeds using the bundled remuxer
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $env:FPV_FIXTURES = (Resolve-Path fixtures).Path
+          $env:FPV_TEST_DIR = (New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\direct").FullName
+          cargo test --locked --manifest-path Studio/Cargo.toml --target x86_64-pc-windows-msvc --config profile.test.package.fpv-studio.opt-level=3 -- --ignored --exact direct::tests::four_streams --nocapture
+
+      - name: Verify automatic recording recovery after a failed stream copy
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $env:FPV_TEST_DIR = (New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\recovery").FullName
+          cargo test --locked --manifest-path Studio/Cargo.toml --target x86_64-pc-windows-msvc --config profile.test.package.fpv-studio.opt-level=3 -- --ignored --exact engine::tests::automatic_handover_keeps_recording_after_copy_failure --nocapture
+          if ($LASTEXITCODE -ne 0 -or (Get-ChildItem "$env:FPV_TEST_DIR\Recovery-H264-*.mp4").Count -ne 1) { throw 'Automatic H264 recovery failed' }
+
+      - name: Validate capture, preview and five MP4 files through the live engine
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          cargo test --locked --manifest-path Studio/Cargo.toml --target x86_64-pc-windows-msvc --config profile.test.package.fpv-studio.opt-level=3 -- --ignored --exact engine::tests::preview_and_recording_together --nocapture
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: v0.8.3
+          path: reference
+          persist-credentials: false
+          sparse-checkout: |
+            Studio
+            Native
+            assets
+            Windows/scripts
+            Windows/third_party/ffmpeg-x64
+
+      - name: Prepare four paced H.264 inputs and preview instrumentation
+        shell: pwsh
+        run: |
+          python fixtures/instrument.py
+
+      - name: Compile matched builds and compare default and direct recording
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:CARGO_TARGET_DIR = "$env:GITHUB_WORKSPACE\Studio\target"
+          foreach ($variant in @("A","B")) {
+            $manifest = if ($variant -eq "A") { "reference/Studio/Cargo.toml" } else { "Studio/Cargo.toml" }
+            $lines = cargo test --no-run --locked --manifest-path $manifest --target x86_64-pc-windows-msvc --config profile.test.package.fpv-studio.opt-level=3 --message-format json-render-diagnostics
+            if ($LASTEXITCODE) { throw 'Build failed' }
+            $app = $lines | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.executable -and $_.target.name -eq 'fpv-studio' } | Select-Object -Last 1
+            if (!$app) { $app = $lines | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.executable } | Select-Object -Last 1 }
+            Copy-Item $app.executable "$env:RUNNER_TEMP\$variant.exe"
+          }
+          $env:FPV_FIXTURES = (Resolve-Path fixtures).Path
+          $n=0
+          foreach ($variant in @("A","B","C","B","C","A","C","A","B","P")) {
+            $n++
+            $env:TEST_MODE = $variant
+            $tag = if ($variant -eq "A" -or $variant -eq "C") { "A" } else { "B" }
+            $env:FPV_TEST_DIR = (New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\pipe$n").FullName
+            $proc = Start-Process "$env:RUNNER_TEMP\$tag.exe" -NoNewWindow -ArgumentList '--ignored --exact engine::compressed_check::four_inputs --nocapture' -Wait -PassThru
+            if ($proc.ExitCode -ne 0 -or (Get-ChildItem "$env:FPV_TEST_DIR\*.mp4").Count -ne 5) { throw "Invalid compressed check $n ($variant)" }
+          }
