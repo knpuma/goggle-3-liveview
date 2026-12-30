@@ -1,4 +1,4 @@
-# FPV Studio 0.8.3
+# FPV Studio 0.8.4
 
 FPV Studio is distributed under AGPL-3.0-only. The corresponding source, build scripts and dependencies are available from the [project repository](https://github.com/knpuma/goggle-3-liveview) and the [release downloads](https://github.com/knpuma/goggle-3-liveview/releases).
 

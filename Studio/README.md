@@ -1,4 +1,4 @@
-# FPV Studio 0.8.3 · Rust
+# FPV Studio 0.8.4 · Rust
 
 This crate builds the FPV Studio desktop application. It retains the existing Mac bundle identifier, recording folder and package names. Home, LiveView, Multi, the SimView sender on Apple Silicon, the OBS and timing windows, recording and update controls share a single application. The source is licensed under AGPL-3.0-only. See the [package notices](packaging/THIRD_PARTY_NOTICES.md) for separate components.
 
@@ -26,7 +26,7 @@ Use a separate empty output directory for each ignored test. The Direct3D 11 rea
 
 - Windows selects the encoder through Media Foundation. Hardware MFT enumeration is scoped to the adapter and codec. D3D11-aware encoders can receive pooled DXGI samples after an initial upload. System-memory samples remain available. The decoder checks the default adapter and a test frame before requesting D3D11VA. To reproduce the internal single-frame probe, use FFmpeg with a solid 1920×1080 color source at 30 Hz, one frame and libx264 High Profile.
 - macOS requests VideoToolbox hardware encoding first. Metal can compose mixed feeds into NV12 pixel buffers. All-NV12 feeds use a native CPU path. Capture buffers are reused when possible.
-- Direct DJI recording keeps complete H.264 pictures in a bounded queue and starts each MP4 at a keyframe. The bundled FFmpeg muxer copies the video stream. Preview decoding and mosaic recording remain independent.
+- Automatic recording uses a bounded ring of compressed DJI pictures (up to 3 seconds, 24 MiB and 720 pictures per input). MP4 edit lists keep decoding pre-roll out of the visible track. The shared monotonic epoch aligns grouped starts. SPS timing or measured cadence supplies the frame rate. A failed copy can hand over to a separate native H.264 file while video is still available.
 - Resource counters are sampled outside the render thread. CPU and resident memory cover the app and tracked FFmpeg workers. GPU counters are system-wide and may be unavailable.
 
 ## Video paths

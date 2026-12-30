@@ -20,8 +20,8 @@ resources="$app/Contents/Resources"
 licenses="$resources/Licenses"
 mkdir -p "$bin" "$licenses"
 cp AppInfo.plist "$app/Contents/Info.plist"
-plutil -replace CFBundleShortVersionString -string 0.8.3 "$app/Contents/Info.plist"
-plutil -replace CFBundleVersion -string 16 "$app/Contents/Info.plist"
+plutil -replace CFBundleShortVersionString -string 0.8.4 "$app/Contents/Info.plist"
+plutil -replace CFBundleVersion -string 17 "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist"
 [[ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" == org.goggles3mac.app ]]
 [[ "$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")" == FPVStudio ]]

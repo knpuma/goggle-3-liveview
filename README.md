@@ -1,18 +1,18 @@
 <p align="center"><img src="docs/assets/studio-icon.webp" width="104" alt="FPV Studio"></p>
 
-# FPV Studio 0.8.3
+# FPV Studio 0.8.4
 
-[**Español**](#español) · [**English**](#english) · [GitHub Releases](https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.8.3) · [SHA-256](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.3/SHA256SUMS.txt)
+[**Español**](#español) · [**English**](#english) · [GitHub Releases](https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.8.4) · [SHA-256](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.4/SHA256SUMS.txt)
 
 | Sistema · Platform | Descarga · Download |
 | --- | --- |
-| macOS 14+ · Apple Silicon / Intel | [**Mac Universal · DMG**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.3/FPV-Studio-Mac-Universal.dmg) |
-| Windows 11 · Intel / AMD | [**Windows x64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.3/FPV-Studio-Windows-x64.zip) |
-| Windows 11 · ARM | [**Windows ARM64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.3/FPV-Studio-Windows-arm64.zip) |
+| macOS 14+ · Apple Silicon / Intel | [**Mac Universal · DMG**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.4/FPV-Studio-Mac-Universal.dmg) |
+| Windows 11 · Intel / AMD | [**Windows x64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.4/FPV-Studio-Windows-x64.zip) |
+| Windows 11 · ARM | [**Windows ARM64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.4/FPV-Studio-Windows-arm64.zip) |
 
 ## Español
 
-**FPV Studio 0.8.3** permite guardar el H.264 original de las DJI sin volver a codificarlo. LiveView y Multi incorporan un panel de rendimiento con CPU, GPU, RAM, espacio disponible y estado de cada señal. El motor en Rust selecciona la aceleración de vídeo según el equipo.
+**FPV Studio 0.8.4** selecciona el método de grabación por piloto. **Automático** guarda el H.264 original de las DJI compatibles y usa H.264 recodificado para el resto. En Multi, **Grabar todo** inicia las pistas con señal y el mosaico con un reloj común. Rendimiento muestra el método y el tiempo de grabación disponible estimado.
 
 - **LiveView** muestra una señal de DJI Goggles 3 por USB. Guarda capturas PNG y vídeos MP4 en H.264 o H.265 si el equipo admite HEVC.
 - **Multi** combina hasta cuatro pilotos. Mezcla DJI por USB, vídeo HDMI o analógico AV/CVBS mediante capturadoras UVC y Walksnail Goggles X por RTSP experimental. Edita nombres, registra vueltas y graba las cuatro señales y el mosaico. En OBS puedes mostrar solo la imagen, los nombres o los datos de carrera.
@@ -64,7 +64,7 @@ Gracias a **Álvaro ([@alantoad](https://github.com/alantoad))** por su contribu
 
 ## English
 
-**FPV Studio 0.8.3** can save the original DJI H.264 feed without re-encoding. LiveView and Multi now show CPU, GPU, RAM, free disk space and signal health. The Rust engine selects video acceleration based on the computer.
+**FPV Studio 0.8.4** chooses a recording method for each pilot. **Automatic** copies the original H.264 stream from compatible DJI goggles and encodes other feeds in H.264. In Multi, **Record all** starts live tracks and the grid on a common clock. Performance shows the recording method and estimated recording time remaining.
 
 - **LiveView** displays one pair of DJI Goggles 3 over USB. Save PNG snapshots and H.264 or H.265 MP4 recordings on systems with a compatible encoder.
 - **Multi** combines up to four pilots. Mix DJI USB feeds, HDMI or analog AV/CVBS through UVC capture devices and experimental Walksnail Goggles X RTSP feeds. Edit names, time laps and record the four feeds and mosaic. Choose clean video, names or racing data for OBS.

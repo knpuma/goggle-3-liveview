@@ -1,10 +1,10 @@
-# FPV Studio 0.8.3 para Windows
+# FPV Studio 0.8.4 para Windows
 
 [English](README.md) · [Guía visual de conexión](https://knpuma.github.io/goggle-3-liveview/es.html#configurar) · [Versiones oficiales](https://github.com/knpuma/goggle-3-liveview/releases)
 
 FPV Studio reúne **LiveView** y **Multi**. La tarjeta de SimView aparece desactivada en Windows. SimView requiere un Mac con Apple Silicon.
 
-## Equipo para cuatro pilotos · 0.8.3
+## Equipo para cuatro pilotos · 0.8.4
 
 Estos requisitos son orientativos para **Multi con cuatro pilotos y una emisión de OBS a 1080p y 30 fps**. Usa la columna **Recomendado** si también vas a grabar las cuatro señales a la vez. El rendimiento depende de las entradas, los controladores y las escenas de OBS.
 
@@ -27,13 +27,15 @@ Usa Ethernet y activa la codificación H.264 por hardware en OBS. Comprueba que 
 
 **H.264 en directo** · LiveView y Multi intentan usar Direct3D 11 Video Acceleration (D3D11VA). Si el equipo no ofrece aceleración compatible, la CPU puede asumir la decodificación. Si aparecen cortes, desactiva **Aceleración H.264** en Vídeo y vuelve a conectar la señal. El ajuste no afecta a las capturadoras UVC ni al códec elegido para grabar.
 
-### Grabación directa y diagnóstico
+### Grabación automática y diagnóstico
 
-1. En **Vídeo**, elige **H.264** y activa **DJI · Guardar H.264 original** antes de iniciar la grabación. La opción viene desactivada. Cada pista DJI compatible se guarda en MP4 sin recodificar. La vista previa sigue necesitando decodificación.
-2. Espera al siguiente fotograma clave. Las pistas pueden comenzar en momentos distintos y los cortes de 5 o 10 minutos se ajustan a los fotogramas clave. La resolución y la tasa de bits son las de origen. Si la señal no contiene información de frecuencia, se asumen 60 fps. Si necesitas ajustar el perfil o grabar en H.265, desactiva la copia directa o elige H.265.
-3. El mosaico, las capturadoras UVC y las entradas RTSP siguen usando el perfil de grabación. El cálculo de 27 GB por hora corresponde a cinco vídeos a 12 Mb/s. La copia directa puede ocupar más o menos espacio.
-4. Abre **Rendimiento** antes de emitir. Se comprueban las entradas asignadas cada segundo. Una señal figura como estable tras cinco comprobaciones consecutivas sin cortes ni omisiones detectadas. Verifica también los fps de cada piloto. La CPU se expresa sobre la capacidad del equipo. CPU y RAM incluyen los procesos de vídeo de la app. La GPU refleja la actividad global y «—» indica que no hay datos. Estos indicadores se quedan fuera de la salida para OBS.
-5. Con las entradas desconectadas, **Probar grabación** en Multi comprueba los cuatro codificadores y el mosaico con señales simuladas. El panel indica el último codificador detectado. **HW** significa que se ha confirmado la ruta de hardware y **Auto** que el sistema decide. Haz una prueba completa con tu equipo y OBS antes de la carrera.
+1. **Vídeo → Automático** es la opción predeterminada. Se mantiene una selección anterior de H.265. Para controlar la calidad de todas las pistas, elige H.264 o H.265 antes de grabar. El inicio de grabación al recibir vídeo es un ajuste independiente.
+2. En Multi, **Grabar todo** inicia los pilotos con señal y el mosaico con un reloj común. **Grabar pilotos** inicia solo las pistas individuales. Puedes detenerlas con **Parar todo**. La latencia de cada entrada puede variar. El reloj común no sincroniza físicamente las cámaras.
+3. **Copia** conserva el H.264 original de las DJI por USB. La aplicación busca un fotograma clave en los últimos tres segundos de vídeo comprimido y ajusta el inicio visible del MP4 al momento de pulsar REC. No añade tres segundos de vídeo visible. Los cortes de 5 o 10 minutos se ajustan a fotogramas clave. La frecuencia se lee de la señal o se estima a partir de las imágenes recibidas.
+4. **Respaldo** indica que la aplicación ha pasado a codificar en H.264. Si no hay un fotograma clave o una frecuencia fiable, el modo automático puede usar este método desde el principio. Si falla la copia en directo y sigue llegando vídeo, la grabación continúa en otro MP4. Puede quedar un hueco durante el cambio. Las capturadoras UVC, las entradas RTSP y el mosaico se codifican según el perfil.
+5. Comprueba en **Rendimiento** el tiempo restante y el consumo de disco. La estimación utiliza las tasas medidas y, cuando faltan, las del perfil. Reserva 1 GiB de margen. El tamaño de las copias depende de la señal de origen.
+6. Abre **Rendimiento** antes de emitir. Se comprueban las entradas asignadas cada segundo. Una señal figura como estable tras cinco comprobaciones consecutivas sin cortes ni omisiones detectadas. Verifica también los fps de cada piloto. La CPU se expresa sobre la capacidad del equipo. CPU y RAM incluyen los procesos de vídeo de la app. La GPU refleja la actividad global y «—» indica que no hay datos. Estos indicadores se quedan fuera de la salida para OBS.
+7. Con las entradas desconectadas, **Probar grabación** en Multi comprueba los cuatro codificadores y el mosaico con señales simuladas. El panel indica el último codificador detectado. **HW** significa que se ha confirmado la ruta de hardware y **Auto** que el sistema decide. Haz una prueba completa con tu equipo y OBS antes de la carrera.
 
 Windows comprueba si el decodificador puede procesar H.264 con D3D11VA y usa la CPU si la comprobación falla. Para grabar, Media Foundation busca un codificador compatible con el códec y el adaptador. Puede usar los motores de NVIDIA, Intel o AMD que el controlador exponga a Windows. D3D11 permite componer el mosaico y entregar texturas al codificador cuando ambos lo admiten. La compatibilidad con NVENC, Quick Sync o AMF en otra aplicación no garantiza que el controlador ofrezca la misma ruta a Media Foundation.
 
@@ -64,7 +66,7 @@ Usa las gafas como pantalla principal durante el vuelo. Si falta imagen, descone
 - Edita los nombres de los pilotos durante la carrera. **Pilotos** permite guardar perfiles con nombres, colores y posiciones. Revisa las asignaciones USB al iniciar una sesión.
 - En **OBS**, elige una fuente y los rótulos visibles. **Solo imagen** oculta los elementos de FPV Studio. El OSD que ya venía en la señal permanece visible. Abre la salida y captura la ventana **FPV Studio · OBS** en OBS.
 - **Tiempos** abre la clasificación en directo. El primer paso inicia el reloj y los siguientes cierran vueltas. Marca los pasos con **Vuelta**, con Opción + 1–4 en Mac o con Mayús + 1–4 en Windows. También puedes conectar RotorHazard o FPVTrackside en una red privada. Exporta el informe antes de salir.
-- Elige H.264 o H.265 en **Vídeo** antes de grabar. La disponibilidad de cada codificador depende del equipo. Las capturas y grabaciones se guardan en la carpeta **Goggle 3 LiveView** de Películas o Vídeos. El diagnóstico sintético mide los codificadores. Antes del evento prueba todas las entradas y la emisión real de OBS durante al menos 30 minutos.
+- Elige Automático, H.264 o H.265 en **Vídeo** antes de grabar. La disponibilidad de cada codificador depende del equipo. Las capturas y grabaciones se guardan en la carpeta **Goggle 3 LiveView** de Películas o Vídeos. El diagnóstico sintético mide los codificadores. Antes del evento prueba todas las entradas y la emisión real de OBS durante al menos 30 minutos.
 
 ## Multi · Cuatro entradas de vídeo
 
@@ -115,7 +117,7 @@ En **OBS** puedes elegir el mosaico, fijar un piloto o seguir el visor. Al desta
 
 ## Vídeo y grabación
 
-Elige el códec y el perfil en **Vídeo** antes de iniciar la grabación. Cada MP4 se guarda a 1920 × 1080 sin audio. Estas son las tasas objetivo por archivo.
+Elige el códec y el perfil en **Vídeo** antes de iniciar la grabación. Los MP4 recodificados se guardan a 1920 × 1080 sin audio. Estas son las tasas objetivo por archivo.
 
 | Calidad | H.264 / AVC | H.265 / HEVC |
 | --- | --- | --- |
@@ -123,7 +125,7 @@ Elige el códec y el perfil en **Vídeo** antes de iniciar la grabación. Cada M
 | Equilibrada | 12 Mb/s | 8 Mb/s |
 | Alta calidad | 24 Mb/s | 16 Mb/s |
 
-Si HEVC falla, prueba H.264. La grabación automática se inicia con la primera imagen. La baja latencia se aplica al reconectar. Las entradas UVC admiten capturas PNG, grabación y mosaico.
+Si HEVC falla, prueba H.264. Si activas el inicio al conectar, se empieza a grabar con la primera imagen. La baja latencia se aplica al reconectar. Las entradas UVC admiten capturas PNG, grabación y mosaico.
 
 ## Actualización
 
