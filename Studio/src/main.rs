@@ -7,6 +7,8 @@ mod health;
 mod input;
 mod media;
 mod prefs;
+#[cfg(any(test, windows))]
+mod preview_simd;
 mod replay;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod sim;
