@@ -245,6 +245,6 @@ jobs:
             $n++
             $env:COPY = $variant
             $env:FPV_TEST_DIR = (New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\pipe$n").FullName
-            & "$env:RUNNER_TEMP\B.exe" --ignored --exact engine::compressed_check::four_inputs --nocapture
-            if ($LASTEXITCODE -ne 0 -or (Get-ChildItem "$env:FPV_TEST_DIR\*.mp4").Count -ne 5) { throw 'Invalid compressed check' }
+            $proc = Start-Process "$env:RUNNER_TEMP\B.exe" -NoNewWindow -ArgumentList '--ignored --exact engine::compressed_check::four_inputs --nocapture' -Wait -PassThru
+            if ($proc.ExitCode -ne 0 -or (Get-ChildItem "$env:FPV_TEST_DIR\*.mp4").Count -ne 5) { throw 'Invalid compressed check' }
           }

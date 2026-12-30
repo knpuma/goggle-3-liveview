@@ -944,7 +944,10 @@ impl Studio {
                             .char_limit(26),
                     );
                 }
-                let w = (ui.available_width() - if multi { 405. } else { 350. }).clamp(115., 400.);
+                // Leave room for the recording controls even when a device
+                // supplies a long name or the performance panel is open.
+                let visible = ui.clip_rect().right() - ui.cursor().left();
+                let w = (visible - if multi { 416. } else { 360. }).clamp(115., 400.);
                 let id = self.prefs.grid.ids[i].clone();
                 let label = self
                     .devices
@@ -959,8 +962,10 @@ impl Studio {
                         }
                     });
                 ui.add_enabled_ui(!running, |ui| {
+                    ui.set_max_width(w);
                     ComboBox::from_id_salt("input")
                         .width(w)
+                        .truncate()
                         .selected_text(label)
                         .show_ui(ui, |ui| {
                             ui.selectable_value(
