@@ -1,13 +1,18 @@
 //! Copy complete Annex B pictures from a DJI feed to an MP4 muxer.
 //! Capture never waits for the disk, a pipe to the muxer, or an encoder.
-use crate::engine::{Feed, Res, Work, decoder, err, output};
+mod mux;
+mod timing;
+#[cfg(test)]
+use crate::engine::Work;
+use crate::engine::{Feed, Res, decoder, err, output};
+use mux::Mux;
 use std::{
-    io::Write,
+    collections::VecDeque,
     path::PathBuf,
-    process::{Child, Stdio},
+    process::Stdio,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicU8, AtomicUsize, Ordering::*},
+        atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering::*},
         mpsc::{self, Receiver, SyncSender},
     },
     time::{Duration, Instant},
@@ -16,6 +21,8 @@ use std::{
 const START: &[u8] = &[0, 0, 0, 1];
 const MAX_FRAME: usize = 4 * 1024 * 1024;
 const MAX_PENDING: usize = 8 * 1024 * 1024;
+const WINDOW: Duration = Duration::from_secs(3);
+const HISTORY: usize = 24 * 1024 * 1024;
 const WAITING: u8 = 0;
 const COPYING: u8 = 1;
 const OVERFLOW: u8 = 2;
@@ -31,6 +38,12 @@ struct Stream {
     started: bool,
     headers: Headers,
     output: Option<Output>,
+    current: Option<Picture>,
+    first_slice: Option<Instant>,
+    history: VecDeque<Arc<Picture>>,
+    bytes: usize,
+    count: u64,
+    declared: Option<f64>,
 }
 
 #[derive(Clone, Default, PartialEq)]
@@ -45,6 +58,8 @@ impl Headers {
 }
 
 struct Picture {
+    number: u64,
+    rate: Option<f64>,
     at: Instant,
     key: bool,
     headers: Headers,
@@ -58,28 +73,77 @@ struct Session {
 }
 struct Output {
     session: Arc<Session>,
-    sender: SyncSender<Picture>,
-    current: Option<Picture>,
-}
-
-impl Output {
-    fn send(&mut self) -> bool {
-        let Some(picture) = self.current.take() else {
-            return true;
-        };
-        let size = picture.bytes.len();
-        if self.session.queued.fetch_add(size, Relaxed) + size > MAX_PENDING
-            || self.sender.try_send(picture).is_err()
-        {
-            self.session.queued.fetch_sub(size, Relaxed);
-            return false;
-        }
-        true
-    }
+    sender: SyncSender<Arc<Picture>>,
 }
 
 impl Stream {
+    // Drop old compressed data on every completed access unit. The byte and
+    // picture limits also apply when a source emits a burst without pacing.
+    fn trim(&mut self, now: Instant) {
+        while self.history.front().is_some_and(|p| {
+            now.saturating_duration_since(p.at) > WINDOW
+                || self.bytes > HISTORY
+                || self.history.len() > 720
+        }) {
+            self.bytes -= self.history.pop_front().unwrap().bytes.len();
+        }
+    }
+    fn rates(&self) -> Option<(f64, u64)> {
+        let first = self.history.front()?;
+        let last = self.history.back()?;
+        let span = last.at.saturating_duration_since(first.at).as_secs_f64();
+        if span < 0.75 || self.history.len() < 8 {
+            return None;
+        }
+        let fps = (self.history.len() - 1) as f64 / span;
+        let rate = ((self.bytes - first.bytes.len()) as f64 * 8.0 / span).round() as u64;
+        Some((fps, rate))
+    }
+    fn fps(&self) -> Option<f64> {
+        self.declared.or_else(|| {
+            let (measured, _) = self.rates()?;
+            if !(5.0..=240.0).contains(&measured) {
+                return None;
+            }
+            // Reject a misleading average from a decoder probe burst or a
+            // long stall. Both halves must describe a similar frame rate.
+            let mid = self.history.len() / 2;
+            let left = self.history[mid]
+                .at
+                .saturating_duration_since(self.history.front()?.at)
+                .as_secs_f64();
+            if (left * measured / mid as f64 - 1.).abs() > 0.12 {
+                return None;
+            }
+            let hz = [
+                24., 25., 30., 48., 50., 60., 90., 100., 120., 144., 200., 240.,
+            ]
+            .into_iter()
+            .find(|f: &f64| (*f - measured).abs() / measured < 0.015)
+            .unwrap_or(measured);
+            Some(hz)
+        })
+    }
+    fn send(&mut self) {
+        let Some(p) = self.current.take() else { return };
+        let picture = Arc::new(p);
+        let size = picture.bytes.len();
+        self.bytes += size;
+        self.history.push_back(picture.clone());
+        self.trim(picture.at);
+        if let Some(out) = &self.output {
+            if out.session.queued.fetch_add(size, Relaxed) + size > MAX_PENDING
+                || out.sender.try_send(picture).is_err()
+            {
+                out.session.queued.fetch_sub(size, Relaxed);
+                self.fail();
+            }
+        }
+    }
     fn fail(&mut self) {
+        self.current = None;
+        self.history.clear();
+        self.bytes = 0;
         if let Some(out) = self.output.take() {
             out.session.status.store(OVERFLOW, Release);
         }
@@ -99,25 +163,29 @@ impl Stream {
                 return;
             }
             if kind == 7 {
+                self.declared = timing::fps(n);
                 self.headers.sps = n.as_slice().into();
             } else {
                 self.headers.pps = n.as_slice().into();
             }
             return;
         }
-        let Some(out) = &mut self.output else { return };
+
         if !matches!(kind, 1 | 5) || !self.headers.ready() {
             return;
         }
         if first {
-            out.current = Some(Picture {
-                at: Instant::now(),
+            self.count += 1;
+            self.current = Some(Picture {
+                at: self.first_slice.take().unwrap_or_else(Instant::now),
+                number: self.count,
+                rate: self.fps(),
                 key: kind == 5,
                 headers: self.headers.clone(),
                 bytes: Vec::with_capacity(n.len() + START.len()),
             });
         }
-        if let Some(picture) = &mut out.current {
+        if let Some(picture) = &mut self.current {
             if picture.bytes.len() + START.len() + n.len() > MAX_FRAME {
                 self.fail();
                 return;
@@ -134,9 +202,7 @@ impl Stream {
                 self.partial.clear();
                 self.started = true;
                 self.zeros = 0;
-                if self.output.is_none() && self.headers.ready() {
-                    return;
-                }
+
                 continue;
             }
             if b == 0 {
@@ -162,8 +228,11 @@ impl Stream {
                             1 | 5 => self.partial.len() == 2 && b & 128 != 0,
                             _ => false,
                         };
-                        if boundary && self.output.as_mut().is_some_and(|out| !out.send()) {
-                            self.fail();
+                        if boundary {
+                            self.send();
+                            if matches!(kind, 1 | 5) {
+                                self.first_slice = Some(Instant::now());
+                            }
                         }
                     }
                 }
@@ -183,10 +252,6 @@ impl Tap {
     pub fn push(&self, bytes: &[u8]) {
         let mut tap = self.0.lock().unwrap();
         if let Some(stream) = tap.as_mut() {
-            // Cache stream initialization even if the goggles only send it once.
-            if stream.output.is_none() && stream.headers.ready() {
-                return;
-            }
             stream.append(bytes);
         }
     }
@@ -195,10 +260,22 @@ impl Tap {
         // Only a finite fixture is known to end on a complete picture.
         if let Some(mut stream) = self.0.lock().unwrap().take() {
             stream.unit();
-            if stream.output.as_mut().is_some_and(|o| !o.send()) {
-                stream.fail();
-            }
+            stream.send();
         }
+    }
+    pub fn connected(&self) -> bool {
+        self.0.lock().unwrap().is_some()
+    }
+    pub fn bitrate(&self) -> Option<u64> {
+        let tap = self.0.lock().unwrap();
+        let stream = tap.as_ref()?;
+        if stream.history.back()?.at.elapsed() > Duration::from_secs(1) {
+            return None;
+        }
+        Some(stream.rates()?.1)
+    }
+    pub fn fps(&self) -> Option<f64> {
+        self.0.lock().unwrap().as_ref()?.fps()
     }
     pub fn status(&self) -> Option<bool> {
         let tap = self.0.lock().unwrap();
@@ -213,66 +290,130 @@ impl Tap {
                 .is_some_and(|o| Arc::ptr_eq(&o.session, session))
         {
             stream.output = None;
-            stream.partial = Vec::new();
-            stream.started = false;
-            stream.zeros = 0;
         }
     }
 }
 
+#[cfg(test)]
 pub(crate) fn record(feed: &Arc<Feed>, name: &str, minutes: u32) -> Option<Work> {
+    prepare(feed, name, minutes, Instant::now()).map(Work::start)
+}
+
+pub(crate) fn prepare(
+    feed: &Arc<Feed>,
+    name: &str,
+    minutes: u32,
+    epoch: Instant,
+) -> Option<impl FnOnce(Arc<AtomicBool>) -> Res<()> + Send + 'static + use<>> {
     // A decoder can read the entire probe window at startup. At low bitrates
     // this may contain hundreds of tiny frames, especially on Windows.
     // The byte budget above is still enforced independently per recording.
     let (sender, rx) = mpsc::sync_channel(512);
     let session = Arc::new(Session::default());
+    let frame = feed.frame();
+    let mut prefix = VecDeque::new();
+    let mut offset = 0.;
+    let mut measured = None;
     {
         let mut tap = feed.direct.0.lock().unwrap();
         let stream = tap.as_mut()?;
         if stream.output.is_some() {
-            return Some(Work::start(|_| Err("H.264 · REC".into())));
+            return None;
         }
-        if stream.headers.ready() {
-            stream.partial.clear();
-            stream.started = false;
-            stream.zeros = 0;
+        stream.trim(epoch);
+        if let Some(frame) = frame {
+            let rate = stream.fps()?;
+            measured = Some(rate);
+            if epoch.saturating_duration_since(frame.at) > Duration::from_millis(500) {
+                return None;
+            }
+            // Anchor to the displayed decoder timeline, not pipe write times:
+            // a single write can include multiple future compressed pictures.
+            let distance = epoch.saturating_duration_since(frame.at).as_secs_f64() * rate;
+            let target = frame.number + distance.round() as u64;
+            let pos = stream
+                .history
+                .iter()
+                .rposition(|p| p.key && p.number <= target && p.headers == stream.headers)?;
+            let key = &stream.history[pos];
+            let skip = (target - key.number) as f64;
+            if skip / rate > WINDOW.as_secs_f64() || target > stream.count + 2 {
+                return None;
+            }
+            offset = -(skip / rate - 0.0005).max(0.);
+            prefix.extend(stream.history.iter().skip(pos).cloned());
+        } else if feed.count.load(Acquire) > 0 {
+            // A previously active decoder with a stale frame has no valid clock anchor.
+            return None;
+        } else if let Some(pos) = stream
+            .history
+            .iter()
+            .rposition(|p| p.key && p.headers == stream.headers)
+        {
+            prefix.extend(stream.history.iter().skip(pos).cloned());
         }
         stream.output = Some(Output {
             session: session.clone(),
             sender,
-            current: None,
         });
     }
     let feed = feed.clone();
     let name = name.to_owned();
-    Some(Work::start(move |stop| {
-        let result = run(&name, minutes, &session, rx, || {
+    let startup = Startup {
+        epoch,
+        prefix,
+        offset,
+        measured,
+    };
+    Some(move |stop: Arc<AtomicBool>| {
+        let result = run(&name, minutes, &session, rx, startup, || {
             if stop.load(Acquire) {
                 feed.direct.detach(&session);
             }
         });
         feed.direct.detach(&session);
         result
-    }))
+    })
+}
+
+struct Startup {
+    epoch: Instant,
+    prefix: VecDeque<Arc<Picture>>,
+    offset: f64,
+    measured: Option<f64>,
 }
 
 fn run(
     name: &str,
     minutes: u32,
     session: &Session,
-    rx: Receiver<Picture>,
+    rx: Receiver<Arc<Picture>>,
+    mut startup: Startup,
     mut poll: impl FnMut(),
 ) -> Res<()> {
     let mut clip: Option<Clip> = None;
     let limit = Duration::from_secs(u64::from(minutes) * 60);
+    let mut last_picture = Instant::now();
+    let mut stalled = false;
     loop {
         poll();
-        let picture = match rx.recv_timeout(Duration::from_millis(40)) {
-            Ok(picture) => picture,
-            Err(mpsc::RecvTimeoutError::Disconnected) => break,
-            Err(_) => continue,
+        let picture = if let Some(p) = startup.prefix.pop_front() {
+            p
+        } else {
+            match rx.recv_timeout(Duration::from_millis(40)) {
+                Ok(picture) => {
+                    session.queued.fetch_sub(picture.bytes.len(), Relaxed);
+                    picture
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                Err(_) if last_picture.elapsed() > Duration::from_secs(1) => {
+                    stalled = true;
+                    break;
+                }
+                Err(_) => continue,
+            }
         };
-        session.queued.fetch_sub(picture.bytes.len(), Relaxed);
+        last_picture = Instant::now();
         if let Some(current) = &clip {
             let change = current.headers != picture.headers;
             let split = minutes > 0 && picture.at.duration_since(current.start) >= limit;
@@ -285,9 +426,18 @@ fn run(
         }
         if clip.is_none() {
             if !picture.key {
+                if startup.epoch.elapsed() > Duration::from_secs(1) {
+                    break;
+                }
                 continue;
             }
-            clip = Some(Clip::open(name, &picture)?);
+            clip = Some(Clip::open(
+                name,
+                &picture,
+                startup.offset,
+                startup.measured.take(),
+            )?);
+            startup.offset = 0.;
             let _ = session
                 .status
                 .compare_exchange(WAITING, COPYING, AcqRel, Acquire);
@@ -298,14 +448,14 @@ fn run(
         c.finish()?;
     }
     match session.status.load(Acquire) {
-        COPYING => Ok(()),
+        COPYING if !stalled => Ok(()),
         OVERFLOW => Err("H.264 · Cola llena / Buffer full".into()),
         _ => Err("H.264 · Sin fotograma clave / No keyframe".into()),
     }
 }
 
 struct Clip {
-    mux: Child,
+    mux: Mux,
     _resource: crate::health::Child,
     tmp: PathBuf,
     path: PathBuf,
@@ -313,14 +463,13 @@ struct Clip {
     headers: Headers,
 }
 impl Clip {
-    fn open(name: &str, picture: &Picture) -> Res<Self> {
+    fn open(name: &str, picture: &Picture, offset: f64, measured: Option<f64>) -> Res<Self> {
         let path = output(name, "mp4")?;
         let tmp = path.with_extension("partial");
         if path.try_exists().map_err(err)? || tmp.try_exists().map_err(err)? {
             return Err("MP4 · Archivo existente / File exists".into());
         }
-        // The H.264 parser reads timing from the SPS. 60 Hz is the same
-        // fallback used for DJI replays with no timing metadata.
+        let rate = measured.or(picture.rate).ok_or("H.264 · FPS")?;
         let mux = decoder()?
             .args([
                 "-abort_on",
@@ -332,7 +481,7 @@ impl Clip {
                 "-analyzeduration",
                 "100000",
                 "-framerate",
-                "60",
+                &format!("{rate:.6}"),
                 "-f",
                 "h264",
                 "-i",
@@ -342,6 +491,12 @@ impl Clip {
                 "copy",
                 "-f",
                 "mp4",
+                "-use_editlist",
+                "1",
+                "-avoid_negative_ts",
+                "disabled",
+                "-output_ts_offset",
+                &format!("{offset:.6}"),
                 "-n",
             ])
             .arg(&tmp)
@@ -350,7 +505,7 @@ impl Clip {
             .map_err(err)?;
         let _resource = crate::health::child(mux.id());
         let mut clip = Self {
-            mux,
+            mux: Mux::new(mux),
             _resource,
             tmp,
             path,
@@ -364,25 +519,16 @@ impl Clip {
         Ok(clip)
     }
     fn write(&mut self, bytes: &[u8]) -> Res<()> {
-        self.mux
-            .stdin
-            .as_mut()
-            .unwrap()
-            .write_all(bytes)
-            .map_err(err)
+        self.mux.write(bytes)
     }
     fn finish(mut self) -> Res<()> {
-        drop(self.mux.stdin.take());
-        if !self.mux.wait().map_err(err)?.success() {
-            return Err("MP4 · H.264".into());
-        }
+        self.mux.finish()?;
         std::fs::rename(&self.tmp, &self.path).map_err(err)
     }
 }
 impl Drop for Clip {
     fn drop(&mut self) {
-        drop(self.mux.stdin.take());
-        let _ = self.mux.wait();
+        self.mux.close();
         let _ = std::fs::remove_file(&self.tmp);
     }
 }
@@ -392,14 +538,83 @@ mod tests {
     use super::*;
     use crate::engine::{self, Profile};
 
-    fn subscribe() -> (Stream, Receiver<Picture>, Arc<Session>) {
+    #[test]
+    fn history_expires_and_measures_without_timing_metadata() {
+        let mut s = Stream::default();
+        let base = Instant::now();
+        for n in 0..=160u64 {
+            let at = base + Duration::from_millis(n * 25);
+            s.current = Some(Picture {
+                at,
+                number: n,
+                key: n % 40 == 0,
+                rate: None,
+                headers: Headers::default(),
+                bytes: vec![0; 1000],
+            });
+            s.send();
+        }
+        assert_eq!(s.history.front().unwrap().number, 40);
+        assert_eq!(s.bytes, 121000);
+        assert_eq!(s.rates(), Some((40., 320000)));
+        assert_eq!(s.fps(), Some(40.));
+        s.trim(base + Duration::from_secs(8));
+        assert!(s.history.is_empty() && s.bytes == 0 && s.fps().is_none());
+    }
+
+    #[test]
+    fn burst_does_not_invent_a_rate() {
+        let mut stream = Stream::default();
+        stream.append(&[0, 0, 1, 7, 3, 0, 0, 1, 8, 7]);
+        for _ in 0..200 {
+            stream.append(&[0, 0, 1, 5, 128]);
+        }
+        assert!(stream.fps().is_none());
+    }
+
+    #[test]
+    #[ignore = "requires a bundled decoder and a 30 fps sequence with an IDR every second"]
+    fn aligned_preroll() {
+        let dir = std::env::var("FPV_FIXTURES").unwrap();
+        let f = Arc::new(Feed::default());
+        let playback = engine::connect(
+            format!("demo:{dir}/channel-1.h264"),
+            f.clone(),
+            Profile::default(),
+        );
+        let start = Instant::now();
+        while f.count.load(Acquire) < 46 {
+            assert!(start.elapsed() < Duration::from_secs(5));
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let epoch = Instant::now();
+        let n = f.count.load(Acquire);
+        assert!((46..=50).contains(&n));
+        let capture = Work::start(prepare(&f, "Preroll", 0, epoch).unwrap());
+        println!("Starting preview at frame {n}");
+        playback.join().unwrap();
+        capture.join().unwrap();
+        let path = std::fs::read_dir(crate::engine::directory())
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|p| p.path())
+            .find(|p| {
+                p.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("Preroll-")
+            })
+            .unwrap();
+        assert_eq!(crate::benchmark::samples(&path).unwrap(), 120);
+    }
+
+    fn subscribe() -> (Stream, Receiver<Arc<Picture>>, Arc<Session>) {
         let session = Arc::new(Session::default());
         let (sender, rx) = mpsc::sync_channel(2);
         let stream = Stream {
             output: Some(Output {
                 session: session.clone(),
                 sender,
-                current: None,
             }),
             ..Default::default()
         };
@@ -449,6 +664,8 @@ mod tests {
         feed.direct.0.lock().unwrap().as_mut().unwrap().output = stream.output.take();
         feed.direct.push(&[0, 0, 1, 5, 128, 3, 0, 0, 1, 1, 128]);
         feed.direct.detach(&state);
+        // Continuous buffering also finishes the preceding non-IDR slice.
+        assert!(!rx.try_recv().unwrap().key);
         let pic = rx.try_recv().unwrap();
         assert!(pic.key && pic.headers.ready());
         assert_eq!(pic.bytes, [0, 0, 0, 1, 5, 128, 3]);
@@ -541,30 +758,43 @@ mod tests {
             output: Some(Output {
                 session: state.clone(),
                 sender: tx,
-                current: None,
             }),
             ..Default::default()
         };
         stream.append(&bytes);
         stream.unit();
-        assert!(stream.output.as_mut().unwrap().send());
+        stream.send();
         drop(stream);
         let (tx2, rx2) = mpsc::sync_channel(180);
         let mut count = 0;
-        for (i, mut p) in rx.into_iter().enumerate() {
+        for (i, p) in rx.into_iter().enumerate() {
             count += 1;
             if i < 7 {
                 state.queued.fetch_sub(p.bytes.len(), Relaxed);
                 continue;
             }
+            let mut p = Arc::try_unwrap(p).ok().unwrap();
             if i >= 38 {
                 p.at += Duration::from_secs(60);
             }
-            tx2.send(p).unwrap();
+            tx2.send(Arc::new(p)).unwrap();
         }
         drop(tx2);
         assert_eq!(count, 150);
-        run("Split", 1, &state, rx2, || {}).unwrap();
+        run(
+            "Split",
+            1,
+            &state,
+            rx2,
+            Startup {
+                epoch: Instant::now(),
+                prefix: VecDeque::new(),
+                offset: 0.,
+                measured: None,
+            },
+            || {},
+        )
+        .unwrap();
         let mut files = std::fs::read_dir(root)
             .unwrap()
             .map(|f| f.unwrap().path())

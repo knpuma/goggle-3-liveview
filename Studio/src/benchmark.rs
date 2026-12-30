@@ -55,12 +55,11 @@ pub(crate) fn available(path: &Path) -> Option<u64> {
 
 /// Approximate full minutes for the aggregate bitrate of all selected writers.
 /// Reserve 1 GiB for the OS and MP4 finalization.
-pub fn remaining(dir: &Path, bitrate_bps: u64) -> Option<u64> {
+pub fn remaining(free_bytes: u64, bitrate_bps: u64) -> Option<u64> {
     if bitrate_bps == 0 {
         return None;
     }
-    let dir = dir.ancestors().find(|p| p.is_dir())?;
-    let usable = available(dir)?.saturating_sub(1 << 30);
+    let usable = free_bytes.saturating_sub(1 << 30);
     Some(usable.saturating_mul(8) / bitrate_bps / 60)
 }
 
@@ -265,9 +264,10 @@ mod tests {
     use super::*;
     #[test]
     fn disk_estimate() {
-        let dir = std::env::temp_dir();
-        assert_eq!(remaining(&dir, 0), None);
-        assert!(remaining(&dir, 12_000_000).is_some());
+        let free = available(&std::env::temp_dir()).unwrap();
+        assert_eq!(remaining(free, 0), None);
+        assert_eq!(remaining(1 << 30, 12_000_000), Some(0));
+        assert_eq!(remaining((1 << 30) + 27_000_000_000, 60_000_000), Some(60));
     }
     #[test]
     #[ignore = "uses five native MP4 encoders"]

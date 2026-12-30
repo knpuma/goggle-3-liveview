@@ -42,9 +42,18 @@ fn dir() -> PathBuf {
     }
 }
 impl Prefs {
+    fn decode(data: &[u8]) -> Option<Self> {
+        // Old settings used "direct" (off by default). A missing "automatic"
+        // selects the new default, except for an explicit HEVC choice.
+        let mut prefs: Self = serde_json::from_slice(data).ok()?;
+        if prefs.profile.hevc {
+            prefs.profile.direct = false;
+        }
+        Some(prefs)
+    }
     pub fn load() -> Self {
         if let Ok(data) = std::fs::read(dir().join("settings.json")) {
-            if let Ok(s) = serde_json::from_slice(&data) {
+            if let Some(s) = Self::decode(&data) {
                 return s;
             }
         }
@@ -106,6 +115,7 @@ impl Prefs {
         }
         let p = &mut s.profile;
         p.hevc = old["recordingCodec"] == "H.265" || old["Profile"]["Codec"] == 1;
+        p.direct = !p.hevc;
         p.quality = if old["recordingQuality"] == "high" || old["Profile"]["Quality"] == 2 {
             2
         } else if old["recordingQuality"] == "compact" || old["Profile"]["Quality"] == 1 {
@@ -202,6 +212,26 @@ fn mac_values(bytes: &[u8]) -> Option<serde_json::Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn automatic_migration_and_manual_choices() {
+        for old in [
+            r#"{}"#,
+            r#"{"profile":{"direct":false,"hevc":false}}"#,
+            r#"{"profile":{"direct":true,"hevc":false}}"#,
+        ] {
+            let prefs = Prefs::decode(old.as_bytes()).unwrap();
+            assert!(prefs.profile.direct && !prefs.profile.hevc);
+        }
+        let old = Prefs::decode(br#"{"profile":{"direct":true,"hevc":true}}"#).unwrap();
+        assert!(!old.profile.direct && old.profile.hevc);
+        for (auto, hevc) in [(true, false), (false, false), (false, true)] {
+            let mut s = Prefs::default();
+            s.profile.direct = auto;
+            s.profile.hevc = hevc;
+            let saved = Prefs::decode(&serde_json::to_vec(&s).unwrap()).unwrap();
+            assert_eq!((saved.profile.direct, saved.profile.hevc), (auto, hevc));
+        }
+    }
     #[test]
     fn windows_positions() {
         let mut prefs = Prefs::default();

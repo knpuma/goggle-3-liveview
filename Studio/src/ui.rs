@@ -1,4 +1,5 @@
 mod monitor;
+mod recording;
 use crate::{
     engine::{self, Feed, Res, Work, err},
     input, media,
@@ -208,6 +209,7 @@ pub struct Studio {
     monitor: crate::health::Monitor,
     check: monitor::Preflight,
     recordings: [Option<Work>; 5],
+    recording_profiles: [engine::Profile; 5],
     skips: [Arc<AtomicU64>; 5],
     clock: [Clock; 4],
     timer: Timer,
@@ -284,6 +286,7 @@ impl Studio {
             monitor: Default::default(),
             check: Default::default(),
             recordings: Default::default(),
+            recording_profiles: Default::default(),
             skips: Default::default(),
             clock: Default::default(),
             timer: Timer::default(),
@@ -416,6 +419,9 @@ impl Studio {
         self.note.clear();
     }
     fn rec(&mut self, i: usize) {
+        self.rec_at(i, Instant::now());
+    }
+    fn rec_at(&mut self, i: usize, epoch: Instant) {
         if let Some(w) = &self.recordings[i] {
             w.stop();
             return;
@@ -435,11 +441,14 @@ impl Studio {
             format!("Pilot-{}", i + 1)
         };
         self.skips[i].store(0, Relaxed);
-        self.recordings[i] = Some(engine::record(
+        self.recording_profiles[i] = self.prefs.profile;
+        self.check.reset_output(i);
+        self.recordings[i] = Some(engine::record_at(
             feeds,
             self.prefs.profile,
             label,
             self.skips[i].clone(),
+            epoch,
         ))
     }
     fn tick(&mut self, ctx: &Context) {
@@ -497,6 +506,7 @@ impl Studio {
             self.last = Instant::now();
             dt
         });
+        let auto_epoch = Instant::now();
         for i in 0..4 {
             let full = (self.mode == Mode::Live && i == self.channel)
                 || self.selected == Some(i)
@@ -524,7 +534,7 @@ impl Studio {
             if s.auto && s.source.frame().is_some() {
                 s.auto = false;
                 if self.recordings[i].is_none() {
-                    self.rec(i)
+                    self.rec_at(i, auto_epoch)
                 }
             }
         }
@@ -1037,24 +1047,8 @@ impl Studio {
                 {
                     self.rec(i)
                 }
-                if recording && let Some(saving) = self.slots[i].source.direct_status() {
-                    ui.colored_label(
-                        if saving { LIME } else { COLORS[2] },
-                        if saving {
-                            "H.264"
-                        } else {
-                            t(es, "Espera", "Waiting")
-                        },
-                    )
-                    .on_hover_text(if saving {
-                        t(
-                            es,
-                            "Guardando la señal original",
-                            "Saving the original feed",
-                        )
-                    } else {
-                        t(es, "Esperando fotograma clave", "Waiting for a keyframe")
-                    });
+                if recording {
+                    self.recording_badge(ui, i, false);
                 }
                 if ui.add_enabled(running, Button::new("PNG")).clicked() {
                     if let Some(f) = self.slots[i].source.frame() {
@@ -1110,10 +1104,7 @@ impl Studio {
             Pane::Settings => {
                 let p = &mut self.prefs.profile;
                 ui.label(t(es, "Siguiente grabación · MP4", "Next recording · MP4"));
-                ui.horizontal(|ui| {
-                    ui.selectable_value(&mut p.hevc, false, "H.264");
-                    ui.selectable_value(&mut p.hevc, true, "H.265");
-                });
+                recording::choose_mode(ui, p, es);
                 ui.horizontal(|ui| {
                     for (i, label) in [
                         t(es, "Ahorro", "Compact"),
@@ -1127,19 +1118,6 @@ impl Studio {
                     }
                 });
                 ui.label(format!("1080p  ·  {} Mb/s", p.bitrate() / 1_000_000));
-                if !p.hevc {
-                    ui.checkbox(
-                        &mut p.direct,
-                        t(
-                            es,
-                            "DJI · Guardar H.264 original",
-                            "DJI · Save original H.264",
-                        ),
-                    );
-                    if p.direct {
-                        ui.small(t(es,"La pista DJI conserva la resolución y la calidad de origen. Empieza en el siguiente fotograma clave. Las demás entradas y el mosaico usan el perfil elegido.","The DJI track keeps the source resolution and quality. Recording begins at the next keyframe. Other feeds and the mosaic use your selected profile."));
-                    }
-                }
                 ui.horizontal(|ui| {
                     ui.selectable_value(&mut p.minutes, 0, t(es, "Sin dividir", "Single file"));
                     ui.selectable_value(&mut p.minutes, 5, "5 min");
@@ -1149,8 +1127,10 @@ impl Studio {
                     &mut p.auto,
                     t(es, "Grabar al recibir imagen", "Record on first frame"),
                 );
+                self.storage_estimate(ui);
                 ui.separator();
                 ui.label(t(es, "Al volver a conectar", "On reconnect"));
+                let p = &mut self.prefs.profile;
                 ui.checkbox(
                     &mut p.hardware,
                     t(es, "Aceleración H.264", "H.264 acceleration"),
@@ -1176,23 +1156,6 @@ impl Studio {
                     .clicked()
                 {
                     self.pane = Pane::Performance;
-                }
-                let n = self.recordings.iter().flatten().count().max(1);
-                if self
-                    .slots
-                    .iter()
-                    .any(|s| s.source.direct_status().is_some())
-                    || (p.direct && !p.hevc)
-                {
-                    ui.small(t(
-                        es,
-                        "La duración disponible varía con la señal original.",
-                        "Available recording time depends on the source bitrate.",
-                    ));
-                } else if let Some(min) =
-                    crate::benchmark::remaining(&engine::directory(), n as u64 * p.bitrate() as u64)
-                {
-                    ui.label(format!("≈ {min} min · {n} MP4"));
                 }
                 if self.mode == Mode::Multi
                     && ui
@@ -1658,33 +1621,7 @@ impl Studio {
                             }
                         }
                     }
-                    if ui
-                        .button(if self.recordings[4].is_some() {
-                            t(es, "Parar mosaico", "Stop grid")
-                        } else {
-                            t(es, "Grabar mosaico", "Record grid")
-                        })
-                        .clicked()
-                    {
-                        self.rec(4)
-                    }
-                    if ui
-                        .button(if self.recordings[..4].iter().any(Option::is_some) {
-                            t(es, "Parar MP4", "Stop MP4")
-                        } else {
-                            t(es, "Grabar pilotos", "Record pilots")
-                        })
-                        .clicked()
-                    {
-                        let stop = self.recordings[..4].iter().any(Option::is_some);
-                        for i in 0..4 {
-                            if self.recordings[i].is_some()
-                                || (!stop && self.slots[i].source.frame().is_some())
-                            {
-                                self.rec(i)
-                            }
-                        }
-                    }
+                    self.record_buttons(ui);
                 }
             }
         });
@@ -1828,17 +1765,19 @@ impl Studio {
                         self.prefs.profile,
                     ));
                 }
+                let epoch = Instant::now();
                 for i in 0..5 {
                     let feeds = if i < 4 {
                         vec![self.slots[i].source.clone()]
                     } else {
                         self.slots.iter().map(|s| s.source.clone()).collect()
                     };
-                    self.recordings[i] = Some(engine::record(
+                    self.recordings[i] = Some(engine::record_at(
                         feeds,
                         self.prefs.profile,
                         format!("Test-{i}"),
                         self.skips[i].clone(),
+                        epoch,
                     ));
                 }
             } else if !self.busy() {
