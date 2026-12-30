@@ -21,29 +21,6 @@ pub(super) fn helper() -> Option<PathBuf> {
     root.is_dir().then_some(root)
 }
 
-#[cfg(windows)]
-pub(super) fn adb_path() -> Option<PathBuf> {
-    // Restrict lookup to the application and explicit SDK locations.
-    // Avoid executable lookup in the working directory or a shell.
-    let app = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    let roots = [
-        Some(app),
-        std::env::var_os("ANDROID_HOME").map(PathBuf::from),
-        std::env::var_os("ANDROID_SDK_ROOT").map(PathBuf::from),
-        std::env::var_os("LOCALAPPDATA").map(|v| PathBuf::from(v).join("Android/Sdk")),
-    ];
-    roots
-        .into_iter()
-        .flatten()
-        .filter(|root| root.is_absolute())
-        .map(|root| root.join("platform-tools/adb.exe"))
-        .find(|exe| {
-            exe.is_file()
-                && exe.with_file_name("AdbWinApi.dll").is_file()
-                && exe.with_file_name("AdbWinUsbApi.dll").is_file()
-        })
-}
-
 fn goggles(text: &str) -> Option<&str> {
     let mut matches = text.lines().filter_map(|row| {
         let mut fields = row.split_whitespace();
@@ -99,11 +76,9 @@ struct Forward {
     serial: String,
     port: u16,
 }
+#[cfg(not(windows))]
 impl Forward {
     fn new() -> Option<Self> {
-        #[cfg(windows)]
-        let path = adb_path()?;
-        #[cfg(not(windows))]
         let path = helper()?.join("Contents/Resources/PlatformTools/adb");
         let list = adb(&path, &["devices", "-l"])?;
         let serial = goggles(&list)?.to_owned();
@@ -151,6 +126,7 @@ pub(super) struct Link {
     _forward: Option<Forward>,
 }
 impl Link {
+    #[cfg(not(windows))]
     pub fn open(stats: Arc<Mutex<Stats>>) -> Result<Self, Fault> {
         // Require a rule for a single verified USB device. Never fall back to
         // a well-known localhost port that an unrelated process could claim.

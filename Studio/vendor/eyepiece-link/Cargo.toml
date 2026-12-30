@@ -1,0 +1,18 @@
+[package]
+name = "eyepiece-link"
+description = "Eyepiece wire protocol, connection to pcdisplay_bridge, the goggles' control link, clock sync, stats (no FFmpeg)"
+version = "0.5.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/tinkerglass-org/tinkerglass-mod-pcdisplay"
+
+[dependencies]
+nusb = "0.2.9"
+prost = "0.13"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[build-dependencies]
+prost-build = "0.13"
+protoc-bin-vendored = "3"

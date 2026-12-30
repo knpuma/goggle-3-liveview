@@ -1,0 +1,675 @@
+// tinkerglass control protocol, spoken on connections of two kinds: those the session serves (today
+// the two link interfaces of the tinkerglass USB mode: identical, ff/54/01, a host claims the lowest
+// free one) and the host's own server (`tinkerglass_link --socket`, over ADB). Each connection is
+// one client's: its Hello, requests, events and streams. The same server (core.link,
+// device/core/link) answers on each. docs/architecture.md, "Control link", has the design.
+//
+// Framing: one frame per USB bulk transfer on a link interface, in both directions; on a byte
+// stream (--socket) the frames follow each other:
+//
+//   u8 'T' (0x54) | u8 frame version (1) | u8 channel | u8 0 | u32le length | `length` bytes
+//
+// Channel 0 carries the control messages: host to goggles ClientMessage, goggles to host
+// ServerMessage, protobuf, at most 16 KiB. Channels 1-255 are the streams opened on this
+// connection (StreamOpen): raw bytes, at most `limits.link_stream_chunk` per frame. A transfer
+// whose size is a multiple of the endpoint's packet size ends with a zero-length packet; receivers
+// also use the length to join a transfer that arrived in pieces. A receiver drops a frame of
+// another frame version, a nonzero byte 3, or a stream it does not know.
+//
+// Versions: client and server speak exactly one protocol each, the highest value of `Protocol`,
+// and talk only when the two are equal. The server answers a Hello of another protocol with its
+// Welcome (so the client learns what the goggles speak), then Event.closing, and serves nothing
+// else; a client that gets a Welcome of another protocol stops there too. Goggles with an older
+// protocol are updated over ADB, where the host runs its own server (`--socket`).
+//
+// Frozen, in every protocol: the frame header of channel 0, the `hello` and `welcome` members (1)
+// of the envelopes and the Hello and Welcome messages. Everything else may change with a new
+// protocol (a new value of `Protocol`); a change of this file without one is refused by `./tg dev
+// proto --check-bump` (CI). Only Hello and Welcome reserve the numbers of removed fields: nothing
+// else is ever read by a peer of another protocol, so a new protocol may use them again.
+// Copies of this file live in other programs (eyepiece-pc's contract/); change it here first.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later OR MIT
+// This file, and code generated from it, may also be used under the MIT license
+// (contract/LICENSE-MIT), so a client under another license can speak the protocol.
+syntax = "proto3";
+
+package tinkerglass.control.v1;
+
+enum Protocol {
+  PROTOCOL_UNSPECIFIED = 0;
+  PROTOCOL_V1 = 1;                  // tinkerglass 0.1.1 to 0.4.0
+  PROTOCOL_V2 = 2;                  // this file: tgd's status and the disk usage typed, not as text;
+                                    // exact versions, no capabilities; every state change a request
+                                    // (install, start, stop, boot start, USB mode, uninstall), the log
+                                    // as events; streams between a host and a mod
+}
+
+message ClientMessage {
+  oneof body {
+    Hello hello = 1;
+    Request request = 2;
+    Subscribe subscribe = 3;
+  }
+}
+
+message ServerMessage {
+  oneof body {
+    Welcome welcome = 1;
+    Response response = 2;
+    Event event = 3;
+  }
+}
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_WEB_APP = 1;
+  ROLE_PC_APP = 2;
+  ROLE_CLI = 3;
+}
+
+// The client's first message on a connection. The server answers with Welcome; a client skips
+// anything before it (on a link interface a reply to an earlier client may still be queued).
+// Frozen (see the top).
+message Hello {
+  Role role = 1;
+  uint32 protocol = 2;              // the client's Protocol
+  string client = 3;                // name and version, for the goggles' log ("eyepiece-pc 0.6.0")
+}
+
+// Frozen (see the top). Field 3 was the number of the USB interface (V1), field 4 V1's list of
+// capabilities: never use them again.
+message Welcome {
+  uint32 protocol = 1;              // the server's Protocol
+  string version = 2;               // the server's tinkerglass build
+  reserved 3, 4;
+}
+
+message Request {
+  uint32 id = 1;                    // echoed in the Response; chosen by the client
+  oneof body {
+    Launch launch = 2;
+    GetStatus status = 3;
+    GetConfig get_config = 4;
+    SetConfig set_config = 5;
+    ReadFile read_file = 6;
+    WriteFile write_file = 7;
+    GetDiskUsage disk_usage = 8;
+    Reload reload = 9;
+    GetManifest get_manifest = 10;
+    Power power = 11;
+    Start start = 12;
+    Stop stop = 13;
+    SetBoot boot = 14;
+    NewStage stage = 15;
+    Commit commit = 16;
+    Settle settle = 17;
+    Revert revert = 18;
+    Rollback rollback = 19;
+    Uninstall uninstall = 20;
+    LeaveRam leave_ram = 21;
+    SwitchVersion switch_version = 22;
+    Usb usb = 23;
+    Journal journal = 24;
+    ShellExec shell_exec = 32;
+    ShellOpen shell_open = 33;
+    ShellInput shell_input = 34;
+    ShellResize shell_resize = 35;
+    ShellClose shell_close = 36;
+    StreamOpen stream_open = 37;
+    StreamClose stream_close = 38;
+    Discard discard = 39;
+  }
+}
+
+// Drop a stage this host created and no longer wants (an upload that failed before Commit).
+message Discard {
+  string stage = 1;
+}
+
+enum Code {
+  CODE_OK = 0;
+  CODE_UNKNOWN_REQUEST = 1;         // this server does not know the request
+  CODE_INVALID = 2;                 // malformed (bad argument, missing field)
+  CODE_NOT_INSTALLED = 3;           // nothing is installed, or no such app entry in the installed version
+  CODE_NO_UI = 4;                   // the goggles' menu did not take the request, or no session runs
+  CODE_ALREADY_RUNNING = 5;         // Launch without `replace` while the app runs; body says which
+  CODE_FAILED = 6;                  // the app did not start, or exited during its start
+  CODE_TIMEOUT = 7;                 // the app started but did not report ready in time; a ShellExec
+                                    // that ran past its timeout_ms (killed)
+  CODE_DENIED = 8;                  // not allowed here (a write below /system or /vendor)
+  CODE_NOT_FOUND = 9;               // no such file, or no such mod or setting
+  CODE_IO = 10;                     // the goggles could not read or write (message says why)
+  CODE_ENDING = 11;                 // done as far as this server sees it: the request ends the session
+                                    // this server belongs to (a connection the session serves), which
+                                    // closes next
+  CODE_BUSY = 12;                   // the ShellExec or stream limit is reached, or a Power is on its way
+}
+
+message Response {
+  uint32 id = 1;
+  Code code = 2;
+  string message = 3;               // a sentence for people when code is not CODE_OK; for a request
+                                    // that ran tgd, tgd's own line either way
+  oneof body {
+    Launched launch = 4;
+    Status status = 5;
+    Config config = 6;
+    ConfigSet config_set = 7;
+    FileData file = 8;
+    FileWritten written = 9;
+    DiskUsage disk_usage = 10;
+    ModManifest manifest = 11;
+    Stage stage = 12;
+    Committed committed = 13;
+    Rolled rolled = 14;
+    Uninstalled uninstalled = 15;
+    UsbState usb = 16;
+    ShellExit shell_exit = 18;
+    ShellOpened shell_opened = 19;
+    StreamOpened stream_opened = 20;
+  }
+}
+
+// Start an app the way a tap in the goggles' menu does (core.menu's launch request: the same
+// environment and SELinux domain as the UI), with `args` after the entry's own arguments. The
+// server answers once the app is ready (it wrote `ready` with its pid into its run dir), when
+// `ready_timeout_ms` is over, or at once after the start with `ready_timeout_ms` 0.
+message Launch {
+  string entry = 1;                 // menu entry id, or mod id (its first app entry): "pcdisplay"
+  repeated string args = 2;         // no whitespace inside an argument; at most 12
+  bool replace = 3;                 // start even if the app runs (the app decides how to take over)
+  uint32 ready_timeout_ms = 4;      // capped at 15000
+}
+
+message Launched {
+  uint32 pid = 1;
+  bool ready = 2;
+}
+
+message GetStatus {}
+
+message Status {
+  string version = 1;               // the running tinkerglass build
+  repeated App apps = 4;            // the installed app entries (menu entries with a program)
+  TgdStatus tgd_status = 6;         // `tgd status`; the session's mode and health: session.info
+  int64 now_ms = 7;                 // the goggles' clock (ms since the epoch), for session.info's times
+}
+
+// `tgd status`: its fields (tgd prints them as text), "" for none. Over --socket the host's
+// server reads the installed version's state, whatever version that is.
+message TgdStatus {
+  string tgd = 2;                   // tgd's build (over --socket: the installed version's, "" if none)
+  bool installed = 3;
+  string version = 4;               // the installed version
+  string dir = 5;                   // its directory under the vendor root
+  string index_error = 6;           // `current` points to a version whose index does not load
+  repeated InstalledMod mods = 7;
+  repeated string other_versions = 8; // version dirs besides the current one (a previous one)
+  string tree = 9;                  // the first problem in the directory tree
+  bool ram = 10;                    // a RAM try is mounted over the vendor root
+  bool boot_start_installed = 11;
+  bool boot_trigger = 12;           // the /cache trigger is planted
+  bool armed = 13;
+  bool disabled = 14;               // the kill switch (`tgd safe on`)
+  uint32 attempts = 15;             // failed boot starts in a row
+  uint32 attempts_max = 16;
+  UsbMode usb = 17;
+  BuildId build = 18;
+  string last_boot = 19;
+  string last_crash = 20;           // "…; suspect=<mod>; …"
+  Battery battery = 21;             // absent while no report was read
+  TgdSession session = 22;
+  string stock_ui = 23;             // init's state of the stock UI service
+  optional bool vendor_ro = 24;     // absent: unknown
+}
+
+message InstalledMod {
+  string id = 1;
+  string version = 2;
+  ModKind kind = 3;
+}
+
+enum ModKind {
+  MOD_KIND_UNSPECIFIED = 0;
+  MOD_KIND_CORE = 1;                // part of tinkerglass (core.*), installed with every version
+  MOD_KIND_MOD = 2;
+}
+
+message UsbMode {
+  bool enabled = 1;                 // the setting, applied at boot start
+  bool active = 2;                  // the goggles are in the mode now
+  bool restart = 3;                 // init still has a boot.rc of another USB layout (an update
+                                    // without a restart): no switch until the goggles restart
+}
+
+message BuildId {
+  string current = 1;               // the firmware's build properties now
+  string installed = 2;             // as they were at install
+}
+
+message Battery {
+  uint32 soc = 1;                   // %
+  bool charging = 2;
+  int32 temp_c10 = 3;               // tenths of °C
+}
+
+message TgdSession {
+  bool running = 1;
+  SessionInfo info = 2;             // run/session; absent while none runs
+  LoaderHealth health = 3;          // run/health; absent while none runs, or before the first report
+}
+
+// run/session, written by tgd at each start of the UI and at the health check.
+message SessionInfo {
+  SessionMode mode = 1;
+  int32 tgd_pid = 2;
+  int32 ui_pid = 3;                 // the modded UI tgd started last
+  int64 started_ms = 4;             // device epoch ms of that start (once healthy: of the check)
+  bool healthy = 5;                 // tgd's health check passed
+  string dir = 6;                   // the version dir the UI was started from
+  string tgd_version = 7;           // the supervisor's build; "" from tgd 0.3.0 and older, which
+                                    // cannot hand a switch over to a new tgd
+}
+
+enum SessionMode {
+  SESSION_MODE_UNSPECIFIED = 0;
+  SESSION_MODE_BOOT = 1;            // started at power-on (`tgd boot`)
+  SESSION_MODE_START = 2;           // started from a host or the menu (`tgd start`)
+}
+
+// run/health, the loader's report from inside the UI.
+message LoaderHealth {
+  int32 pid = 1;                    // the UI it is from
+  int32 loaded = 2;                 // modules loaded
+  int32 expected = 3;               // modules to load; -1: not told
+  int64 frames = 4;                 // frames the UI drew; -1: no display service
+  int32 seconds = 5;                // since the UI started
+}
+
+message App {
+  string entry = 1;
+  string label = 2;
+  uint32 pid = 3;                   // 0: not running
+  bool ready = 4;
+}
+
+// ---- settings ---------------------------------------------------------------------------------
+// The settings of a mod are the `config` of its mod.json, as the installed version's settings
+// schema has them. The goggles keep one writer for them (the settings app, this link and
+// `tgd config` share it): values are checked against the schema (an unknown choice or a number
+// that is not one becomes the default, numbers are kept within their range), merged key by key
+// and written atomically.
+
+message Setting {
+  string key = 1;
+  string value = 2;                 // as stored: bool "1"/"0", int in decimal, enum the option
+}
+
+// Every setting of one mod ("" = of every mod with settings), with the defaults filled in.
+message GetConfig {
+  string mod = 1;
+}
+
+message ModConfig {
+  string mod = 1;
+  repeated Setting values = 2;
+}
+
+message Config {
+  repeated ModConfig mods = 1;
+}
+
+// Change some settings of one mod; the others stay. With `apply`, a change that the mod does
+// not pick up by itself (a setting not marked live) reloads the goggles' UI.
+message SetConfig {
+  string mod = 1;
+  repeated Setting values = 2;
+  bool apply = 3;
+}
+
+message ConfigSet {
+  repeated Setting values = 1;      // what was stored (after the checks)
+  bool reload_needed = 2;           // a changed setting takes effect only after a UI reload
+  bool reloading = 3;               // that reload was requested (`apply`)
+}
+
+// One installed mod's mod.json, for clients that show its settings (eyepiece-pc, phone apps):
+// labels, choices, ranges, help, secret, when and any later field come from it, so a new mod.json
+// field needs no protocol change. The install writes it (files.manifests in contract/device.json,
+// at most limits.mod_manifest_max bytes); the goggles' own code reads the compact settings file.
+message GetManifest {
+  string mod = 1;
+}
+
+message ModManifest {
+  string mod = 1;
+  string manifest = 2;              // the mod.json as installed: compact JSON
+}
+
+// Reload the goggles' UI with the mods (what a changed setting that is not live needs).
+message Reload {}
+
+// ---- power ------------------------------------------------------------------------------------
+// Reboot the goggles, or switch them off as the power button does. The session does it (the same
+// request as `tgd power`): it stops the apps, the hub and this link first, so the answer comes
+// before the link closes. One at a time: CODE_BUSY while another one is answered but not yet
+// handed to the session.
+
+enum PowerAction {
+  POWER_ACTION_UNSPECIFIED = 0;
+  POWER_ACTION_REBOOT = 1;
+  POWER_ACTION_OFF = 2;             // they stay off until the power button
+}
+
+message Power {
+  PowerAction action = 1;
+}
+
+// ---- changes: tgd does them ---------------------------------------------------------------------
+// Every request below that changes the goggles runs `tgd <command>` (tgd stays the only writer of
+// /vendor and of boot start; docs/architecture.md, "Requests"): the installed version's tgd, or
+// the staged bundle's for Commit. The answer comes when tgd ended; `message` is its
+// line. While it runs the server sends Progress events for the request: tgd's log lines, and
+// whether /vendor or the boot trigger is being written (`writing`). Requests that end the session
+// this server belongs to (Stop, SetBoot NEVER, LeaveRam of a running RAM try) are
+// answered first with CODE_ENDING on a connection the session serves (the USB link interfaces),
+// then done; the connection closes with the session. Revert and Uninstall, whose result a host
+// needs, are refused there with CODE_NO_UI while a session runs (the host stops it, then sends
+// them over ADB). The host's own server (--socket, over ADB) is not the session's and answers
+// once tgd is done.
+
+// Start the mods now, as at power-on (tgd in the stock UI's domain). CODE_ALREADY_RUNNING when a
+// session runs (a Reload restarts its UI).
+message Start {}
+
+// Stop the mods; the stock UI comes back.
+message Stop {}
+
+enum BootMode {
+  BOOT_MODE_UNSPECIFIED = 0;
+  BOOT_MODE_ON = 1;                 // start at every normal power-on (also re-arms a paused one)
+  BOOT_MODE_OFF = 2;                // only when started from a host or the menu
+  BOOT_MODE_NEVER = 3;              // the kill switch: no session at all; a running one stops
+}
+
+message SetBoot {
+  BootMode mode = 1;
+}
+
+// A new, empty upload folder in the temp folder (emptied of an earlier boot's files first). The
+// host fills it with WriteFile: `index`, and every file the index lists under `files/`.
+message NewStage {}
+
+message Stage {
+  string path = 1;                  // absolute
+}
+
+// Install what a stage holds: its own tgd (files/bin/tgd) commits it, so any bundle installs
+// with the protocol of the host that stages it. Removes the stage afterwards, also on failure.
+message Commit {
+  string stage = 1;
+  bool ram = 2;                     // a RAM try: a tmpfs over the vendor root until the goggles restart
+}
+
+// The install receipt (state/install_id). Also in a CODE_FAILED answer when the commit published
+// the new version but a later step failed (settle or revert it with these).
+message Committed {
+  string dir = 1;
+  string install_id = 2;
+  string previous = 3;              // the rollback target, "" for none
+  bool boot_start = 4;              // the version can start at power-on (it has the boot rc)
+}
+
+// After the new version's healthy check: delete the other idle versions and arm or disarm boot
+// start (`tgd settle`). Only for the receipt's version, install ID and a healthy session of it.
+message Settle {
+  string dir = 1;
+  string install_id = 2;
+  bool arm = 3;
+}
+
+// After a failed health check: back to the receipt's rollback target (`tgd revert`), the session
+// stopped first.
+message Revert {
+  string dir = 1;
+  string install_id = 2;
+  string previous = 3;
+}
+
+// Back to the one other version on /vendor (`tgd rollback`), for people.
+message Rollback {}
+
+message Rolled {
+  bool swapped = 1;                 // this command changed `current` (also in a failed answer: swapped, a later step failed)
+  string current = 2;               // the version dir current names now
+}
+
+// Remove tinkerglass (`tgd uninstall`); config and data stay unless `purge`. With no current
+// version, the tgd of a version an earlier uninstall left behind (still in use then) does it.
+message Uninstall {
+  bool purge = 1;
+}
+
+message Uninstalled {
+  uint32 left = 1;                  // versions still in use, kept on /vendor until idle
+  bool ram = 2;                     // a RAM try was running and ended too
+}
+
+// End a RAM try now, as a restart would (`tgd leave-ram`).
+message LeaveRam {}
+
+// Have the running session load the installed version (after a commit, the same target): the
+// supervisor switches in place, or hands over to the new version's tgd when tgd changed. Answered
+// once the session took the request; a connection the session serves closes then, and the new
+// version serves the next.
+// CODE_NO_UI when no session takes it.
+message SwitchVersion {}
+
+enum UsbAction {
+  USB_ACTION_UNSPECIFIED = 0;       // read only
+  USB_ACTION_ON = 1;                // the mode at every boot start (the default)
+  USB_ACTION_OFF = 2;
+  USB_ACTION_SWITCH = 3;            // enter it now; ADB drops for a few seconds about 3 s after the answer
+}
+
+message Usb {
+  UsbAction action = 1;
+}
+
+message UsbState {
+  bool enabled = 1;                 // the setting, applied at boot start
+  bool active = 2;                  // the goggles are in the mode now
+  string config = 3;                // sys.usb.config
+  bool switching = 4;               // USB_ACTION_SWITCH: the switch was started
+}
+
+// A line in the goggles' log, for what a host did ("install v… by web 0.4.0").
+message Journal {
+  string text = 1;
+}
+
+// ---- files ------------------------------------------------------------------------------------
+// Any file the link can read (it runs in the session's domain, dji_services). Writes go anywhere
+// except below /system and /vendor (those are changed only by an install), and arrive whole:
+// they are written next to the file and renamed when the last piece is in.
+
+message ReadFile {
+  string path = 1;                  // absolute
+  int64 offset = 2;                 // < 0: from the end ("the last 8 KiB": -8192)
+  uint32 length = 3;                // at most 12 KiB per request
+}
+
+message FileData {
+  bool exists = 1;
+  uint64 size = 2;                  // the whole file's
+  uint64 offset = 3;                // where `data` starts
+  bytes data = 4;
+}
+
+message WriteFile {
+  string path = 1;                  // absolute; missing directories are made
+  uint64 offset = 2;                // 0 starts the file anew; then each piece where the last ended
+  bytes data = 3;                   // at most 12 KiB per request
+  bool last = 4;                    // this piece completes the file: it replaces `path`
+  bool remove = 5;                  // delete `path` instead (data ignored)
+}
+
+message FileWritten {
+  uint64 size = 1;                  // bytes written so far
+}
+
+// The mounted block devices and their space.
+message GetDiskUsage {}
+
+message DiskUsage {
+  repeated Mount mounts = 2;
+}
+
+message Mount {
+  string device = 1;                // "/dev/block/…"
+  string path = 2;                  // where it is mounted
+  uint64 total_kb = 3;
+  uint64 used_kb = 4;
+  uint64 avail_kb = 5;
+}
+
+// ---- events -----------------------------------------------------------------------------------
+// After Subscribe the server sends Events for those topics on this connection, between its
+// answers, until the next Hello. An event says what changed; the client asks for the new state.
+
+enum Topic {
+  TOPIC_UNSPECIFIED = 0;
+  TOPIC_STATUS = 1;                 // the session or tgd's status changed (start, health, crash)
+  TOPIC_CONFIG = 2;                 // a mod's settings changed (from any client or the goggles)
+  TOPIC_LOG = 3;                    // new lines in tinkerglass' log (from the subscription on)
+}
+
+message Subscribe {
+  repeated Topic topics = 1;        // replaces the earlier subscription
+}
+
+message Event {
+  oneof body {
+    StatusChanged status = 1;
+    ConfigChanged config = 2;
+    Closing closing = 3;
+    LogLines log = 4;
+    Progress progress = 5;
+    ShellData shell = 6;
+    StreamClosed stream_closed = 7;
+  }
+}
+
+message StatusChanged {}
+
+// What was appended to tinkerglass.log since the last event: whole lines.
+message LogLines {
+  string text = 1;
+}
+
+// A request that runs tgd is under way: sent to the client that asked, without a subscription.
+message Progress {
+  uint32 request = 1;               // the request's id
+  string step = 2;                  // a line of tgd's log, or what the server does now
+  bool writing = 3;                 // /vendor or the boot trigger is being written: no power-off now
+}
+
+// ---- root shell (developer tools: terminal, remote screen, keys, ui, dmesg) --------------------
+// One-shot command (`ShellExec`) and interactive PTY (`ShellOpen`/`Input`/`Resize`/`Close`).
+// Both stream output as `ShellData` events on this connection without a subscription.
+
+// Run `command` with `sh -c` (stdout and stderr merged) in a process group of its own. Output
+// streams in `ShellData` events with `id` = the request's id; the answer (`ShellExit`) follows
+// after the last chunk. Other requests on the connection are answered meanwhile, so answers may
+// come out of order. At most `limits.link_shell_execs_max` run at once (CODE_BUSY beyond). One
+// that runs past its `timeout_ms` is killed with its group (CODE_TIMEOUT), whether or not the
+// client reads its output. A client that says Hello again or leaves ends its commands the same
+// way, unanswered.
+message ShellExec {
+  string command = 1;
+  uint32 timeout_ms = 2;            // the deadline; 0: none (it ends with its client)
+}
+
+message ShellExit {
+  int32 exit_code = 1;              // wait status exit code, or 128 + signal
+}
+
+// Open an interactive PTY shell on this connection (at most one per connection; opening a new one
+// closes any previous one). Output streams in `ShellData` with `session` = this session, ending
+// with `exited` = true and `exit_code`.
+message ShellOpen {
+  string command = 1;               // passed to `sh -c`; empty starts an interactive sh
+  uint32 rows = 2;
+  uint32 cols = 3;
+  string term = 4;                  // TERM, e.g. "xterm-256color"
+}
+
+message ShellOpened {
+  uint32 session = 1;
+}
+
+message ShellInput {
+  uint32 session = 1;
+  bytes data = 2;
+}
+
+message ShellResize {
+  uint32 session = 1;
+  uint32 rows = 2;
+  uint32 cols = 3;
+}
+
+message ShellClose {
+  uint32 session = 1;
+}
+
+message ShellData {
+  uint32 id = 1;                    // the ShellExec's Request.id; 0 for a PTY
+  bytes data = 2;
+  bool exited = 3;                  // PTY only: the shell exited (`exit_code` is valid)
+  int32 exit_code = 4;
+  uint32 session = 5;               // the PTY's ShellOpened.session; 0 for a ShellExec
+}
+
+// ---- streams -----------------------------------------------------------------------------------
+// A byte stream between this client and a mod (or a core service) on its own channel of this
+// connection, both ways. The service listens on `run/<service>/stream.sock` (tg_stream.h); the
+// server connects there and relays the bytes as they come, in frames of the stream's channel. A
+// stream ends with StreamClose, when the service closes its end (StreamClosed), when the service
+// does not read what arrives fast enough (StreamClosed: the server never holds up the connection
+// for one stream), and with the connection (a new Hello, the client's end). At most
+// `limits.link_streams_max` are open per connection (CODE_BUSY beyond). A client holds one
+// connection and opens all its streams on it.
+message StreamOpen {
+  string service = 1;               // a mod id ("pcdisplay"), or a core service's name
+  uint32 pid = 2;                   // nonzero: only the process with this pid may answer (a Launch's
+                                    // pid), else CODE_NOT_FOUND: a stream reaches the instance the
+                                    // client started, not an older one still listening
+}
+
+message StreamOpened {
+  uint32 channel = 1;               // 1-255: the stream's frames on this connection
+}
+
+message StreamClose {
+  uint32 channel = 1;
+}
+
+// The stream ended on the goggles' side: sent once, without a subscription; no frames follow.
+message StreamClosed {
+  uint32 channel = 1;
+  string reason = 2;                // "the mod closed the stream", "the mod stopped reading"
+}
+
+message ConfigChanged {
+  string mod = 1;
+}
+
+// The server stops (the session ends): nothing answers on this connection; a connection the
+// session serves answers again with the next session.
+// Sent to every subscriber; also right after the Welcome to a Hello of another protocol (to any
+// client), with what to update.
+message Closing {
+  string reason = 1;
+}
