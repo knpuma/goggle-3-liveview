@@ -12,6 +12,63 @@ mod platform;
 #[path = "health/win.rs"]
 mod platform;
 
+// Writers register a weak reference once per file. File size queries run on
+// the existing telemetry worker, never on a frame producer or the UI thread.
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc, Weak,
+        atomic::{AtomicU64, Ordering::Relaxed},
+    },
+};
+static OUTPUTS: Mutex<Vec<Weak<FileRate>>> = Mutex::new(Vec::new());
+pub struct FileRate {
+    path: PathBuf,
+    start: Instant,
+    bps: AtomicU64,
+}
+impl FileRate {
+    pub fn track(path: PathBuf) -> Arc<Self> {
+        let file = Arc::new(Self {
+            path,
+            start: Instant::now(),
+            bps: AtomicU64::new(0),
+        });
+        let mut files = OUTPUTS.lock().unwrap();
+        files.retain(|f| f.strong_count() > 0);
+        files.push(Arc::downgrade(&file));
+        file
+    }
+    pub fn bits(&self) -> Option<u64> {
+        let value = self.bps.load(Relaxed);
+        (value > 0).then_some(value)
+    }
+    fn sample(now: Instant) {
+        let files: Vec<_> = OUTPUTS
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(Weak::upgrade)
+            .collect();
+        for f in files {
+            let elapsed = now.saturating_duration_since(f.start);
+            if elapsed.as_secs() < 2 {
+                continue;
+            }
+            // Some muxers defer updating file length until the file closes.
+            // Ignore headers and use the nominal profile if no media is visible.
+            if let Ok(metadata) = f.path.metadata()
+                && metadata.len() > 65536
+            {
+                f.bps.store(
+                    (metadata.len() as f64 * 8. / elapsed.as_secs_f64()) as u64,
+                    Relaxed,
+                );
+            }
+        }
+    }
+}
+
 static HELPERS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 pub struct Child(u32);
 pub fn child(pid: u32) -> Child {
@@ -60,6 +117,7 @@ impl Monitor {
                         .iter()
                         .filter_map(|&id| platform::task(id).map(|(cpu, ram)| (id, cpu, ram)))
                         .collect();
+                    FileRate::sample(now);
                     let dir = crate::engine::directory();
                     let mut reading = Reading {
                         free: dir

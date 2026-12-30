@@ -8,7 +8,7 @@ use std::{
     process::{Command, Stdio},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicU64, Ordering::*},
+        atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering::*},
     },
     thread::{self, JoinHandle},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -81,6 +81,9 @@ pub struct Profile {
     pub hardware: bool,
     pub low: bool,
     pub replay: bool,
+    // Older preferences always serialized direct=false, even for an
+    // untouched default. A distinct key retains explicit 0.8.4 choices.
+    #[serde(rename = "automatic")]
     pub direct: bool,
     pub auto: bool,
     pub hevc: bool,
@@ -93,7 +96,7 @@ impl Default for Profile {
             hardware: true,
             low: false,
             replay: false,
-            direct: false,
+            direct: true,
             auto: false,
             hevc: false,
             quality: 1,
@@ -171,8 +174,40 @@ pub struct Feed {
     pub cuts: AtomicU64,
     pub replay: Mutex<Replay>,
     pub(crate) direct: direct::Tap,
+    method: AtomicU8,
+    rate: OutputRate,
+}
+type OutputRate = Mutex<Option<Arc<crate::health::FileRate>>>;
+static MOSAIC_RATE: OutputRate = Mutex::new(None);
+const H264: u8 = 1;
+const H265: u8 = 2;
+const FALLBACK: u8 = 3;
+
+pub fn mosaic_bitrate() -> Option<u64> {
+    MOSAIC_RATE.lock().unwrap().as_ref()?.bits()
 }
 impl Feed {
+    pub fn record_method(&self) -> Option<&'static str> {
+        match self.method.load(Acquire) {
+            H264 => Some("h264"),
+            H265 => Some("hevc"),
+            FALLBACK => Some("fallback"),
+            _ => self
+                .direct
+                .status()
+                .map(|ready| if ready { "copy" } else { "wait" }),
+        }
+    }
+    pub fn bitrate(&self) -> Option<u64> {
+        self.direct.bitrate()
+    }
+    pub fn source_fps(&self) -> Option<f64> {
+        self.direct.fps()
+    }
+    pub fn encoded_bitrate(&self) -> Option<u64> {
+        self.rate.lock().unwrap().as_ref()?.bits()
+    }
+    #[cfg(test)]
     pub fn direct_status(&self) -> Option<bool> {
         self.direct.status()
     }
@@ -495,14 +530,14 @@ struct Sampler {
     worker: Option<JoinHandle<()>>,
 }
 impl Sampler {
-    fn new(feeds: Vec<Arc<Feed>>, stop: Arc<AtomicBool>) -> Self {
+    fn new(feeds: Vec<Arc<Feed>>, stop: Arc<AtomicBool>, epoch: Instant) -> Self {
         // Starting five encoders together can occupy the writer for more
         // than 100 ms. Reserve 200 ms of references, never pixel copies.
         let (tx, rx) = std::sync::mpsc::sync_channel(6);
         let done = stop.clone();
         let worker = thread::spawn(move || {
             let interval = Duration::from_secs_f64(1.0 / 30.);
-            let mut tick = Instant::now();
+            let mut tick = epoch;
             let mut previous = [0; 4];
             while !done.load(Acquire) {
                 thread::sleep(tick.saturating_duration_since(Instant::now()));
@@ -559,38 +594,87 @@ impl Drop for Sampler {
 // Preserve the ten-frame burst allowance. The queue holds only references,
 // and ten decoded NV12 frames occupy less than four BGRA frames.
 const RECORD_DEPTH: usize = 10;
+#[cfg(test)]
 pub fn record(feeds: Vec<Arc<Feed>>, p: Profile, name: String, skipped: Arc<AtomicU64>) -> Work {
-    if p.direct
-        && !p.hevc
-        && feeds.len() == 1
-        && let Some(w) = direct::record(&feeds[0], &name, p.minutes)
-    {
-        return w;
-    }
-    let single = if feeds.len() == 1 {
-        let (sender, receiver) = std::sync::mpsc::sync_channel(RECORD_DEPTH);
-        *feeds[0].writer.lock().unwrap() = Some(sender);
-        Some(receiver)
+    record_at(feeds, p, name, skipped, Instant::now())
+}
+
+// Install the subscriber before returning from REC, even when the OS has
+// not yet scheduled the writer. Fallback never runs both encoders in parallel.
+fn subscribe(feed: &Feed, method: u8) -> std::sync::mpsc::Receiver<Arc<Frame>> {
+    let (sender, receiver) = std::sync::mpsc::sync_channel(RECORD_DEPTH);
+    *feed.writer.lock().unwrap() = Some(sender);
+    feed.method.store(method, Release);
+    receiver
+}
+pub fn record_at(
+    feeds: Vec<Arc<Feed>>,
+    p: Profile,
+    name: String,
+    skipped: Arc<AtomicU64>,
+    epoch: Instant,
+) -> Work {
+    let individual = feeds.len() == 1;
+    let candidate = individual && p.direct && !p.hevc && feeds[0].direct.connected();
+    let copy = if candidate {
+        direct::prepare(&feeds[0], &name, p.minutes, epoch)
     } else {
         None
     };
+    let mut single = (individual && copy.is_none()).then(|| {
+        subscribe(
+            &feeds[0],
+            if candidate {
+                FALLBACK
+            } else if p.hevc {
+                H265
+            } else {
+                H264
+            },
+        )
+    });
     Work::start(move |stop| {
-        struct Subscription(Option<Arc<Feed>>);
-        impl Drop for Subscription {
+        let mut epoch = epoch;
+        let mut name = name;
+        if let Some(run) = copy {
+            let failure = match run(stop.clone()) {
+                Ok(()) => return Ok(()),
+                Err(e) if stop.load(Acquire) || !feeds[0].direct.connected() => return Err(e),
+                Err(e) => e,
+            };
+            // A finalized direct segment is never overwritten. The replacement
+            // file starts on the live timeline at handover, not at the old REC.
+            epoch = Instant::now();
+            name.push_str("-H264");
+            single = Some(subscribe(&feeds[0], FALLBACK));
+            if stop.load(Acquire) {
+                feeds[0].writer.lock().unwrap().take();
+                feeds[0].method.store(0, Release);
+                return Err(failure);
+            }
+        }
+        let rate = if individual {
+            &feeds[0].rate
+        } else {
+            &MOSAIC_RATE
+        };
+        struct Subscription<'a>(&'a OutputRate, Option<&'a Feed>);
+        impl Drop for Subscription<'_> {
             fn drop(&mut self) {
-                if let Some(f) = &self.0 {
+                self.0.lock().unwrap().take();
+                if let Some(f) = self.1 {
                     f.writer.lock().unwrap().take();
+                    f.method.store(0, Release);
                 }
             }
         }
-        let _subscription = Subscription(single.as_ref().map(|_| feeds[0].clone()));
+        let _subscription = Subscription(rate, individual.then(|| feeds[0].as_ref()));
         let mut encoder: Option<media::Recorder> = None;
-
         let mut last = [0u64; 4];
-        let mut start = Instant::now();
+        let mut start = epoch;
         let grid = single
             .is_none()
-            .then(|| Sampler::new(feeds.clone(), stop.clone()));
+            .then(|| Sampler::new(feeds.clone(), stop.clone(), epoch));
         let mut clock = crate::cadence::Clock::default();
         let mut draining = false;
         loop {
@@ -638,17 +722,19 @@ pub fn record(feeds: Vec<Arc<Feed>>, p: Profile, name: String, skipped: Arc<Atom
                 if let Some(enc) = encoder.take() {
                     enc.finish()?;
                 }
+                start = scheduled;
             }
             if encoder.is_none() {
+                let path = output(&name, "mp4")?;
                 encoder = Some(media::Recorder::new(
-                    &output(&name, "mp4")?,
+                    &path,
                     p.hevc,
                     p.bitrate(),
                     30,
                     single.is_some() && frames[0].as_ref().is_some_and(|f| f.pixels.len() == SIZE),
                 )?);
                 clock = crate::cadence::Clock::default();
-                start = if single.is_some() { at } else { scheduled };
+                *rate.lock().unwrap() = Some(crate::health::FileRate::track(path));
             }
             let enc = encoder.as_mut().unwrap();
             let result = if single.is_some() {
@@ -695,6 +781,79 @@ pub fn snapshot(frame: Arc<Frame>, slot: usize) -> Res<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn auto_selects_per_source_without_changing_manual_modes() {
+        let f = Arc::new(Feed::default());
+        let auto = Profile::default();
+        assert!(auto.direct && !auto.hevc);
+        let check = |p, method| {
+            let job = record(vec![f.clone()], p, "Method".into(), Default::default());
+            assert_eq!(f.record_method(), Some(method));
+            job.stop();
+            job.join().unwrap();
+            assert!(f.record_method().is_none());
+        };
+        check(auto, "h264");
+        f.direct.connect();
+        f.publish(vec![128; media::nv12::SIZE]);
+        // A decoded frame exists, but no usable compressed keyframe.
+        check(auto, "fallback");
+        check(
+            Profile {
+                direct: false,
+                ..auto
+            },
+            "h264",
+        );
+        check(Profile { hevc: true, ..auto }, "hevc");
+    }
+
+    #[test]
+    #[ignore = "requires native H.264 encoder and FPV_TEST_DIR"]
+    fn automatic_handover_keeps_recording_after_copy_failure() {
+        let _dir = std::env::var("FPV_TEST_DIR").unwrap();
+        let f = Arc::new(Feed::default());
+        f.direct.connect();
+        let job = record(
+            vec![f.clone()],
+            Profile::default(),
+            "Recovery".into(),
+            Default::default(),
+        );
+        assert_eq!(f.record_method(), Some("wait"));
+        // Force a malformed, overlong access unit, then continue delivering
+        // healthy decoder output. The live encoder must take over on its own.
+        f.direct.push(&[0, 0, 1, 5, 128]);
+        f.direct.push(&vec![128; 4 * 1024 * 1024 + 128]);
+        let start = Instant::now();
+        while f.record_method() != Some("fallback") {
+            assert!(!job.finished() && start.elapsed() < Duration::from_secs(3));
+            thread::sleep(Duration::from_millis(5));
+        }
+        let mut pixels = vec![128; media::nv12::SIZE];
+        for i in 0..30 {
+            pixels[0] = i;
+            pixels = f
+                .publish(pixels)
+                .unwrap_or_else(|| vec![128; media::nv12::SIZE]);
+            thread::sleep(Duration::from_millis(33));
+        }
+        job.stop();
+        job.join().unwrap();
+        assert!(f.record_method().is_none());
+        let files = std::fs::read_dir(directory())
+            .unwrap()
+            .flatten()
+            .filter(|f| {
+                f.file_name()
+                    .to_string_lossy()
+                    .starts_with("Recovery-H264-")
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(files.len(), 1);
+        assert_eq!(crate::benchmark::samples(&files[0].path()).unwrap(), 30);
+    }
+
     #[test]
     fn preview_recovers_one_unread_frame_without_queuing_stale_video() {
         let start = Instant::now();
