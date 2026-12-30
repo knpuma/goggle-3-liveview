@@ -10,7 +10,7 @@ mod prefs;
 #[cfg(any(test, windows))]
 mod preview_simd;
 mod replay;
-#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+#[cfg(any(windows, all(target_os = "macos", target_arch = "aarch64")))]
 mod sim;
 #[allow(unused_attributes)]
 #[path = "../../Native/tiles.rs"]

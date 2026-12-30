@@ -8,7 +8,7 @@ pub(super) fn convert<const WIDTH: usize>(src: &[u8], out: &mut [u8]) {
     let (luma, chroma) = out.split_at_mut(src.len() / 4);
     planes::<WIDTH>(src, luma, chroma)
 }
-fn planes<const WIDTH: usize>(src: &[u8], luma: &mut [u8], chroma: &mut [u8]) {
+pub(crate) fn planes<const WIDTH: usize>(src: &[u8], luma: &mut [u8], chroma: &mut [u8]) {
     for ((rows, yy), uv) in src
         .chunks_exact(WIDTH * 8)
         .zip(luma.chunks_exact_mut(WIDTH * 2))

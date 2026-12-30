@@ -1,11 +1,13 @@
-//! SimView sender for Apple Silicon. Only the receiver setup helper and ADB
-//! come from the original distribution. Screen capture, hardware H.264,
+//! SimView sender for Apple Silicon and Windows. Each platform provides
+//! its own capture and codec backends. Screen capture, hardware H.264,
 //! local diagnostics, the monitor and the Eyepiece client run in FPV Studio.
-#[path = "sim/codec.rs"]
+#[cfg_attr(windows, path = "sim/codec_win.rs")]
+#[cfg_attr(not(windows), path = "sim/codec.rs")]
 mod codec;
 #[path = "sim/link.rs"]
 mod link;
-#[path = "sim/screen.rs"]
+#[cfg_attr(windows, path = "sim/screen_win.rs")]
+#[cfg_attr(not(windows), path = "sim/screen.rs")]
 mod screen;
 use eframe::egui;
 use std::{
@@ -169,7 +171,17 @@ fn run(cfg: Settings, stats: Arc<Mutex<Stats>>, stop: Arc<AtomicBool>) -> Result
                 decoder.decode(&sample)?;
                 let mut meter = stats.lock().unwrap();
                 meter.sent(packet.len());
-                meter.received += 1;
+                #[cfg(windows)]
+                {
+                    if decoder.decoded() <= meter.received {
+                        continue;
+                    }
+                    meter.received = decoder.decoded();
+                }
+                #[cfg(not(windows))]
+                {
+                    meter.received += 1;
+                }
                 meter.ms = t.elapsed().as_secs_f32() * 1000.;
                 meter.last = Some(Instant::now());
             }
@@ -235,6 +247,13 @@ const DARK: egui::Color32 = egui::Color32::from_rgb(16, 18, 21);
 impl Fault {
     fn message(self, es: bool) -> &'static str {
         match self {
+            #[cfg(windows)]
+            Self::Permission => t(
+                es,
+                "Windows ha bloqueado la captura. Revisa los permisos de captura de pantalla.",
+                "Windows blocked capture. Check screen capture permissions.",
+            ),
+            #[cfg(not(windows))]
             Self::Permission => t(
                 es,
                 "Autoriza la grabación de pantalla para FPV Studio en Privacidad y seguridad y vuelve a abrir la aplicación.",
@@ -245,6 +264,13 @@ impl Fault {
                 "No se pudo conectar al receptor Eyepiece. Comprueba el cable y prepara el receptor USB.",
                 "Cannot reach the Eyepiece receiver. Check your cable and prepare the USB receiver.",
             ),
+            #[cfg(windows)]
+            Self::Encoder => t(
+                es,
+                "Media Foundation no pudo procesar H.264. Cierra otras grabaciones y comprueba los componentes multimedia.",
+                "Media Foundation could not process H.264. Close other recordings and check Windows media features.",
+            ),
+            #[cfg(not(windows))]
             Self::Encoder => t(
                 es,
                 "VideoToolbox no pudo procesar la imagen. Cierra otras grabaciones y vuelve a intentarlo.",
@@ -435,14 +461,14 @@ impl Sim {
                 }
                 Mode::Local => {
                     ui.label(l(
-                        "El Mac codifica y decodifica un patrón de prueba sin conectar las gafas.",
-                        "Your Mac encodes and decodes a test pattern without the goggles.",
+                        "El equipo codifica y decodifica un patrón de prueba sin conectar las gafas.",
+                        "Your computer encodes and decodes a test pattern without the goggles.",
                     ));
                 }
             }
             ui.add_space(10.);
             ui.separator();
-            ui.label(egui::RichText::new("H.264   /   1080p   /   VideoToolbox").strong());
+            ui.label(egui::RichText::new(if cfg!(windows) { "H.264   /   1080p   /   Media Foundation" } else { "H.264   /   1080p   /   VideoToolbox" }).strong());
             if matches!(self.cfg.mode, Mode::Window | Mode::Desktop) {
                 ui.horizontal(|ui| {
                     for fps in [30, 60, 100] {
@@ -486,6 +512,7 @@ impl Sim {
         }
         if let Some(fault) = self.fault {
             ui.colored_label(RED, fault.message(es));
+            #[cfg(not(windows))]
             if fault == Fault::Permission
                 && ui.button(l("Abrir privacidad", "Open Privacy")).clicked()
             {
@@ -504,6 +531,18 @@ impl Sim {
                         "Conecta unas DJI Goggles 3 por USB. El receptor Eyepiece debe estar activo.",
                         "Connect one pair of DJI Goggles 3 over USB. Eyepiece must be active.",
                     ));
+                    #[cfg(windows)]
+                    {
+                        ui.small(l("Esta versión requiere el receptor Eyepiece ya instalado. Prueba primero el patrón local sin gafas.", "This version requires an existing Eyepiece receiver. Try the local pattern without goggles first."));
+                        if link::adb_path().is_some() {
+                            ui.label(egui::RichText::new(l("ADB disponible", "ADB available")).color(MINT));
+                        } else {
+                            ui.small(l("Extrae la carpeta platform-tools de Google junto a FPV Studio.exe. También se admite la instalación de Android Studio.", "Extract Google’s platform-tools folder next to FPV Studio.exe. An Android Studio SDK installation also works."));
+                            ui.hyperlink_to("Android SDK Platform-Tools", "https://developer.android.com/tools/releases/platform-tools");
+                        }
+                    }
+                    #[cfg(not(windows))]
+                    {
                     ui.small(l(
                         "SimView 0.3.3 instala el receptor en las gafas al iniciar una transmisión. La instalación modifica las gafas.",
                         "SimView 0.3.3 installs the receiver on the goggles when you start streaming. Installation changes the goggles.",
@@ -519,6 +558,7 @@ impl Sim {
                         if !opened {
                             self.fault = Some(Fault::Usb)
                         }
+                    }
                     }
                 });
         }
@@ -642,8 +682,8 @@ impl Sim {
         }
         ui.small(if local {
             l(
-                "TX Codificados    RX Decodificados en el Mac    ·    60 s",
-                "TX Encoded    RX Decoded on Mac    ·    60 s",
+                "TX Codificados    RX Decodificados en el equipo    ·    60 s",
+                "TX Encoded    RX Decoded locally    ·    60 s",
             )
         } else {
             l(
