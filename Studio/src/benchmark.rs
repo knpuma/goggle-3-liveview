@@ -100,7 +100,7 @@ impl Drop for Scratch {
 
 // Read only box headers and the standard sample-size table. This benchmark
 // writes a single video track, no audio and no fragmented movie segments.
-fn samples(path: &Path) -> std::io::Result<u64> {
+pub(crate) fn samples(path: &Path) -> std::io::Result<u64> {
     let mut file = File::open(path)?;
     let mut end = file.metadata()?.len();
     let mut pos = 0u64;

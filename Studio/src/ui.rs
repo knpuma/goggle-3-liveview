@@ -104,11 +104,22 @@ fn preview(
     pixels.pixels.clear();
     pixels.pixels.reserve(size[0] * size[1]);
     if data.len() == media::nv12::SIZE {
-        let add = |[r, g, b]: [u8; 3]| pixels.pixels.push(Color32::from_rgb(r, g, b));
-        if step == 2 {
-            media::nv12::visit::<2>(data, add)
-        } else {
-            media::nv12::visit::<1>(data, add)
+        let (y, uv) = data.split_at(1920 * 1080);
+        let rgb = |luma, c: &[u8]| {
+            let [r, g, b] = media::nv12::rgb(luma, c[0], c[1]);
+            Color32::from_rgb(r, g, b)
+        };
+        for (pair, chroma) in y.chunks_exact(3840).zip(uv.chunks_exact(1920)) {
+            for line in pair.chunks_exact(1920).take(2 / step) {
+                let groups = line.chunks_exact(2).zip(chroma.chunks_exact(2));
+                if step == 2 {
+                    pixels.pixels.extend(groups.map(|(l, c)| rgb(l[0], c)));
+                } else {
+                    pixels
+                        .pixels
+                        .extend(groups.flat_map(|(l, c)| [rgb(l[0], c), rgb(l[1], c)]));
+                }
+            }
         }
         return img.clone();
     }
@@ -134,13 +145,13 @@ struct Channel {
     lost: Option<Instant>,
 }
 impl Channel {
-    fn refresh(&mut self, ctx: &Context, i: usize, second: Option<f64>, full: bool) {
+    fn refresh(&mut self, ctx: &Context, i: usize, second: Option<f64>, full: bool, low: bool) {
         let n = self.source.count.load(Relaxed);
         if let Some(dt) = second {
             self.fps = (n.saturating_sub(self.previous) as f64 / dt).round() as u64;
             self.previous = n
         }
-        let Some(f) = self.source.frame() else {
+        let Some((f, more)) = self.source.preview(low) else {
             self.texture = None;
             self.staging = None;
             if self.input.is_some() {
@@ -151,6 +162,9 @@ impl Channel {
             return;
         };
         self.lost = None;
+        if more {
+            ctx.request_repaint_after(Duration::from_millis(1));
+        }
         let size = if full { [1920, 1080] } else { [960, 540] };
         if self.shown == f.number && self.texture.as_ref().is_some_and(|t| t.size() == size) {
             return;
@@ -255,7 +269,14 @@ impl Studio {
             pane: Pane::None,
             selected: None,
             channel: 0,
-            slots: Default::default(),
+            slots: std::array::from_fn(|_| {
+                let s = Channel::default();
+                let ui = ctx.clone();
+                s.source.on_video(move || {
+                    ui.request_repaint_after_for(Duration::from_millis(1), ViewportId::ROOT)
+                });
+                s
+            }),
             recordings: Default::default(),
             skips: Default::default(),
             clock: Default::default(),
@@ -486,7 +507,7 @@ impl Studio {
                 || (self.mode == Mode::Live && i == self.channel)
                 || self.obs
             {
-                s.refresh(ctx, i, second, full)
+                s.refresh(ctx, i, second, full, self.prefs.profile.low)
             } else {
                 s.texture = None;
                 s.staging = None;
@@ -537,7 +558,8 @@ impl Studio {
             self.poll = Some(thread::spawn(move || timer.poll()))
         }
         ctx.request_repaint_after(Duration::from_millis(if self.busy() || self.obs {
-            15
+            // Frames wake the UI. Keep a watchdog for stalled inputs.
+            80
         } else if self.board || self.mode == Mode::Sim {
             40
         } else {

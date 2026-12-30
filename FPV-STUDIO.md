@@ -1,4 +1,4 @@
-# FPV Studio 0.8.1 · Mac and Windows
+# FPV Studio 0.8.2 · Mac and Windows
 
 ![FPV Studio](docs/assets/studio-080-home-en.webp)
 
@@ -6,9 +6,9 @@ Upgrading from LiveView or Multi requires a manual installation. Quit earlier vi
 
 | Platform | Release asset | Modes |
 | --- | --- | --- |
-| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
+| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
 
 **Mac.** Drag FPV Studio to Applications. It keeps the LiveView bundle ID `org.goggles3mac.app`. Finder may keep both files because the name changed. Open FPV Studio going forward. New recordings and snapshots go to Movies → Goggle 3 LiveView.
 
@@ -106,7 +106,7 @@ Choose the codec and profile under **Video** before recording. Each MP4 is saved
 | Balanced | 12 Mb/s | 8 Mb/s |
 | High quality | 24 Mb/s | 16 Mb/s |
 
-If HEVC fails, try H.264. Automatic recording starts on the first frame. Low latency takes effect on reconnect. UVC feeds support PNG snapshots, recording and the mosaic.
+If HEVC fails, try H.264. Automatic recording starts on the first frame. LiveView and Multi refresh the preview when frames arrive. In normal mode the preview can recover one pending frame after a brief pause. Low latency mode prioritizes the latest image. Reconnect the feed to apply the change to the decoder as well. UVC feeds support PNG snapshots, recording and the mosaic.
 
 ![OBS output with simulated feeds](docs/assets/studio-080-obs-en.webp)
 

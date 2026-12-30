@@ -1,18 +1,18 @@
 <p align="center"><img src="docs/assets/studio-icon.webp" width="104" alt="FPV Studio"></p>
 
-# FPV Studio 0.8.1
+# FPV Studio 0.8.2
 
-[**Español**](#español) · [**English**](#english) · [GitHub Releases](https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.8.1) · [SHA-256](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/SHA256SUMS.txt)
+[**Español**](#español) · [**English**](#english) · [GitHub Releases](https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.8.2) · [SHA-256](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/SHA256SUMS.txt)
 
 | Sistema · Platform | Descarga · Download |
 | --- | --- |
-| macOS 14+ · Apple Silicon / Intel | [**Mac Universal · DMG**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Mac-Universal.dmg) |
-| Windows 11 · Intel / AMD | [**Windows x64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Windows-x64.zip) |
-| Windows 11 · ARM | [**Windows ARM64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Windows-arm64.zip) |
+| macOS 14+ · Apple Silicon / Intel | [**Mac Universal · DMG**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Mac-Universal.dmg) |
+| Windows 11 · Intel / AMD | [**Windows x64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Windows-x64.zip) |
+| Windows 11 · ARM | [**Windows ARM64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Windows-arm64.zip) |
 
 ## Español
 
-FPV Studio reúne tres herramientas para ver, grabar y retransmitir vídeo FPV. **LiveView y Multi necesitan menos memoria para procesar señales H.264 en la versión 0.8.1.** El motor en Rust reutiliza búferes y texturas, y compone el mosaico directamente en la memoria del codificador. Mantiene las grabaciones individuales y el mosaico a 1080p.
+FPV Studio reúne tres herramientas para ver, grabar y retransmitir vídeo FPV. **La versión 0.8.2 mejora la fluidez de LiveView y Multi.** El motor en Rust actualiza la vista previa al recibir imágenes y reutiliza los búferes de vídeo. Multi mantiene el ritmo de grabación del mosaico a 30 fps con un reloj independiente del codificador.
 
 - **LiveView** muestra una señal de DJI Goggles 3 por USB. Guarda capturas PNG y vídeos MP4 en H.264 o H.265 si el equipo admite HEVC.
 - **Multi** combina hasta cuatro pilotos. Mezcla DJI por USB, vídeo HDMI o analógico AV/CVBS mediante capturadoras UVC y Walksnail Goggles X por RTSP experimental. Edita nombres, registra vueltas y graba las cuatro señales y el mosaico. En OBS puedes mostrar solo la imagen, los nombres o los datos de carrera.
@@ -24,7 +24,7 @@ FPV Studio reúne tres herramientas para ver, grabar y retransmitir vídeo FPV. 
 
 ### Instalación y actualización
 
-En FPV Studio 0.8.0 o 0.7.4, pulsa **Inicio → Actualizar**, confirma la descarga y espera a que se verifique el SHA-256. Cierra la aplicación antes de sustituirla. Si vienes de los visores independientes, instala FPV Studio manualmente una vez.
+En FPV Studio 0.8.1, 0.8.0 o 0.7.4, pulsa **Inicio → Actualizar**, confirma la descarga y espera a que se verifique el SHA-256. Cierra la aplicación antes de sustituirla. Si vienes de los visores independientes, instala FPV Studio manualmente una vez.
 
 - **Mac** · Abre el DMG y arrastra FPV Studio a Aplicaciones. La firma es local y la aplicación carece de notarización de Apple.
 - **Windows** · Extrae todo el ZIP en una carpeta nueva y abre **FPV Studio.exe**. Conserva los archivos juntos. El paquete funciona sin instalar .NET ni Rust.
@@ -40,7 +40,7 @@ Las grabaciones se conservan en **Goggle 3 LiveView**, dentro de Películas en M
 
 ![Multi con cuatro señales simuladas y un piloto destacado](docs/assets/studio-080-multi-es.webp)
 
-En Mac se han probado cuatro señales simuladas con grabación y salida para OBS. Los paquetes de Windows se han compilado y verificado sin ejecutarlos en Windows. [Comunica cualquier problema](https://github.com/knpuma/goggle-3-liveview/issues/new/choose) indicando versión, sistema, equipo, entradas, número de pilotos y pasos para reproducirlo. **Omite números de serie y datos privados.**
+En Mac se probaron cuatro señales simuladas, la salida para OBS y cinco grabaciones simultáneas. En Windows x64 se probaron la entrega de imágenes al visor y la grabación de cinco MP4 con señales simuladas. El paquete de Windows ARM64 se compiló y se verificó sin ejecutarlo. [Comunica cualquier problema](https://github.com/knpuma/goggle-3-liveview/issues/new/choose) indicando versión, sistema, equipo, entradas, número de pilotos y pasos para reproducirlo. **Omite números de serie y datos privados.**
 
 ### Requisitos orientativos para Multi y OBS
 
@@ -64,7 +64,7 @@ Gracias a **Álvaro ([@alantoad](https://github.com/alantoad))** por su contribu
 
 ## English
 
-FPV Studio brings together three tools for viewing, recording and broadcasting FPV video. **Version 0.8.1 reduces the memory LiveView and Multi need to process H.264 feeds.** The Rust engine reuses buffers and textures and writes the mosaic directly into the encoder buffer. Individual and mosaic recordings remain at 1080p.
+FPV Studio brings together three tools for viewing, recording and broadcasting FPV video. **Version 0.8.2 improves preview smoothness in LiveView and Multi.** The Rust engine refreshes the preview as frames arrive and reuses video buffers. Multi uses a dedicated 30 fps clock for mosaic recording, independent of the encoder.
 
 - **LiveView** displays one pair of DJI Goggles 3 over USB. Save PNG snapshots and H.264 or H.265 MP4 recordings on systems with a compatible encoder.
 - **Multi** combines up to four pilots. Mix DJI USB feeds, HDMI or analog AV/CVBS through UVC capture devices and experimental Walksnail Goggles X RTSP feeds. Edit names, time laps and record the four feeds and mosaic. Choose clean video, names or racing data for OBS.
@@ -76,7 +76,7 @@ FPV Studio brings together three tools for viewing, recording and broadcasting F
 
 ### Install or update
 
-In FPV Studio 0.8.0 or 0.7.4, select **Home → Update**, confirm the download and wait for SHA-256 verification. Quit before replacing the app. If you have a standalone viewer, install FPV Studio manually once.
+In FPV Studio 0.8.1, 0.8.0 or 0.7.4, select **Home → Update**, confirm the download and wait for SHA-256 verification. Quit before replacing the app. If you have a standalone viewer, install FPV Studio manually once.
 
 - **Mac** · Open the DMG and drag FPV Studio to Applications. The app is ad hoc signed and has not been notarized by Apple.
 - **Windows** · Extract the entire ZIP into a new folder and open **FPV Studio.exe**. Keep the files together. No .NET or Rust installation is needed.
@@ -92,7 +92,7 @@ Recordings remain in **Goggle 3 LiveView** under Movies on Mac or Videos on Wind
 
 ![Multi showing four simulated feeds and a featured pilot](docs/assets/studio-080-multi-en.webp)
 
-Mac testing covered four simulated feeds, recording and the OBS output window. The Windows packages were built and verified without running them on Windows. [Report an issue](https://github.com/knpuma/goggle-3-liveview/issues/new/choose) with your version, operating system, computer, inputs, pilot count and steps to reproduce it. **Omit serial numbers and personal information.**
+Mac tests covered four simulated feeds, the OBS output window and five simultaneous recordings. Windows x64 tests covered preview frame delivery and five MP4 recordings with simulated inputs. The Windows ARM64 package was built and checked without running it. [Report an issue](https://github.com/knpuma/goggle-3-liveview/issues/new/choose) with your version, operating system, computer, inputs, pilot count and steps to reproduce it. **Omit serial numbers and personal information.**
 
 ### Suggested hardware for Multi and OBS
 

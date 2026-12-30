@@ -1,4 +1,4 @@
-# FPV Studio 0.8.1 para Mac y Windows
+# FPV Studio 0.8.2 para Mac y Windows
 
 ![Selector de FPV Studio](docs/assets/studio-080-home-es.webp)
 
@@ -6,9 +6,9 @@ Cierra los visores anteriores y descarga el paquete que corresponda a tu equipo.
 
 | Equipo | Archivo en GitHub | Modos |
 | --- | --- | --- |
-| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
+| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
 
 **En Mac**, abre el DMG y arrastra FPV Studio a Aplicaciones. Se conserva el identificador de Goggle 3 LiveView. Por el cambio de nombre, Finder puede conservar también el visor anterior. Abre FPV Studio en adelante.
 
@@ -106,7 +106,7 @@ Elige el códec y el perfil en **Vídeo** antes de iniciar la grabación. Cada M
 | Equilibrada | 12 Mb/s | 8 Mb/s |
 | Alta calidad | 24 Mb/s | 16 Mb/s |
 
-Si HEVC falla, prueba H.264. La grabación automática se inicia con la primera imagen. La baja latencia se aplica al reconectar. Las entradas UVC admiten capturas PNG, grabación y mosaico.
+Si HEVC falla, prueba H.264. La grabación automática se inicia con la primera imagen. La vista previa de LiveView y Multi se actualiza al recibir imágenes. En el modo normal puede recuperar un fotograma pendiente tras una pausa breve. Con baja latencia da prioridad a la imagen más reciente. Vuelve a conectar la señal para aplicar también el cambio al decodificador. Las entradas UVC admiten capturas PNG, grabación y mosaico.
 
 ![Salida OBS con señales simuladas](docs/assets/studio-080-obs-es.webp)
 

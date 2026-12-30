@@ -115,22 +115,79 @@ impl Drop for Frame {
         }
     }
 }
+// Keep at most one unread predecessor. An on-time viewer holds no extra
+// pixels. A stalled viewer always returns to live video within one refresh.
+#[derive(Default)]
+struct Preview {
+    latest: Option<Arc<Frame>>,
+    pending: Option<Arc<Frame>>,
+    shown: u64,
+}
+impl Preview {
+    fn publish(&mut self, frame: Arc<Frame>) -> bool {
+        let now = frame.at;
+        let old = self.latest.replace(frame);
+        let cut = old
+            .as_ref()
+            .is_some_and(|f| now.saturating_duration_since(f.at) > Duration::from_millis(500));
+        self.pending = old.filter(|f| {
+            f.number > self.shown && now.saturating_duration_since(f.at) < Duration::from_millis(50)
+        });
+        cut
+    }
+    fn take(&mut self, now: Instant, low: bool) -> Option<(Arc<Frame>, bool)> {
+        let pending = self
+            .pending
+            .take()
+            .filter(|f| !low && now.saturating_duration_since(f.at) < Duration::from_millis(50));
+        let more = pending.is_some();
+        let frame = pending.or_else(|| self.latest.clone())?;
+        if now.saturating_duration_since(frame.at) >= Duration::from_secs(2) {
+            return None;
+        }
+        self.shown = frame.number;
+        Some((frame, more))
+    }
+}
 #[derive(Default)]
 pub struct Feed {
     spare: Arc<Spare>,
     writer: Mutex<Option<std::sync::mpsc::SyncSender<Arc<Frame>>>>,
-    latest: Mutex<Option<Arc<Frame>>>,
+    preview: Mutex<Preview>,
+    arrived: std::sync::Condvar,
+    wake: std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>,
     pub count: AtomicU64,
     pub cuts: AtomicU64,
     pub replay: Mutex<Replay>,
 }
 impl Feed {
     pub fn frame(&self) -> Option<Arc<Frame>> {
-        self.latest
+        self.preview
             .lock()
             .unwrap()
+            .latest
             .clone()
             .filter(|f| f.at.elapsed() < Duration::from_secs(2))
+    }
+    // Only the mosaic sampler waits. The UI, USB producer and individual
+    // writers stay independent. All four inputs share the same deadline.
+    fn next_for_grid(&self, number: u64, until: Instant) -> Option<Arc<Frame>> {
+        let guard = self.preview.lock().unwrap();
+        let (current, _) = self
+            .arrived
+            .wait_timeout_while(
+                guard,
+                until.saturating_duration_since(Instant::now()),
+                |p| p.latest.as_ref().is_some_and(|f| f.number == number),
+            )
+            .unwrap();
+        current.latest.clone()
+    }
+    pub fn on_video(&self, wake: impl Fn() + Send + Sync + 'static) {
+        let _ = self.wake.set(Box::new(wake));
+    }
+    pub fn preview(&self, low: bool) -> Option<(Arc<Frame>, bool)> {
+        self.preview.lock().unwrap().take(Instant::now(), low)
     }
     fn publish(&self, pixels: Vec<u8>) -> Option<Vec<u8>> {
         if pixels.len() != SIZE && pixels.len() != media::nv12::SIZE {
@@ -147,15 +204,19 @@ impl Feed {
         if let Some(tx) = self.writer.lock().unwrap().as_ref() {
             let _ = tx.try_send(frame.clone());
         }
-        let old = self.latest.lock().unwrap().replace(frame)?;
-        if at.duration_since(old.at) > Duration::from_millis(500) {
+        let cut = self.preview.lock().unwrap().publish(frame);
+        self.arrived.notify_one();
+        if cut {
             self.cuts.fetch_add(1, Relaxed);
         }
-        drop(old);
+        // Never hold the feed mutex while notifying the event loop.
+        if let Some(wake) = self.wake.get() {
+            wake()
+        }
         self.spare.lock().unwrap().take()
     }
     pub fn clear(&self) {
-        *self.latest.lock().unwrap() = None;
+        *self.preview.lock().unwrap() = Preview::default();
         self.spare.lock().unwrap().take();
         *self.replay.lock().unwrap() = Replay::default();
     }
@@ -258,6 +319,9 @@ pub fn connect(id: String, f: Arc<Feed>, p: Profile) -> Work {
                 "1",
                 "-f",
                 "rawvideo",
+                // Limit raw packets held while a display or encoder is busy.
+                "-thread_queue_size",
+                "2",
                 "pipe:1",
             ])
             .stdin(Stdio::piped())
@@ -309,6 +373,77 @@ pub fn connect(id: String, f: Arc<Feed>, p: Profile) -> Work {
         Ok(())
     })
 }
+type GridFrames = [Option<Arc<Frame>>; 4];
+
+/// Sample on a separate clock so starting a hardware encoder, writing an MP4
+/// or rolling a segment cannot delay the next sample. Queue references only.
+struct Sampler {
+    rx: std::sync::mpsc::Receiver<(Instant, GridFrames)>,
+    stop: Arc<AtomicBool>,
+    worker: Option<JoinHandle<()>>,
+}
+impl Sampler {
+    fn new(feeds: Vec<Arc<Feed>>, stop: Arc<AtomicBool>) -> Self {
+        // Starting five encoders together can occupy the writer for more
+        // than 100 ms. Reserve 200 ms of references, never pixel copies.
+        let (tx, rx) = std::sync::mpsc::sync_channel(6);
+        let done = stop.clone();
+        let worker = thread::spawn(move || {
+            let interval = Duration::from_secs_f64(1.0 / 30.);
+            let mut tick = Instant::now();
+            let mut previous = [0; 4];
+            while !done.load(Acquire) {
+                thread::sleep(tick.saturating_duration_since(Instant::now()));
+                if done.load(Acquire) {
+                    break;
+                }
+                let at = crate::cadence::deadline(tick, Instant::now(), interval);
+                tick = at + interval;
+                let mut frames: GridFrames =
+                    std::array::from_fn(|i| feeds.get(i).and_then(|f| f.frame()));
+                // A 30 Hz source and the sampler can straddle the same tick
+                // repeatedly. Pin fresh slots first, then allow a late source
+                // up to 2/3 of a period before reusing its last picture.
+                let until = at + interval * 2 / 3;
+                for (i, slot) in frames.iter_mut().enumerate() {
+                    if slot.as_ref().is_some_and(|f| {
+                        f.number == previous[i] && f.at.elapsed() < Duration::from_millis(50)
+                    }) {
+                        *slot = feeds[i].next_for_grid(previous[i], until);
+                    }
+                    previous[i] = slot.as_ref().map_or(0, |f| f.number);
+                }
+                if frames
+                    .iter()
+                    .flatten()
+                    .any(|f| f.at.elapsed() <= Duration::from_millis(65))
+                {
+                    // A saturated encoder must not stall capture or accumulate
+                    // unbounded latency. The original slot time preserves gaps.
+                    if let Err(std::sync::mpsc::TrySendError::Disconnected(_)) =
+                        tx.try_send((at, frames))
+                    {
+                        break;
+                    }
+                }
+            }
+        });
+        Self {
+            rx,
+            stop,
+            worker: Some(worker),
+        }
+    }
+}
+impl Drop for Sampler {
+    fn drop(&mut self) {
+        self.stop.store(true, Release);
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
 // Preserve the ten-frame burst allowance. The queue holds only references,
 // and ten decoded NV12 frames occupy less than four BGRA frames.
 const RECORD_DEPTH: usize = 10;
@@ -334,32 +469,31 @@ pub fn record(feeds: Vec<Arc<Feed>>, p: Profile, name: String, skipped: Arc<Atom
 
         let mut last = [0u64; 4];
         let mut start = Instant::now();
-        let mut tick = start;
-        let interval = Duration::from_secs_f64(1.0 / 30.);
+        let grid = single
+            .is_none()
+            .then(|| Sampler::new(feeds.clone(), stop.clone()));
+        let mut clock = crate::cadence::Clock::default();
+        let mut draining = false;
         loop {
-            if stop.load(Acquire) {
-                if let Some(rx) = &single {
+            let (scheduled, frames) = if let Some(rx) = &single {
+                if !draining && stop.load(Acquire) {
                     feeds[0].writer.lock().unwrap().take();
-                    if let Some(enc) = encoder.as_mut() {
-                        for f in rx.try_iter() {
-                            enc.push(
-                                &f.pixels,
-                                f.at.saturating_duration_since(start).as_millis() as u64,
-                            )?;
-                        }
-                    }
+                    draining = true;
                 }
-                break;
-            }
-            let frames: [Option<Arc<Frame>>; 4] = if let Some(rx) = &single {
-                let Ok(next) = rx.recv_timeout(Duration::from_millis(40)) else {
-                    continue;
+                let next = match rx.recv_timeout(Duration::from_millis(40)) {
+                    Ok(frame) => frame,
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                    Err(_) => break,
                 };
-                [Some(next), None, None, None]
+                (next.at, [Some(next), None, None, None])
             } else {
-                thread::sleep(tick.saturating_duration_since(Instant::now()));
-                tick = (tick + interval).max(Instant::now());
-                std::array::from_fn(|i| feeds.get(i).and_then(|f| f.frame()))
+                // Both paths drain their bounded queue on stop, preserving
+                // the same timestamp and split handling for the last frames.
+                match grid.as_ref().unwrap().rx.recv() {
+                    Ok(sample) => sample,
+                    Err(_) if stop.load(Acquire) => break,
+                    Err(_) => return Err("Mosaic sampler stopped".into()),
+                }
             };
             let Some(at) = frames.iter().flatten().map(|f| f.at).max() else {
                 continue;
@@ -370,9 +504,7 @@ pub fn record(feeds: Vec<Arc<Feed>>, p: Profile, name: String, skipped: Arc<Atom
                     .and_then(|f| f.as_ref())
                     .map_or(0, |f| f.number)
             });
-            if (single.is_some() && numbers == last)
-                || (single.is_none() && at.elapsed() > Duration::from_millis(65))
-            {
+            if single.is_some() && numbers == last {
                 continue;
             }
             for (prev, n) in last.into_iter().zip(numbers) {
@@ -381,7 +513,9 @@ pub fn record(feeds: Vec<Arc<Feed>>, p: Profile, name: String, skipped: Arc<Atom
                 }
             }
             last = numbers;
-            if p.minutes > 0 && start.elapsed().as_secs() >= u64::from(p.minutes) * 60 {
+            if p.minutes > 0
+                && scheduled.saturating_duration_since(start).as_secs() >= u64::from(p.minutes) * 60
+            {
                 if let Some(enc) = encoder.take() {
                     enc.finish()?;
                 }
@@ -394,16 +528,20 @@ pub fn record(feeds: Vec<Arc<Feed>>, p: Profile, name: String, skipped: Arc<Atom
                     30,
                     single.is_some() && frames[0].as_ref().is_some_and(|f| f.pixels.len() == SIZE),
                 )?);
-                start = if single.is_some() { at } else { Instant::now() };
+                clock = crate::cadence::Clock::default();
+                start = if single.is_some() { at } else { scheduled };
             }
             let enc = encoder.as_mut().unwrap();
             let result = if single.is_some() {
                 enc.push(
                     &frames[0].as_ref().unwrap().pixels,
-                    at.saturating_duration_since(start).as_millis() as u64,
+                    clock.pts(numbers[0], at.saturating_duration_since(start)),
                 )
             } else {
-                enc.push_grid(&frames, start.elapsed().as_millis() as u64)
+                enc.push_grid(
+                    &frames,
+                    scheduled.saturating_duration_since(start).as_millis() as u64,
+                )
             };
             if let Err(e) = result {
                 let _ = encoder.take().unwrap().finish();
@@ -439,6 +577,66 @@ pub fn snapshot(frame: Arc<Frame>, slot: usize) -> Res<()> {
 mod tests {
     use super::*;
     #[test]
+    fn preview_recovers_one_unread_frame_without_queuing_stale_video() {
+        let start = Instant::now();
+        let frame = |n: u64| {
+            Arc::new(Frame {
+                pixels: Vec::new(),
+                number: n,
+                at: start + Duration::from_millis(n * 33),
+                spare: Default::default(),
+            })
+        };
+        let mut p = Preview::default();
+        p.publish(frame(1));
+        p.publish(frame(2));
+        let (one, again) = p.take(frame(2).at, false).unwrap();
+        assert_eq!(one.number, 1);
+        assert!(again);
+        let (two, again) = p.take(frame(2).at, false).unwrap();
+        assert_eq!(two.number, 2);
+        assert!(!again);
+        p.publish(frame(3));
+        p.publish(frame(4));
+        assert_eq!(p.take(frame(4).at, true).unwrap().0.number, 4);
+        for n in 5..=70 {
+            p.publish(frame(n));
+        }
+        let (live, again) = p
+            .take(frame(70).at + Duration::from_millis(20), false)
+            .unwrap();
+        assert_eq!(live.number, 70);
+        assert!(!again);
+        assert!(
+            p.take(frame(70).at + Duration::from_secs(2), false)
+                .is_none()
+        );
+    }
+    #[test]
+    fn sampler_wakes_on_new_frame_and_keeps_stalled_slot_at_deadline() {
+        let feed = Arc::new(Feed::default());
+        feed.publish(vec![0; media::nv12::SIZE]);
+        let second = feed.clone();
+        let producer = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(3));
+            second.publish(vec![1; media::nv12::SIZE]);
+        });
+        let until = Instant::now() + Duration::from_secs(2);
+        assert_eq!(feed.next_for_grid(1, until).unwrap().number, 2);
+        producer.join().unwrap();
+        assert_eq!(feed.next_for_grid(2, Instant::now()).unwrap().number, 2);
+        assert_eq!(feed.preview(true).unwrap().0.number, 2);
+    }
+    #[test]
+    fn wake_after_publish_does_not_lock_the_feed() {
+        let f = Arc::new(Feed::default());
+        let weak = Arc::downgrade(&f);
+        f.on_video(move || assert!(weak.upgrade().unwrap().frame().is_some()));
+        f.publish(vec![0; media::nv12::SIZE]);
+        f.clear();
+        assert!(f.preview(false).is_none());
+    }
+    #[test]
     fn limits() {
         let f = Feed::default();
         for n in 1..=4 {
@@ -469,7 +667,7 @@ mod tests {
         let data = vec![7; media::nv12::SIZE];
         let ptr = data.as_ptr();
         f.publish(data);
-        let held = f.frame().unwrap();
+        let held = f.preview(false).unwrap().0;
         assert!(f.publish(vec![8; media::nv12::SIZE]).is_none());
         assert_eq!(held.pixels[0], 7);
         drop(held);
@@ -478,6 +676,67 @@ mod tests {
         assert_eq!(f.frame().unwrap().pixels[0], 9);
         assert!(f.publish(vec![0; 7]).is_none());
         assert_eq!(f.count.load(Relaxed), 3);
+    }
+    #[test]
+    #[ignore = "requires five native H.264 encoders and an empty FPV_TEST_DIR"]
+    fn preview_and_recording_together() {
+        let root = PathBuf::from(std::env::var_os("FPV_TEST_DIR").unwrap());
+        let feeds: Vec<_> = (0..4).map(|_| Arc::new(Feed::default())).collect();
+        let jobs: Vec<_> = (0..5)
+            .map(|i| {
+                record(
+                    if i == 4 {
+                        feeds.clone()
+                    } else {
+                        vec![feeds[i].clone()]
+                    },
+                    Profile::default(),
+                    format!("Cadence-{i}"),
+                    Default::default(),
+                )
+            })
+            .collect();
+        let mut reusable: [Option<Vec<u8>>; 4] = Default::default();
+        let mut previews = [0; 4];
+        let start = Instant::now();
+        for n in 0..90 {
+            let time = start + Duration::from_secs_f64(n as f64 / 30.);
+            thread::sleep(time.saturating_duration_since(Instant::now()));
+            for (i, f) in feeds.iter().enumerate() {
+                let mut data = reusable[i]
+                    .take()
+                    .unwrap_or_else(|| vec![128; media::nv12::SIZE]);
+                data[..1920 * 1080].fill(16 + ((n + i * 25) % 210) as u8);
+                reusable[i] = f.publish(data);
+                let (frame, more) = f.preview(false).unwrap();
+                assert!(!more);
+                assert_eq!(frame.number, previews[i] + 1);
+                previews[i] = frame.number;
+            }
+        }
+        for job in &jobs {
+            job.stop();
+        }
+        for job in jobs {
+            job.join().unwrap();
+        }
+        assert_eq!(previews, [90; 4]);
+        let mut files = std::fs::read_dir(root)
+            .unwrap()
+            .flatten()
+            .filter(|f| f.file_name().to_string_lossy().starts_with("Cadence-"))
+            .map(|f| f.path())
+            .collect::<Vec<_>>();
+        files.sort();
+        assert_eq!(files.len(), 5);
+        for p in files {
+            let n = crate::benchmark::samples(&p).unwrap();
+            println!(
+                "{}: {n} encoded frames",
+                p.file_name().unwrap().to_string_lossy()
+            );
+            assert!(n > 0);
+        }
     }
     #[test]
     #[ignore = "requires native H.264 and HEVC encoders and FPV_TEST_DIR"]

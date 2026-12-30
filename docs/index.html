@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FPV Studio 0.8.1 for Mac and Windows · LiveView, Multi and SimView</title>
-<meta name="description" content="FPV Studio 0.8.1 in Rust. Watch and record up to four feeds in Multi. Mix DJI Goggles 3, Walksnail and analog video. Customize pilot names for OBS.">
+<title>FPV Studio 0.8.2 for Mac and Windows · LiveView, Multi and SimView</title>
+<meta name="description" content="FPV Studio 0.8.2 in Rust. Watch and record up to four feeds in Multi. Mix DJI Goggles 3, Walksnail and analog video. Customize pilot names for OBS.">
 <meta name="theme-color" content="#101114">
-<meta property="og:title" content="FPV Studio 0.8.1 for Mac and Windows">
-<meta property="og:description" content="FPV Studio 0.8.1 in Rust. Watch and record up to four feeds in Multi. Mix DJI Goggles 3, Walksnail and analog video. Customize pilot names for OBS.">
+<meta property="og:title" content="FPV Studio 0.8.2 for Mac and Windows">
+<meta property="og:description" content="FPV Studio 0.8.2 in Rust. Watch and record up to four feeds in Multi. Mix DJI Goggles 3, Walksnail and analog video. Customize pilot names for OBS.">
 <meta property="og:image" content="https://knpuma.github.io/goggle-3-liveview/assets/studio-080-home-en.webp">
 <link rel="alternate" hreflang="en" href="index.html">
 <link rel="alternate" hreflang="es" href="es.html">
@@ -34,7 +34,7 @@
     <div class="hero">
       <div class="art aircraft" aria-hidden="true"></div>
       <div>
-        <span class="eyebrow">v0.8.1 · MAC &amp; WINDOWS</span>
+        <span class="eyebrow">v0.8.2 · MAC &amp; WINDOWS</span>
         <h1 id="intro-title">FPV <em>Studio</em></h1>
         <p class="brief">Mix DJI, Walksnail and analog video in one grid. Follow four pilots, record the race and send a separate view to OBS.</p>
         <div class="actions">
@@ -69,18 +69,18 @@
   </section>
   <section class="shell preview" id="studio" aria-labelledby="studio-title">
     <div>
-      <span class="eyebrow">FPV STUDIO · v0.8.1</span>
+      <span class="eyebrow">FPV STUDIO · v0.8.2</span>
       <h2 id="studio-title">Free downloads</h2>
-      <p><strong>New in 0.8.1</strong> · LiveView and Multi reuse video buffers and process H.264 feeds in a more compact format. Recordings retain their 1080p resolution. In Multi, open <strong>Video</strong> to test recording four feeds and the mosaic. Check the <a href="#equipo">suggested requirements</a>.</p>
+      <p><strong>New in 0.8.2</strong> · LiveView and Multi refresh the preview when frames arrive. In normal mode the preview can recover one pending frame after a brief pause. Low latency mode prioritizes the latest image. Multi uses a dedicated 30 fps clock for mosaic recording, independent of the encoder. Check the <a href="#equipo">suggested requirements</a>.</p>
       <div class="studio-downloads" id="descargar">
-        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Mac-Universal.dmg"><span><strong>Mac Universal</strong><small>Intel · Apple Silicon · macOS 14+</small></span><b>DMG ↓</b></a>
-        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Windows-x64.zip"><span><strong>Windows x64</strong><small>Intel · AMD · Windows 11</small></span><b>ZIP ↓</b></a>
-        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.1/FPV-Studio-Windows-arm64.zip"><span><strong>Windows ARM64</strong><small>ARM · Windows 11</small></span><b>ZIP ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Mac-Universal.dmg"><span><strong>Mac Universal</strong><small>Intel · Apple Silicon · macOS 14+</small></span><b>DMG ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Windows-x64.zip"><span><strong>Windows x64</strong><small>Intel · AMD · Windows 11</small></span><b>ZIP ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Windows-arm64.zip"><span><strong>Windows ARM64</strong><small>ARM · Windows 11</small></span><b>ZIP ↓</b></a>
       </div>
       <p>Record in H.264 or H.265 on supported hardware. Follow laps live and save up to 30 seconds of replay per DJI feed.</p>
       <p class="note"><a href="#configurar">Multi inputs</a> · <a href="#walksnail">Goggles X over Wi-Fi</a> · <a href="#obs">OBS labels</a></p>
       <p class="note">Already using FPV Studio? Select <strong>Update</strong> on the home screen. Upgrading from LiveView or Multi requires a manual installation. The Mac app is ad hoc signed and has not been notarized by Apple.</p>
-      <p class="note"><a href="https://github.com/knpuma/goggle-3-liveview/blob/main/FPV-STUDIO.md">FPV Studio guide</a> · <a href="https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.8.1">Release notes and SHA-256</a></p>
+      <p class="note"><a href="https://github.com/knpuma/goggle-3-liveview/blob/main/FPV-STUDIO.md">FPV Studio guide</a> · <a href="https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.8.2">Release notes and SHA-256</a></p>
     </div>
     <figure>
       <a href="assets/studio-080-home-en.webp"><img src="assets/studio-080-home-en.webp" alt="FPV Studio on Mac with LiveView, Multi and SimView in the home window" width="2460" height="1600" loading="lazy"></a>
@@ -88,7 +88,7 @@
     </figure>
   </section>
   <section id="equipo" class="requirements shell" aria-labelledby="requirements-title">
-    <span class="eyebrow">0.8.1 · MULTI + OBS · 1080p / 30 FPS</span>
+    <span class="eyebrow">0.8.2 · MULTI + OBS · 1080p / 30 FPS</span>
     <h2 id="requirements-title">Suggested system requirements</h2>
     <p>Use <strong>Minimum</strong> as a starting point for streaming four pilots in OBS at 1080p and 30 fps. See <strong>Recommended</strong> if you also plan to record all four feeds at once. Performance can vary with your inputs, drivers and OBS scenes.</p>
     <div class="platforms">
@@ -197,8 +197,8 @@
 <details><summary>How do I set up SimView?</summary><div><p>On an Apple Silicon Mac, open SimView and choose <strong>Local test</strong> to test without goggles. USB streaming requires an active Eyepiece receiver. The SimView 0.3.3 helper installs the receiver and modifies the goggles. Review its instructions before proceeding.</p></div></details>
 <details><summary>Do I need RC Pro or a linked aircraft?</summary><div><p>No RC Pro is required. You can show the goggles screen without an aircraft using the settings above. To display a drone camera, the goggles must be receiving that camera’s signal.</p></div></details>
 <details><summary>Are my videos uploaded to the Internet?</summary><div><p>No. LiveView and Multi save recordings locally. This website does not include third-party analytics or trackers.</p></div></details>
-<details><summary>What was tested in 0.8.1?</summary><div><p>Mac tests covered four simulated feeds, recording and the OBS output window. The Windows packages were built and verified without running them on Windows. The club’s combinations of real goggles and capture devices still need field testing.</p></div></details>
+<details><summary>What was tested in 0.8.2?</summary><div><p>Mac tests covered four simulated feeds, the OBS output window and five simultaneous recordings. Windows x64 tests covered preview frame delivery and five MP4 recordings with simulated inputs. The Windows ARM64 package was built and checked without running it. Before a race, test your goggles, capture devices and OBS stream on your own computer.</p></div></details>
 </div><aside class="report"><span class="index">CONTACT / GITHUB</span><h3>Found <br>a problem?</h3><p>Tell us what happened, your app version and how to reproduce it. Include your computer, operating system and number of goggles.</p><a class="report-link" href="https://github.com/knpuma/goggle-3-liveview/issues/new?template=multi-error.yml">Report a Multi issue ↗</a><a class="report-link" href="https://github.com/knpuma/goggle-3-liveview/issues">FPV Studio support ↗</a><p class="privacy">Do not post serial numbers or private information.</p></aside></div></section>
 </main>
-<footer class="footer shell"><div><strong>FPV STUDIO</strong><p>A free project for the FPV community.</p><p>Thanks to Álvaro for his contribution to the Intel Mac version (<a href="https://github.com/alantoad">@alantoad</a>).</p></div><div class="footer-links"><a href="https://github.com/knpuma/goggle-3-liveview">Source code ↗</a><a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL v3 · FPV Studio</a><a href="https://github.com/knpuma/goggle-3-liveview/releases/latest">Latest release &amp; SHA-256</a><a href="https://github.com/knpuma/goggle-3-liveview/blob/v0.8.1/Studio/packaging/THIRD_PARTY_NOTICES.md">Third-party licenses</a></div><p class="legal">Independent project, not affiliated with or endorsed by DJI. DJI and Goggles are trademarks of their respective owners. Always use the goggles as your primary display when flying.</p><span class="mono">2026</span></footer>
+<footer class="footer shell"><div><strong>FPV STUDIO</strong><p>A free project for the FPV community.</p><p>Thanks to Álvaro for his contribution to the Intel Mac version (<a href="https://github.com/alantoad">@alantoad</a>).</p></div><div class="footer-links"><a href="https://github.com/knpuma/goggle-3-liveview">Source code ↗</a><a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL v3 · FPV Studio</a><a href="https://github.com/knpuma/goggle-3-liveview/releases/latest">Latest release &amp; SHA-256</a><a href="https://github.com/knpuma/goggle-3-liveview/blob/v0.8.2/Studio/packaging/THIRD_PARTY_NOTICES.md">Third-party licenses</a></div><p class="legal">Independent project, not affiliated with or endorsed by DJI. DJI and Goggles are trademarks of their respective owners. Always use the goggles as your primary display when flying.</p><span class="mono">2026</span></footer>
 </body></html>
