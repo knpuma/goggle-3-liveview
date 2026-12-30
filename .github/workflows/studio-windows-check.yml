@@ -82,3 +82,70 @@ jobs:
         shell: pwsh
         run: |
           cargo test --locked --manifest-path Studio/Cargo.toml --target x86_64-pc-windows-msvc --config profile.test.package.fpv-studio.opt-level=3 -- --ignored --exact engine::tests::preview_and_recording_together --nocapture
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: v0.8.1
+          path: reference
+          persist-credentials: false
+          sparse-checkout: |
+            Studio
+            Native
+            assets
+            Windows/scripts
+
+      - name: Prepare identical four-feed CPU and working set checks
+        shell: python
+        run: |
+          from pathlib import Path
+          s=Path("Studio/src/engine.rs").read_text()
+          start=s.index('    fn preview_and_recording_together()')
+          test=s[start:s.index('    #[test]', start)]
+          test=test.replace('preview_and_recording_together','preview_cost').replace('0..90','0..180').replace('[90; 4]','[180; 4]')
+          test=test.replace('let mut previews =', 'let mut staging = [None, None, None, None]; let mut previews =')
+          test=test.replace('assert!(!more);','assert!(!more); std::hint::black_box(crate::ui::preview(&mut staging[i], &frame.pixels, [960, 540], 2));')
+          for prefix in ['reference/Studio/src','Studio/src']:
+              src=Path(prefix)
+              ui=src/'ui.rs'
+              ui.write_text(ui.read_text().replace('fn preview(', 'pub(crate) fn preview(', 1))
+              body=test
+              if prefix.startswith('reference'):
+                  b=src/'benchmark.rs'
+                  b.write_text(b.read_text().replace('fn samples(', 'pub(crate) fn samples(',1))
+                  body=test.replace('f.preview(false).unwrap()', '(f.frame().unwrap(), false)')
+              with (src/'engine.rs').open('a') as f:
+                  f.write('\n#[cfg(test)] mod measurement { use super::*; #[test] #[ignore]\n'+body+'}\n')
+
+      - name: Compare four NV12 previews and five live H.264 recordings
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:CARGO_TARGET_DIR = "$env:GITHUB_WORKSPACE\Studio\target"
+          foreach ($variant in @("A","B")) {
+            $manifest = if ($variant -eq "A") { "reference/Studio/Cargo.toml" } else { "Studio/Cargo.toml" }
+            $lines = cargo test --no-run --locked --manifest-path $manifest --target x86_64-pc-windows-msvc --config profile.test.package.fpv-studio.opt-level=3 --message-format json-render-diagnostics
+            if ($LASTEXITCODE) { throw 'Build failed' }
+            $app = $lines | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.executable -and $_.target.name -eq 'fpv-studio' } | Select-Object -Last 1
+            if (!$app) { $app = $lines | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.executable } | Select-Object -Last 1 }
+            Copy-Item $app.executable "$env:RUNNER_TEMP\$variant.exe"
+          }
+          $n=0
+          foreach ($variant in @("A","B","B","A","A","B")) {
+            $n++
+            $env:FPV_TEST_DIR = (New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\fpv$n").FullName
+            $proc = Start-Process "$env:RUNNER_TEMP\$variant.exe" -NoNewWindow -ArgumentList '--ignored --exact engine::measurement::preview_cost --nocapture' -PassThru
+            $time = [Diagnostics.Stopwatch]::StartNew()
+            $samples = @()
+            while (!$proc.HasExited) {
+              $proc.Refresh()
+              if ($time.Elapsed.TotalSeconds -ge 1 -and $time.Elapsed.TotalSeconds -le 5.8) {
+                $samples+=,[double[]]@($time.Elapsed.TotalSeconds,$proc.TotalProcessorTime.TotalSeconds,($proc.WorkingSet64 / 1MB),($proc.PrivateMemorySize64 / 1MB))
+              }
+              Start-Sleep -Milliseconds 100
+            }
+            if ($proc.ExitCode -ne 0 -or $samples.Count -lt 20 -or (Get-ChildItem "$env:FPV_TEST_DIR\*.mp4").Count -ne 5) { throw 'Invalid measurement' }
+            $cpu=100*($samples[-1][1]-$samples[0][1])/($samples[-1][0]-$samples[0][0])
+            $mem=($samples | ForEach-Object { $_[2] } | Sort-Object)[[int][Math]::Floor($samples.Count/2)]
+            $privateBytes=($samples | ForEach-Object { $_[3] } | Sort-Object)[[int][Math]::Floor($samples.Count/2)]
+            Write-Host "FPVMETRIC $n $variant $cpu $mem $privateBytes"
+          }
