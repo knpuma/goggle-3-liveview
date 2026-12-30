@@ -1,4 +1,4 @@
-# FPV Studio 0.8.4 · Mac and Windows
+# FPV Studio 0.8.5 · Mac and Windows
 
 ![FPV Studio](docs/assets/studio-080-home-en.webp)
 
@@ -6,9 +6,9 @@ Upgrading from LiveView or Multi requires a manual installation. Quit earlier vi
 
 | Platform | Release asset | Modes |
 | --- | --- | --- |
-| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.4/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.4/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.4/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
+| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.5/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.5/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.5/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
 
 **Mac.** Drag FPV Studio to Applications. It keeps the LiveView bundle ID `org.goggles3mac.app`. Finder may keep both files because the name changed. Open FPV Studio going forward. New recordings and snapshots go to Movies → Goggle 3 LiveView.
 
@@ -18,7 +18,7 @@ The interface, LiveView, Multi and the SimView sender are written in Rust. Compa
 
 ## LiveView and Multi
 
-- **LiveView** receives one DJI feed. Enable OTG and LiveView sharing on the goggles, connect via USB, select the device and click **Connect**.
+- **LiveView** · Select a DJI USB feed, analog AV/CVBS or Walksnail HDMI through a UVC capture device, or experimental Walksnail Goggles X RTSP. Click **Connect**. LiveView keeps your Multi assignments intact.
 - **Multi** accepts four independent inputs. Mix DJI USB, Walksnail RTSP and compatible UVC capture devices for HDMI or composite video. Connect capture devices one by one to identify them. Split the devices across USB controllers if they exceed the available bandwidth. Windows may prompt for permission to configure the DJI USB adapter.
 - Click a pilot or press **1–4** to enlarge the feed and keep the others visible on the right. Return to the grid with **Esc**. The recorded mosaic keeps its 2×2 layout.
 - Edit pilot names during the race. Save names, colors and positions in **Pilots**. Verify USB assignments each session.
@@ -109,6 +109,8 @@ Choose the codec and profile under **Video** before recording. Re-encoded MP4s a
 If HEVC fails, try H.264. When enabled, recording on connection starts with the first frame. LiveView and Multi refresh the preview when frames arrive. In normal mode the preview can recover one pending frame after a brief pause. Low latency mode prioritizes the latest image. Reconnect the feed to apply the change to the decoder as well. UVC feeds support PNG snapshots, recording and the mosaic.
 
 ### Automatic recording and diagnostics
+
+For compatible DJI feeds, FPV Studio writes the original H.264 video directly to MP4. With four pilots this can eliminate four helper processes. The previous recording path remains available automatically for other stream formats. If copying fails, only the affected track switches to H.264 encoding.
 
 1. **Video → Automatic** is the default. A previous H.265 selection is retained. To control quality across all tracks, select H.264 or H.265 before recording. Starting recording when video arrives is a separate setting.
 2. In Multi, **Record all** starts live pilots and the grid on a shared clock. **Record pilots** starts only the individual tracks. Use **Stop all** to finish. Input latency may vary. A common recording clock does not physically synchronize the cameras.

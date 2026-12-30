@@ -1,4 +1,4 @@
-# FPV Studio 0.8.4 para Mac y Windows
+# FPV Studio 0.8.5 para Mac y Windows
 
 ![Selector de FPV Studio](docs/assets/studio-080-home-es.webp)
 
@@ -6,9 +6,9 @@ Cierra los visores anteriores y descarga el paquete que corresponda a tu equipo.
 
 | Equipo | Archivo en GitHub | Modos |
 | --- | --- | --- |
-| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.4/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.4/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.4/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
+| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.5/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.5/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.5/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
 
 **En Mac**, abre el DMG y arrastra FPV Studio a Aplicaciones. Se conserva el identificador de Goggle 3 LiveView. Por el cambio de nombre, Finder puede conservar también el visor anterior. Abre FPV Studio en adelante.
 
@@ -18,7 +18,7 @@ La interfaz, LiveView, Multi y el emisor de SimView están escritos en Rust. Se 
 
 ## LiveView y Multi
 
-- **LiveView** recibe una señal DJI. Activa OTG y la vista compartida en las gafas. Conéctalas por USB, elige el dispositivo y pulsa **Conectar**.
+- **LiveView** · Elige una señal DJI por USB, vídeo analógico AV/CVBS o HDMI de Walksnail con una capturadora UVC, o Walksnail Goggles X por RTSP experimental. Pulsa **Conectar**. La selección de LiveView conserva las asignaciones de Multi.
 - **Multi** admite cuatro señales independientes. Combina DJI, Walksnail por RTSP y capturadoras UVC compatibles con HDMI o AV. Conecta las capturadoras de una en una para identificarlas. Si varias comparten un bus USB saturado, reparte las conexiones entre controladores. En Windows, la configuración inicial del adaptador DJI puede solicitar permisos de administrador.
 - Para destacar a un piloto, pulsa su imagen o las teclas **1–4**. Las demás señales permanecen a la derecha. Vuelve al mosaico con **Esc**. La grabación del mosaico mantiene el 2×2.
 - Edita los nombres de los pilotos durante la carrera. **Pilotos** permite guardar perfiles con nombres, colores y posiciones. Revisa las asignaciones USB al iniciar una sesión.
@@ -109,6 +109,8 @@ Elige el códec y el perfil en **Vídeo** antes de iniciar la grabación. Los MP
 Si HEVC falla, prueba H.264. Si activas el inicio al conectar, se empieza a grabar con la primera imagen. La vista previa de LiveView y Multi se actualiza al recibir imágenes. En el modo normal puede recuperar un fotograma pendiente tras una pausa breve. Con baja latencia da prioridad a la imagen más reciente. Vuelve a conectar la señal para aplicar también el cambio al decodificador. Las entradas UVC admiten capturas PNG, grabación y mosaico.
 
 ### Grabación automática y diagnóstico
+
+En las señales DJI compatibles, FPV Studio escribe el H.264 original directamente en el MP4. Con cuatro pilotos puede prescindir de cuatro procesos auxiliares. Si el formato requiere el método anterior, lo selecciona automáticamente. Si la copia falla, solo cambia a codificación H.264 la pista afectada.
 
 1. **Vídeo → Automático** es la opción predeterminada. Se mantiene una selección anterior de H.265. Para controlar la calidad de todas las pistas, elige H.264 o H.265 antes de grabar. El inicio de grabación al recibir vídeo es un ajuste independiente.
 2. En Multi, **Grabar todo** inicia los pilotos con señal y el mosaico con un reloj común. **Grabar pilotos** inicia solo las pistas individuales. Puedes detenerlas con **Parar todo**. La latencia de cada entrada puede variar. El reloj común no sincroniza físicamente las cámaras.

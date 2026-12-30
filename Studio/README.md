@@ -1,6 +1,8 @@
-# FPV Studio 0.8.4 · Rust
+# FPV Studio 0.8.5 · Rust
 
 This crate builds the FPV Studio desktop application. It retains the existing Mac bundle identifier, recording folder and package names. Home, LiveView, Multi, the SimView sender on Apple Silicon, the OBS and timing windows, recording and update controls share a single application. The source is licensed under AGPL-3.0-only. See the [package notices](packaging/THIRD_PARTY_NOTICES.md) for separate components.
+
+For compatible DJI feeds, FPV Studio writes the original H.264 video directly to MP4. With four pilots this can eliminate four helper processes. The previous recording path remains available automatically for other stream formats. If copying fails, only the affected track switches to H.264 encoding.
 
 ## Build and verification
 

@@ -1,10 +1,12 @@
-# FPV Studio 0.8.4 para Windows
+# FPV Studio 0.8.5 para Windows
 
 [English](README.md) · [Guía visual de conexión](https://knpuma.github.io/goggle-3-liveview/es.html#configurar) · [Versiones oficiales](https://github.com/knpuma/goggle-3-liveview/releases)
 
 FPV Studio reúne **LiveView** y **Multi**. La tarjeta de SimView aparece desactivada en Windows. SimView requiere un Mac con Apple Silicon.
 
-## Equipo para cuatro pilotos · 0.8.4
+**LiveView** · Elige una señal DJI por USB, vídeo analógico AV/CVBS o HDMI de Walksnail con una capturadora UVC, o Walksnail Goggles X por RTSP experimental. Pulsa **Conectar**. La selección de LiveView conserva las asignaciones de Multi.
+
+## Equipo para cuatro pilotos · 0.8.5
 
 Estos requisitos son orientativos para **Multi con cuatro pilotos y una emisión de OBS a 1080p y 30 fps**. Usa la columna **Recomendado** si también vas a grabar las cuatro señales a la vez. El rendimiento depende de las entradas, los controladores y las escenas de OBS.
 
@@ -28,6 +30,8 @@ Usa Ethernet y activa la codificación H.264 por hardware en OBS. Comprueba que 
 **H.264 en directo** · LiveView y Multi intentan usar Direct3D 11 Video Acceleration (D3D11VA). Si el equipo no ofrece aceleración compatible, la CPU puede asumir la decodificación. Si aparecen cortes, desactiva **Aceleración H.264** en Vídeo y vuelve a conectar la señal. El ajuste no afecta a las capturadoras UVC ni al códec elegido para grabar.
 
 ### Grabación automática y diagnóstico
+
+En las señales DJI compatibles, FPV Studio escribe el H.264 original directamente en el MP4. Con cuatro pilotos puede prescindir de cuatro procesos auxiliares. Si el formato requiere el método anterior, lo selecciona automáticamente. Si la copia falla, solo cambia a codificación H.264 la pista afectada.
 
 1. **Vídeo → Automático** es la opción predeterminada. Se mantiene una selección anterior de H.265. Para controlar la calidad de todas las pistas, elige H.264 o H.265 antes de grabar. El inicio de grabación al recibir vídeo es un ajuste independiente.
 2. En Multi, **Grabar todo** inicia los pilotos con señal y el mosaico con un reloj común. **Grabar pilotos** inicia solo las pistas individuales. Puedes detenerlas con **Parar todo**. La latencia de cada entrada puede variar. El reloj común no sincroniza físicamente las cámaras.

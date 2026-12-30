@@ -1,10 +1,12 @@
-# FPV Studio 0.8.4 for Windows
+# FPV Studio 0.8.5 for Windows
 
 [Español](LEEME.md) · [Visual USB guide](https://knpuma.github.io/goggle-3-liveview/#configurar) · [Official releases](https://github.com/knpuma/goggle-3-liveview/releases)
 
 FPV Studio brings **LiveView** and **Multi** together. The grey SimView card is disabled on Windows. SimView requires a Mac with Apple Silicon.
 
-## Hardware for four pilots · 0.8.4
+**LiveView** · Select a DJI USB feed, analog AV/CVBS or Walksnail HDMI through a UVC capture device, or experimental Walksnail Goggles X RTSP. Click **Connect**. LiveView keeps your Multi assignments intact.
+
+## Hardware for four pilots · 0.8.5
 
 These estimates assume **four pilots in Multi and one OBS stream at 1080p and 30 fps**. Use the **Recommended** column if you also plan to record all four feeds at once. Performance depends on your inputs, drivers and OBS scenes.
 
@@ -28,6 +30,8 @@ Use Ethernet and enable hardware H.264 encoding in OBS. Check that each USB capt
 **Live H.264** · LiveView and Multi try Direct3D 11 Video Acceleration (D3D11VA). CPU decoding is available when compatible hardware is unavailable. If playback stutters, turn off **H.264 acceleration** in Video and reconnect the feed. This setting does not affect UVC capture or the recording codec.
 
 ### Automatic recording and diagnostics
+
+For compatible DJI feeds, FPV Studio writes the original H.264 video directly to MP4. With four pilots this can eliminate four helper processes. The previous recording path remains available automatically for other stream formats. If copying fails, only the affected track switches to H.264 encoding.
 
 1. **Video → Automatic** is the default. A previous H.265 selection is retained. To control quality across all tracks, select H.264 or H.265 before recording. Starting recording when video arrives is a separate setting.
 2. In Multi, **Record all** starts live pilots and the grid on a shared clock. **Record pilots** starts only the individual tracks. Use **Stop all** to finish. Input latency may vary. A common recording clock does not physically synchronize the cameras.

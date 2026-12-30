@@ -1,10 +1,10 @@
-# FPV Studio 0.8.4
+# FPV Studio 0.8.5
 
 **Inicio** permite cambiar de aplicación. Antes de abrir SimView, detén las entradas de vídeo, espera a que se guarden las grabaciones y cierra las ventanas de salida y tiempos.
 
 ## LiveView y Multi
 
-- **LiveView** recibe una señal DJI. Activa OTG y la vista compartida en las gafas. Conéctalas por USB, elige el dispositivo y pulsa **Conectar**.
+- **LiveView** · Elige una señal DJI por USB, vídeo analógico AV/CVBS o HDMI de Walksnail con una capturadora UVC, o Walksnail Goggles X por RTSP experimental. Pulsa **Conectar**. La selección de LiveView conserva las asignaciones de Multi.
 - **Multi** admite cuatro señales independientes. Combina DJI, Walksnail por RTSP y capturadoras UVC compatibles con HDMI o AV. Conecta las capturadoras de una en una para identificarlas. Si varias comparten un bus USB saturado, reparte las conexiones entre controladores. En Windows, la configuración inicial del adaptador DJI puede solicitar permisos de administrador.
 - La vista previa de LiveView y Multi se actualiza al recibir imágenes. En el modo normal puede recuperar un fotograma pendiente tras una pausa breve. Con baja latencia da prioridad a la imagen más reciente.
 - Para destacar a un piloto, pulsa su imagen o las teclas **1–4**. Las demás señales permanecen a la derecha. Vuelve al mosaico con **Esc**. La grabación del mosaico mantiene el 2×2.
@@ -14,6 +14,8 @@
 - Elige Automático, H.264 o H.265 en **Vídeo** antes de grabar. La disponibilidad de cada codificador depende del equipo. Las capturas y grabaciones se guardan en la carpeta **Goggle 3 LiveView** de Películas o Vídeos. El diagnóstico sintético mide los codificadores. Antes del evento prueba todas las entradas y la emisión real de OBS durante al menos 30 minutos.
 
 ### Grabación automática y diagnóstico
+
+En las señales DJI compatibles, FPV Studio escribe el H.264 original directamente en el MP4. Con cuatro pilotos puede prescindir de cuatro procesos auxiliares. Si el formato requiere el método anterior, lo selecciona automáticamente. Si la copia falla, solo cambia a codificación H.264 la pista afectada.
 
 1. **Vídeo → Automático** es la opción predeterminada. Se mantiene una selección anterior de H.265. Para controlar la calidad de todas las pistas, elige H.264 o H.265 antes de grabar. El inicio de grabación al recibir vídeo es un ajuste independiente.
 2. En Multi, **Grabar todo** inicia los pilotos con señal y el mosaico con un reloj común. **Grabar pilotos** inicia solo las pistas individuales. Puedes detenerlas con **Parar todo**. La latencia de cada entrada puede variar. El reloj común no sincroniza físicamente las cámaras.

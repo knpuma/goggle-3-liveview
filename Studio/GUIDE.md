@@ -1,10 +1,10 @@
-# FPV Studio 0.8.4
+# FPV Studio 0.8.5
 
 Switch apps through **Home**. Before opening SimView, disconnect video feeds, wait for the recordings to finish saving and close the output and timing windows.
 
 ## LiveView and Multi
 
-- **LiveView** receives one DJI feed. Enable OTG and LiveView sharing on the goggles, connect via USB, select the device and click **Connect**.
+- **LiveView** · Select a DJI USB feed, analog AV/CVBS or Walksnail HDMI through a UVC capture device, or experimental Walksnail Goggles X RTSP. Click **Connect**. LiveView keeps your Multi assignments intact.
 - **Multi** accepts four independent inputs. Mix DJI USB, Walksnail RTSP and compatible UVC capture devices for HDMI or composite video. Connect capture devices one by one to identify them. Split the devices across USB controllers if they exceed the available bandwidth. Windows may prompt for permission to configure the DJI USB adapter.
 - LiveView and Multi refresh the preview when frames arrive. In normal mode the preview can recover one pending frame after a brief pause. Low latency mode prioritizes the latest image.
 - Click a pilot or press **1–4** to enlarge the feed and keep the others visible on the right. Return to the grid with **Esc**. The recorded mosaic keeps its 2×2 layout.
@@ -14,6 +14,8 @@ Switch apps through **Home**. Before opening SimView, disconnect video feeds, wa
 - Choose Automatic, H.264 or H.265 under **Video** before recording. Codec support depends on the system. Files are saved under **Goggle 3 LiveView** in Movies or Videos. The synthetic diagnostic tests encoders. Rehearse with the actual inputs and OBS broadcast for at least 30 minutes before your event.
 
 ### Automatic recording and diagnostics
+
+For compatible DJI feeds, FPV Studio writes the original H.264 video directly to MP4. With four pilots this can eliminate four helper processes. The previous recording path remains available automatically for other stream formats. If copying fails, only the affected track switches to H.264 encoding.
 
 1. **Video → Automatic** is the default. A previous H.265 selection is retained. To control quality across all tracks, select H.264 or H.265 before recording. Starting recording when video arrives is a separate setting.
 2. In Multi, **Record all** starts live pilots and the grid on a shared clock. **Record pilots** starts only the individual tracks. Use **Stop all** to finish. Input latency may vary. A common recording clock does not physically synchronize the cameras.
