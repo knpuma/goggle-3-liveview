@@ -59,19 +59,41 @@ This option requires a private network already providing one independent feed pe
 
 ### Laptop, USB and OBS performance
 
-| Platform | Suggested minimum · 4 pilots and OBS at 1080p30 | Recommended · simultaneous streaming and recording |
-| --- | --- | --- |
-| Mac | macOS 14 · M2 · 16 GB · VideoToolbox | macOS 15+ · M4 Pro with 24 GB or M3 Pro with 36 GB · VideoToolbox |
-| Windows x64 | Windows 11 · Core i5-12500H or Ryzen 7 6800H · 16 GB · integrated graphics with D3D11VA and H.264 encoding | Windows 11 · Core i7-13700H or Ryzen 7 7840HS · 32 GB · RTX 4060 with D3D11VA and NVENC |
-| Storage and network | 512 GB SSD · stable 15 Mbps upload | 1 TB SSD · stable 30 Mbps upload · Ethernet |
+These estimates assume **four pilots in Multi and one OBS stream at 1080p and 30 fps**. Use the **Recommended** column if you also plan to record all four feeds at once. Performance depends on your inputs, drivers and OBS scenes.
 
-These estimates cover four inputs and one broadcast. Performance varies with input formats, drivers and concurrent video sessions. Windows ARM64 has a separate download.
+| Mac | Minimum | Recommended |
+| --- | --- | --- |
+| OS | macOS 14 | macOS 15+ |
+| Processor | Apple M1 | Apple M1 Pro, M2 Pro or M3 |
+| Memory | 16 GB | 16–24 GB |
+| H.264 input | VideoToolbox | VideoToolbox |
+| H.264 · OBS | Apple VT | Apple VT |
+| SSD | 256 GB | 512 GB |
+| Cooling | Passive | Active |
+| Upload | 15 Mb/s | 30 Mb/s |
+
+LiveView and Multi also run on Intel Macs with macOS 14 or later. SimView requires Apple Silicon.
+
+| Windows | Minimum | Recommended |
+| --- | --- | --- |
+| OS | Windows 11 x64 | Windows 11 x64 |
+| Processor | Intel Core i5-11400H | Intel Core i5-12500H |
+| RAM | 16 GB | 32 GB |
+| Graphics | Integrated Intel UHD | NVIDIA GeForce RTX 3060 |
+| H.264 input | D3D11VA | D3D11VA |
+| H.264 · OBS | Intel Quick Sync | NVIDIA NVENC |
+| SSD | 256 GB | 512 GB NVMe |
+| Upload | 15 Mb/s | 30 Mb/s |
+
+The processors listed are examples for Windows x64. For Windows 11 on ARM, download the ARM64 version.
+
+Allow about **27 GB per hour** of free space to record all four feeds and the mosaic at balanced H.264 quality.The four feeds use about 21.6 GB and the mosaic adds 5.4 GB.
 
 **Live H.264** · LiveView and Multi try VideoToolbox on Mac or Direct3D 11 Video Acceleration (D3D11VA) on Windows. CPU decoding is available when compatible hardware is unavailable. If playback stutters, turn off **H.264 acceleration** in Video and reconnect the feed. This setting does not affect UVC capture or the recording codec.
 
-- **Four DJI inputs.** Your computer decodes four H.264 feeds. Use AC power, keep the cooling vents clear and select hardware H.264 encoding in OBS.
+- **Four DJI inputs.** Your computer decodes four H.264 feeds. Use Ethernet and AC power, keep the cooling vents clear and select hardware H.264 encoding in OBS.
 - **Four analog inputs.** At 720 × 576, 25 FPS and 16 bits per pixel (YUY2), each capture device needs 166 Mbps. Four total 664 Mbps before overhead. USB 2.0 devices sharing a single USB 2.0 upstream link on a USB 3 hub still share a 480 Mbps limit. Use independent buses or verify actual MJPEG use. The number of physical connectors does not indicate the number of buses.
-- **Race rehearsal.** Connect one device at a time. Check all four moving feeds and capture the FPV Studio output window in OBS. Test the broadcast for at least 30 minutes with the intended recordings. Review the session report, OBS statistics and each MP4. Four balanced H.264 recordings need approximately 21.6 GB per hour plus 5.4 GB for the mosaic.
+- **Race rehearsal.** Connect one device at a time. Check all four moving feeds and capture the FPV Studio output window in OBS. Test the broadcast for at least 30 minutes with the intended recordings. Review the session report, OBS statistics and each MP4.
 
 ### Mosaic setup
 

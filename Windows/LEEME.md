@@ -6,14 +6,26 @@ FPV Studio reúne **LiveView** y **Multi**. La tarjeta de SimView aparece desact
 
 ## Equipo para cuatro pilotos · 0.7.4
 
-| Equipo | Mínimo orientativo · 4 pilotos y OBS a 1080p30 | Recomendado · emisión y grabaciones simultáneas |
+Estos requisitos son orientativos para **Multi con cuatro pilotos y una emisión de OBS a 1080p y 30 fps**. Usa la columna **Recomendado** si también vas a grabar las cuatro señales a la vez. El rendimiento depende de las entradas, los controladores y las escenas de OBS.
+
+| Windows | Mínimo | Recomendado |
 | --- | --- | --- |
-| Windows x64 | Windows 11 · Core i5-12500H o Ryzen 7 6800H · 16 GB · gráfica integrada con D3D11VA y codificación H.264 | Windows 11 · Core i7-13700H o Ryzen 7 7840HS · 32 GB · RTX 4060 con D3D11VA y NVENC |
-| Almacenamiento y red | SSD de 512 GB · 15 Mb/s de subida estable | SSD de 1 TB · 30 Mb/s de subida estable · Ethernet |
+| Sistema | Windows 11 x64 | Windows 11 x64 |
+| Procesador | Intel Core i5-11400H | Intel Core i5-12500H |
+| RAM | 16 GB | 32 GB |
+| Gráfica | Intel UHD integrada | NVIDIA GeForce RTX 3060 |
+| Entrada H.264 | D3D11VA | D3D11VA |
+| H.264 · OBS | Intel Quick Sync | NVIDIA NVENC |
+| SSD | 256 GB | 512 GB NVMe |
+| Subida | 15 Mb/s | 30 Mb/s |
 
-Estas referencias corresponden a cuatro entradas y una emisión. El rendimiento depende de los formatos, los controladores y las sesiones de vídeo simultáneas. Windows ARM64 tiene su propio paquete.
+Los procesadores indicados son ejemplos para Windows x64. Para equipos Windows 11 con procesador ARM, descarga la versión ARM64.
 
-**H.264 en directo** · LiveView y Multi intentan usar VideoToolbox en Mac o Direct3D 11 Video Acceleration (D3D11VA) en Windows. Si el equipo no ofrece aceleración compatible, la CPU puede asumir la decodificación. Si aparecen cortes, desactiva **Aceleración H.264** en Vídeo y vuelve a conectar la señal. El ajuste no afecta a las capturadoras UVC ni al códec elegido para grabar.
+Para grabar las cuatro señales y el mosaico en H.264 con calidad equilibrada, reserva unos **27 GB por hora** de espacio libre.
+
+Usa Ethernet y activa la codificación H.264 por hardware en OBS. Comprueba que cada capturadora USB aparezca por separado y que las cuatro tengan suficiente ancho de banda. Antes del evento, prueba las escenas y grabaciones durante al menos 30 minutos. Revisa las estadísticas de OBS y reproduce los archivos.
+
+**H.264 en directo** · LiveView y Multi intentan usar Direct3D 11 Video Acceleration (D3D11VA). Si el equipo no ofrece aceleración compatible, la CPU puede asumir la decodificación. Si aparecen cortes, desactiva **Aceleración H.264** en Vídeo y vuelve a conectar la señal. El ajuste no afecta a las capturadoras UVC ni al códec elegido para grabar.
 
 ## Primera instalación
 

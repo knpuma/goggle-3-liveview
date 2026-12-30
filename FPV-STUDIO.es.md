@@ -55,19 +55,41 @@ Esta opción requiere una red privada que ya entregue una señal independiente p
 
 ### Portátil, USB y emisión con OBS
 
-| Equipo | Mínimo orientativo · 4 pilotos y OBS a 1080p30 | Recomendado · emisión y grabaciones simultáneas |
-| --- | --- | --- |
-| Mac | macOS 14 · M2 · 16 GB · VideoToolbox | macOS 15+ · M4 Pro con 24 GB o M3 Pro con 36 GB · VideoToolbox |
-| Windows x64 | Windows 11 · Core i5-12500H o Ryzen 7 6800H · 16 GB · gráfica integrada con D3D11VA y codificación H.264 | Windows 11 · Core i7-13700H o Ryzen 7 7840HS · 32 GB · RTX 4060 con D3D11VA y NVENC |
-| Almacenamiento y red | SSD de 512 GB · 15 Mb/s de subida estable | SSD de 1 TB · 30 Mb/s de subida estable · Ethernet |
+Estos requisitos son orientativos para **Multi con cuatro pilotos y una emisión de OBS a 1080p y 30 fps**. Usa la columna **Recomendado** si también vas a grabar las cuatro señales a la vez. El rendimiento depende de las entradas, los controladores y las escenas de OBS.
 
-Estas referencias corresponden a cuatro entradas y una emisión. El rendimiento depende de los formatos, los controladores y las sesiones de vídeo simultáneas. Windows ARM64 tiene su propio paquete.
+| Mac | Mínimo | Recomendado |
+| --- | --- | --- |
+| Sistema | macOS 14 | macOS 15+ |
+| Procesador | Apple M1 | Apple M1 Pro, M2 Pro o M3 |
+| Memoria | 16 GB | 16–24 GB |
+| Entrada H.264 | VideoToolbox | VideoToolbox |
+| H.264 · OBS | Apple VT | Apple VT |
+| SSD | 256 GB | 512 GB |
+| Refrigeración | Pasiva | Activa |
+| Subida | 15 Mb/s | 30 Mb/s |
+
+LiveView y Multi también funcionan en Mac Intel con macOS 14 o posterior. SimView requiere Apple Silicon.
+
+| Windows | Mínimo | Recomendado |
+| --- | --- | --- |
+| Sistema | Windows 11 x64 | Windows 11 x64 |
+| Procesador | Intel Core i5-11400H | Intel Core i5-12500H |
+| RAM | 16 GB | 32 GB |
+| Gráfica | Intel UHD integrada | NVIDIA GeForce RTX 3060 |
+| Entrada H.264 | D3D11VA | D3D11VA |
+| H.264 · OBS | Intel Quick Sync | NVIDIA NVENC |
+| SSD | 256 GB | 512 GB NVMe |
+| Subida | 15 Mb/s | 30 Mb/s |
+
+Los procesadores indicados son ejemplos para Windows x64. Para equipos Windows 11 con procesador ARM, descarga la versión ARM64.
+
+Para grabar las cuatro señales y el mosaico en H.264 con calidad equilibrada, reserva unos **27 GB por hora** de espacio libre. Las cuatro señales ocupan unos 21,6 GB y el mosaico añade 5,4 GB.
 
 **H.264 en directo** · LiveView y Multi intentan usar VideoToolbox en Mac o Direct3D 11 Video Acceleration (D3D11VA) en Windows. Si el equipo no ofrece aceleración compatible, la CPU puede asumir la decodificación. Si aparecen cortes, desactiva **Aceleración H.264** en Vídeo y vuelve a conectar la señal. El ajuste no afecta a las capturadoras UVC ni al códec elegido para grabar.
 
-- **Cuatro DJI.** El ordenador decodifica cuatro señales H.264. Conecta el portátil a la corriente, deja libres las rejillas de ventilación y selecciona codificación H.264 por hardware en OBS.
+- **Cuatro DJI.** El ordenador decodifica cuatro señales H.264. Usa Ethernet, conecta el portátil a la corriente, deja libres las rejillas de ventilación y selecciona codificación H.264 por hardware en OBS.
 - **Cuatro analógicas.** A 720 × 576, 25 FPS y 16 bits por píxel (YUY2), cada capturadora requiere 166 Mb/s. Cuatro suman 664 Mb/s antes de la sobrecarga del bus. Si todas funcionan en USB 2.0, un hub USB 3 conectado por un único enlace USB 2.0 para esos dispositivos sigue limitado a 480 Mb/s. Utiliza buses independientes o comprueba el uso real de MJPEG. El número de conectores físicos no indica cuántos buses hay.
-- **Prueba de carrera.** Conecta las entradas de una en una. Comprueba los cuatro pilotos en movimiento y captura en OBS la ventana de salida de FPV Studio. Prueba la emisión durante al menos 30 minutos con las grabaciones previstas. Revisa el informe de sesión, las estadísticas de OBS y cada MP4. Compara los resultados con la misma carga de fondo y los mismos ajustes de energía y grabación. Cuatro archivos H.264 en calidad equilibrada requieren aproximadamente 21,6 GB por hora, más 5,4 GB si también guardas el mosaico.
+- **Prueba de carrera.** Conecta las entradas de una en una. Comprueba los cuatro pilotos en movimiento y captura en OBS la ventana de salida de FPV Studio. Prueba la emisión durante al menos 30 minutos con las grabaciones previstas. Revisa el informe de sesión, las estadísticas de OBS y cada MP4. Compara los resultados con la misma carga de fondo y los mismos ajustes de energía y grabación.
 
 ### Configuración del mosaico
 

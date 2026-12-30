@@ -26,6 +26,34 @@ On Apple Silicon Macs, FPV Studio also includes **SimView** for streaming a simu
 
 ![FPV Studio for Mac](docs/assets/studio-en.webp)
 
+## Requisitos orientativos para Multi y OBS
+
+Estos requisitos son orientativos para **Multi con cuatro pilotos y una emisión de OBS a 1080p y 30 fps**. Usa la columna **Recomendado** si también vas a grabar las cuatro señales a la vez. El rendimiento depende de las entradas, los controladores y las escenas de OBS.
+
+| Equipo | Mínimo para emitir | Recomendado para emitir y grabar |
+| --- | --- | --- |
+| **Mac** | macOS 14 · Apple M1 · 16 GB · SSD 256 GB · refrigeración pasiva | macOS 15+ · Apple M1 Pro, M2 Pro o M3 · 16–24 GB · SSD 512 GB · refrigeración activa |
+| Mac · H.264 | VideoToolbox · OBS con Apple VT | VideoToolbox · OBS con Apple VT |
+| **Windows 11 x64** | Intel Core i5-11400H · Intel UHD integrada · 16 GB · SSD 256 GB | Intel Core i5-12500H · NVIDIA GeForce RTX 3060 · 32 GB · SSD 512 GB NVMe |
+| Windows · H.264 | D3D11VA · OBS con Intel Quick Sync | D3D11VA · OBS con NVIDIA NVENC |
+| Subida estable | 15 Mb/s | 30 Mb/s |
+
+Para grabar las cuatro señales y el mosaico en H.264 con calidad equilibrada, reserva unos **27 GB por hora** de espacio libre. [Conexión USB y prueba de 30 minutos](FPV-STUDIO.es.md#portátil-usb-y-emisión-con-obs).
+
+## Suggested hardware for Multi and OBS
+
+These estimates assume **four pilots in Multi and one OBS stream at 1080p and 30 fps**. Use the **Recommended** column if you also plan to record all four feeds at once. Performance depends on your inputs, drivers and OBS scenes.
+
+| Platform | Minimum for streaming | Recommended for streaming and recording |
+| --- | --- | --- |
+| **Mac** | macOS 14 · Apple M1 · 16 GB · SSD 256 GB · passive cooling | macOS 15+ · Apple M1 Pro, M2 Pro or M3 · 16–24 GB · SSD 512 GB · active cooling |
+| Mac · H.264 | VideoToolbox · Apple VT in OBS | VideoToolbox · Apple VT in OBS |
+| **Windows 11 x64** | Intel Core i5-11400H · Integrated Intel UHD · 16 GB · SSD 256 GB | Intel Core i5-12500H · NVIDIA GeForce RTX 3060 · 32 GB · SSD 512 GB NVMe |
+| Windows · H.264 | D3D11VA · Intel Quick Sync in OBS | D3D11VA · NVIDIA NVENC in OBS |
+| Stable upload | 15 Mb/s | 30 Mb/s |
+
+Allow about **27 GB per hour** of free space to record all four feeds and the mosaic at balanced H.264 quality. [USB setup and 30-minute test](FPV-STUDIO.md#laptop-usb-and-obs-performance).
+
 ## Connect DJI Goggles 3 in four steps
 
 1. **USB data cable.** Power on the Goggles 3 and connect them to your computer.

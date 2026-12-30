@@ -6,14 +6,26 @@ FPV Studio brings **LiveView** and **Multi** together. The grey SimView card is 
 
 ## Hardware for four pilots · 0.7.4
 
-| Platform | Suggested minimum · 4 pilots and OBS at 1080p30 | Recommended · simultaneous streaming and recording |
+These estimates assume **four pilots in Multi and one OBS stream at 1080p and 30 fps**. Use the **Recommended** column if you also plan to record all four feeds at once. Performance depends on your inputs, drivers and OBS scenes.
+
+| Windows | Minimum | Recommended |
 | --- | --- | --- |
-| Windows x64 | Windows 11 · Core i5-12500H or Ryzen 7 6800H · 16 GB · integrated graphics with D3D11VA and H.264 encoding | Windows 11 · Core i7-13700H or Ryzen 7 7840HS · 32 GB · RTX 4060 with D3D11VA and NVENC |
-| Storage and network | 512 GB SSD · stable 15 Mbps upload | 1 TB SSD · stable 30 Mbps upload · Ethernet |
+| OS | Windows 11 x64 | Windows 11 x64 |
+| Processor | Intel Core i5-11400H | Intel Core i5-12500H |
+| RAM | 16 GB | 32 GB |
+| Graphics | Integrated Intel UHD | NVIDIA GeForce RTX 3060 |
+| H.264 input | D3D11VA | D3D11VA |
+| H.264 · OBS | Intel Quick Sync | NVIDIA NVENC |
+| SSD | 256 GB | 512 GB NVMe |
+| Upload | 15 Mb/s | 30 Mb/s |
 
-These estimates cover four inputs and one broadcast. Performance varies with input formats, drivers and concurrent video sessions. Windows ARM64 has a separate download.
+The processors listed are examples for Windows x64. For Windows 11 on ARM, download the ARM64 version.
 
-**Live H.264** · LiveView and Multi try VideoToolbox on Mac or Direct3D 11 Video Acceleration (D3D11VA) on Windows. CPU decoding is available when compatible hardware is unavailable. If playback stutters, turn off **H.264 acceleration** in Video and reconnect the feed. This setting does not affect UVC capture or the recording codec.
+Allow about **27 GB per hour** of free space to record all four feeds and the mosaic at balanced H.264 quality.
+
+Use Ethernet and enable hardware H.264 encoding in OBS. Check that each USB capture device appears separately and that all four have enough bandwidth. Test the event scenes and recordings for at least 30 minutes. Review OBS statistics and play back the files.
+
+**Live H.264** · LiveView and Multi try Direct3D 11 Video Acceleration (D3D11VA). CPU decoding is available when compatible hardware is unavailable. If playback stutters, turn off **H.264 acceleration** in Video and reconnect the feed. This setting does not affect UVC capture or the recording codec.
 
 ## First installation
 
