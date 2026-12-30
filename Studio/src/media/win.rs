@@ -23,6 +23,7 @@ const ADVANCED_PROCESSING: Guid = guid(0x0f81da2c_b537_4672_a8b2_a681b17307a3);
 const LOW_LATENCY: Guid = guid(0x9c27891a_ed7a_40e1_88e8_b22727a024ee);
 const RGB32: Guid = guid(0x00000016_0000_0010_8000_00aa00389b71);
 const MJPEG: Guid = guid(0x47504a4d_0000_0010_8000_00aa00389b71);
+const LOW_LATENCY: Guid = guid(0x9c27891a_ed7a_40e1_88e8_b22727a024ee);
 const ENABLE_HARDWARE_TRANSFORMS: Guid = guid(0xa634a91c_822b_41b9_a494_4de4643612b0);
 const MAJOR_TYPE: Guid = guid(0x48eba18e_f8c9_4687_bf11_0a74c9f96a8f);
 const SUBTYPE: Guid = guid(0xf7e34c9a_42e8_4714_b74b_cb29d72c35e5);
@@ -210,9 +211,14 @@ impl Writer {
         if url[..url.len() - 1].contains(&0) {
             return Err("Invalid MP4 path".into());
         }
-        let configure = |hw: u32| -> Res<(Com, u32)> {
+        let configure = |hw: u32, low_latency: bool| -> Res<(Com, u32)> {
             let options = Attr::new()?;
             options.set(ENABLE_HARDWARE_TRANSFORMS, hw)?;
+            // Ask Media Foundation to minimize internal buffering when
+            // several live encoders share the same device.
+            if low_latency {
+                options.set(LOW_LATENCY, 1)?;
+            }
             let sink = Com::new(|p| unsafe {
                 MFCreateSinkWriterFromURL(url.as_ptr(), NIL, options.ptr(), p)
             })?;
@@ -231,7 +237,10 @@ impl Writer {
         };
         // MF creates/truncates the output for each fresh writer. A saturated
         // hardware encoder may fall back to the same codec in software.
-        let (sink, stream) = configure(1).or_else(|_| configure(0))?;
+        let (sink, stream) = configure(1, true)
+            .or_else(|_| configure(1, false))
+            .or_else(|_| configure(0, true))
+            .or_else(|_| configure(0, false))?;
         Ok(Self {
             sink,
             stream,

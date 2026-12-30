@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: studio-082-windows-x64
+  group: studio-082-windows-x64-mf
   cancel-in-progress: true
 
 jobs:
