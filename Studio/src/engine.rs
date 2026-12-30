@@ -154,6 +154,7 @@ pub struct Feed {
     spare: Arc<Spare>,
     writer: Mutex<Option<std::sync::mpsc::SyncSender<Arc<Frame>>>>,
     preview: Mutex<Preview>,
+    arrived: std::sync::Condvar,
     wake: std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>,
     pub count: AtomicU64,
     pub cuts: AtomicU64,
@@ -167,6 +168,20 @@ impl Feed {
             .latest
             .clone()
             .filter(|f| f.at.elapsed() < Duration::from_secs(2))
+    }
+    // Only the mosaic sampler waits. The UI, USB producer and individual
+    // writers stay independent. All four inputs share the same deadline.
+    fn next_for_grid(&self, number: u64, until: Instant) -> Option<Arc<Frame>> {
+        let guard = self.preview.lock().unwrap();
+        let (current, _) = self
+            .arrived
+            .wait_timeout_while(
+                guard,
+                until.saturating_duration_since(Instant::now()),
+                |p| p.latest.as_ref().is_some_and(|f| f.number == number),
+            )
+            .unwrap();
+        current.latest.clone()
     }
     pub fn on_video(&self, wake: impl Fn() + Send + Sync + 'static) {
         let _ = self.wake.set(Box::new(wake));
@@ -190,6 +205,7 @@ impl Feed {
             let _ = tx.try_send(frame.clone());
         }
         let cut = self.preview.lock().unwrap().publish(frame);
+        self.arrived.notify_one();
         if cut {
             self.cuts.fetch_add(1, Relaxed);
         }
@@ -373,6 +389,7 @@ impl Sampler {
         let worker = thread::spawn(move || {
             let interval = Duration::from_secs_f64(1.0 / 30.);
             let mut tick = Instant::now();
+            let mut previous = [0; 4];
             while !done.load(Acquire) {
                 thread::sleep(tick.saturating_duration_since(Instant::now()));
                 if done.load(Acquire) {
@@ -380,8 +397,20 @@ impl Sampler {
                 }
                 let at = crate::cadence::deadline(tick, Instant::now(), interval);
                 tick = at + interval;
-                let frames: GridFrames =
+                let mut frames: GridFrames =
                     std::array::from_fn(|i| feeds.get(i).and_then(|f| f.frame()));
+                // A 30 Hz source and the sampler can straddle the same tick
+                // repeatedly. Pin fresh slots first, then allow a late source
+                // up to 2/3 of a period before reusing its last picture.
+                let until = at + interval * 2 / 3;
+                for (i, slot) in frames.iter_mut().enumerate() {
+                    if slot.as_ref().is_some_and(|f| {
+                        f.number == previous[i] && f.at.elapsed() < Duration::from_millis(50)
+                    }) {
+                        *slot = feeds[i].next_for_grid(previous[i], until);
+                    }
+                    previous[i] = slot.as_ref().map_or(0, |f| f.number);
+                }
                 if frames
                     .iter()
                     .flatten()
@@ -580,6 +609,21 @@ mod tests {
             p.take(frame(70).at + Duration::from_secs(2), false)
                 .is_none()
         );
+    }
+    #[test]
+    fn sampler_wakes_on_new_frame_and_keeps_stalled_slot_at_deadline() {
+        let feed = Arc::new(Feed::default());
+        feed.publish(vec![0; media::nv12::SIZE]);
+        let second = feed.clone();
+        let producer = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(3));
+            second.publish(vec![1; media::nv12::SIZE]);
+        });
+        let until = Instant::now() + Duration::from_secs(2);
+        assert_eq!(feed.next_for_grid(1, until).unwrap().number, 2);
+        producer.join().unwrap();
+        assert_eq!(feed.next_for_grid(2, Instant::now()).unwrap().number, 2);
+        assert_eq!(feed.preview(true).unwrap().0.number, 2);
     }
     #[test]
     fn wake_after_publish_does_not_lock_the_feed() {
