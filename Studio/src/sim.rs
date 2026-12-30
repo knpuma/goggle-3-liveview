@@ -6,6 +6,9 @@
 mod codec;
 #[path = "sim/link.rs"]
 mod link;
+#[cfg(windows)]
+#[path = "sim/pcdisplay.rs"]
+mod pcdisplay;
 #[cfg_attr(windows, path = "sim/screen_win.rs")]
 #[cfg_attr(not(windows), path = "sim/screen.rs")]
 mod screen;
@@ -222,6 +225,8 @@ fn run(cfg: Settings, stats: Arc<Mutex<Stats>>, stop: Arc<AtomicBool>) -> Result
 
 #[derive(Default)]
 pub struct Sim {
+    #[cfg(windows)]
+    companion: pcdisplay::Companion,
     cfg: Settings,
     options: Vec<screen::Window>,
     lookup: Option<thread::JoinHandle<Result<Vec<screen::Window>, Fault>>>,
@@ -390,6 +395,13 @@ impl Sim {
     fn controls(&mut self, ui: &mut egui::Ui, es: bool) {
         let busy = self.worker.is_some();
         let l = |a, b| t(es, a, b);
+        #[cfg(windows)]
+        if self
+            .companion
+            .controls(ui, es, busy || self.lookup.is_some())
+        {
+            return;
+        }
         ui.heading(l("Fuente de vídeo", "Video source"));
         ui.add_space(6.);
         ui.add_enabled_ui(!busy && self.lookup.is_none(), |ui| {
@@ -533,7 +545,7 @@ impl Sim {
                     ));
                     #[cfg(windows)]
                     {
-                        ui.small(l("Esta versión requiere el receptor Eyepiece ya instalado. Prueba primero el patrón local sin gafas.", "This version requires an existing Eyepiece receiver. Try the local pattern without goggles first."));
+                        ui.small(l("ADB incluido para Eyepiece v1. Para preparar PC Display, elige esa conexión.", "ADB included for Eyepiece v1. To set up PC Display, select that connection."));
                         if link::adb_path().is_some() {
                             ui.label(egui::RichText::new(l("ADB disponible", "ADB available")).color(MINT));
                         } else {
@@ -694,6 +706,16 @@ impl Sim {
     }
     pub fn ui(&mut self, ui: &mut egui::Ui, es: bool) {
         self.poll(ui);
+        #[cfg(windows)]
+        if self.companion.selected() {
+            egui::ScrollArea::vertical()
+                .id_salt("pcdisplay")
+                .show(ui, |ui| {
+                    ui.set_max_width(580.);
+                    self.controls(ui, es);
+                });
+            return;
+        }
         egui::ScrollArea::vertical()
             .id_salt("sim-body")
             .show(ui, |ui| {
