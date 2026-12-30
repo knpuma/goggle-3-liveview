@@ -1,5 +1,6 @@
 //! Copy complete Annex B pictures from a DJI feed to an MP4 muxer.
 //! Capture never waits for the disk, a pipe to the muxer, or an encoder.
+mod mp4;
 mod mux;
 mod timing;
 #[cfg(test)]
@@ -125,7 +126,14 @@ impl Stream {
         })
     }
     fn send(&mut self) {
-        let Some(p) = self.current.take() else { return };
+        let Some(mut p) = self.current.take() else {
+            return;
+        };
+        // Slice counts vary between transmitters. Do not retain doubled
+        // growth capacity for the entire three-second history.
+        if p.bytes.capacity() > p.bytes.len() + 4096 {
+            p.bytes.shrink_to_fit();
+        }
         let picture = Arc::new(p);
         let size = picture.bytes.len();
         self.bytes += size;
@@ -195,8 +203,36 @@ impl Stream {
         }
     }
 
-    fn append(&mut self, data: &[u8]) {
-        for &b in data {
+    fn append(&mut self, mut data: &[u8]) {
+        while !data.is_empty() {
+            // Once the first slice bits are known, copy payloads in bulk.
+            // Keep trailing zeroes pending across USB packet boundaries.
+            if self.started && self.partial.len() >= 2 && self.zeros == 0 {
+                let next = memchr::memmem::find(data, &[0, 0, 1]);
+                let end = next.unwrap_or(data.len());
+                let mut payload = end;
+                while payload > 0 && data[payload - 1] == 0 {
+                    payload -= 1;
+                }
+                if payload > MAX_FRAME - self.partial.len() {
+                    self.fail();
+                    self.partial.clear();
+                    self.started = false;
+                } else {
+                    self.partial.extend_from_slice(&data[..payload]);
+                }
+                if next.is_none() {
+                    self.zeros = (end - payload).min(MAX_FRAME);
+                    return;
+                }
+                self.unit();
+                self.partial.clear();
+                self.started = true;
+                data = &data[end + 3..];
+                continue;
+            }
+            let b = data[0];
+            data = &data[1..];
             if b == 1 && self.zeros >= 2 {
                 self.unit();
                 self.partial.clear();
@@ -366,14 +402,45 @@ pub(crate) fn prepare(
         measured,
     };
     Some(move |stop: Arc<AtomicBool>| {
-        let result = run(&name, minutes, &session, rx, startup, || {
-            if stop.load(Acquire) {
-                feed.direct.detach(&session);
-            }
+        // A filesystem can stall even when there is no helper process.
+        // Detach the subscription on timeout and leave the blocked worker
+        // owning only its private partial file, never the USB or UI thread.
+        let state = session.clone();
+        let progress = Arc::new(AtomicUsize::new(0));
+        let heartbeat = progress.clone();
+        let source = feed.clone();
+        let (done, completion) = mpsc::channel();
+        std::thread::spawn(move || {
+            let result = run(&name, minutes, &state, rx, startup, || {
+                heartbeat.fetch_add(1, Relaxed);
+                if stop.load(Acquire) {
+                    source.direct.detach(&state);
+                }
+            });
+            let _ = done.send(result);
         });
+        let result = wait_for_writer(&progress, completion, Duration::from_secs(5));
         feed.direct.detach(&session);
         result
     })
+}
+
+fn wait_for_writer(
+    progress: &AtomicUsize,
+    completion: Receiver<Res<()>>,
+    timeout: Duration,
+) -> Res<()> {
+    loop {
+        let start = progress.load(Relaxed);
+        match completion.recv_timeout(timeout) {
+            Ok(result) => return result,
+            Err(mpsc::RecvTimeoutError::Disconnected) => return Err("MP4 · Worker stopped".into()),
+            Err(_) if start == progress.load(Relaxed) => {
+                return Err("MP4 · Tiempo agotado / Timeout".into());
+            }
+            Err(_) => {}
+        }
+    }
 }
 
 struct Startup {
@@ -453,9 +520,34 @@ fn run(
     }
 }
 
+enum Writer {
+    Native(mp4::Mp4),
+    External(Mux, crate::health::Child),
+}
+impl Writer {
+    fn write(&mut self, data: &[u8]) -> Res<()> {
+        match self {
+            Self::Native(mp4) => mp4.write(data),
+            Self::External(mux, _) => mux.write(data),
+        }
+    }
+    fn finish(&mut self) -> Res<()> {
+        match self {
+            Self::Native(mp4) => mp4.finish(),
+            Self::External(mux, _) => mux.finish(),
+        }
+    }
+}
+impl Drop for Writer {
+    fn drop(&mut self) {
+        if let Self::External(mux, _resource) = self {
+            mux.close();
+        }
+    }
+}
+
 struct Clip {
-    mux: Mux,
-    _resource: crate::health::Child,
+    mux: Option<Writer>,
     tmp: PathBuf,
     path: PathBuf,
     start: Instant,
@@ -469,6 +561,15 @@ impl Clip {
             return Err("MP4 · Archivo existente / File exists".into());
         }
         let rate = measured.or(picture.rate).ok_or("H.264 · FPS")?;
+        if let Some(mp4) = mp4::Mp4::open(&tmp, &picture.headers, rate, offset)? {
+            return Ok(Self {
+                mux: Some(Writer::Native(mp4)),
+                tmp,
+                path,
+                start: picture.at,
+                headers: picture.headers.clone(),
+            });
+        }
         let mux = decoder()?
             .args([
                 "-abort_on",
@@ -504,8 +605,7 @@ impl Clip {
             .map_err(err)?;
         let _resource = crate::health::child(mux.id());
         let mut clip = Self {
-            mux: Mux::new(mux),
-            _resource,
+            mux: Some(Writer::External(Mux::new(mux), _resource)),
             tmp,
             path,
             start: picture.at,
@@ -518,16 +618,16 @@ impl Clip {
         Ok(clip)
     }
     fn write(&mut self, bytes: &[u8]) -> Res<()> {
-        self.mux.write(bytes)
+        self.mux.as_mut().unwrap().write(bytes)
     }
     fn finish(mut self) -> Res<()> {
-        self.mux.finish()?;
+        self.mux.take().unwrap().finish()?;
         std::fs::rename(&self.tmp, &self.path).map_err(err)
     }
 }
 impl Drop for Clip {
     fn drop(&mut self) {
-        self.mux.close();
+        drop(self.mux.take());
         let _ = std::fs::remove_file(&self.tmp);
     }
 }
@@ -639,6 +739,35 @@ mod tests {
         assert!(!next.key);
         assert_eq!(next.bytes, [0, 0, 0, 1, 1, 128, 4, 0, 0, 3, 1]);
         assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn disk_stall_times_out() {
+        let (_tx, rx) = mpsc::channel();
+        assert!(wait_for_writer(&AtomicUsize::new(0), rx, Duration::from_millis(1)).is_err());
+    }
+
+    #[test]
+    fn bulk_matches_single_byte_for_every_packet_split() {
+        let data = [
+            0, 0, 1, 7, 3, 0, 0, 0, 1, 8, 7, 0, 0, 1, 5, 128, 3, 0, 0, 3, 1, 2, 0, 0, 0, 0, 1, 5,
+            32, 1, 0, 0, 1, 1, 128, 4, 0, 0, 3, 1, 0, 0, 1, 1, 128, 5, 0, 0, 1,
+        ];
+        for size in 1..=data.len() {
+            let (mut stream, rx, _) = subscribe();
+            for chunk in data.chunks(size) {
+                stream.append(chunk);
+            }
+            assert_eq!(
+                rx.try_recv().unwrap().bytes,
+                [0, 0, 0, 1, 5, 128, 3, 0, 0, 3, 1, 2, 0, 0, 0, 1, 5, 32, 1]
+            );
+            assert_eq!(
+                rx.try_recv().unwrap().bytes,
+                [0, 0, 0, 1, 1, 128, 4, 0, 0, 3, 1]
+            );
+            assert!(rx.try_recv().is_err());
+        }
     }
 
     #[test]
