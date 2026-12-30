@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FPV Studio para Mac y Windows · LiveView, Multi y SimView</title>
-<meta name="description" content="Ve y graba hasta cuatro señales en Multi. Combina DJI Goggles 3, Walksnail y vídeo analógico. Personaliza los nombres de los pilotos para OBS.">
+<title>FPV Studio 0.8.0 para Mac y Windows · LiveView, Multi y SimView</title>
+<meta name="description" content="FPV Studio 0.8.0 en Rust. Ve y graba hasta cuatro señales en Multi. Combina DJI Goggles 3, Walksnail y vídeo analógico. Personaliza los nombres de los pilotos para OBS.">
 <meta name="theme-color" content="#101114">
-<meta property="og:title" content="FPV Studio para Mac y Windows">
-<meta property="og:description" content="Ve y graba hasta cuatro señales en Multi. Combina DJI Goggles 3, Walksnail y vídeo analógico. Personaliza los nombres de los pilotos para OBS.">
-<meta property="og:image" content="https://knpuma.github.io/goggle-3-liveview/assets/studio-es.webp">
+<meta property="og:title" content="FPV Studio 0.8.0 para Mac y Windows">
+<meta property="og:description" content="FPV Studio 0.8.0 en Rust. Ve y graba hasta cuatro señales en Multi. Combina DJI Goggles 3, Walksnail y vídeo analógico. Personaliza los nombres de los pilotos para OBS.">
+<meta property="og:image" content="https://knpuma.github.io/goggle-3-liveview/assets/studio-080-home-es.webp">
 <link rel="alternate" hreflang="en" href="index.html">
 <link rel="alternate" hreflang="es" href="es.html">
 <link rel="icon" href="assets/studio-icon.webp">
@@ -34,7 +34,7 @@
     <div class="hero">
       <div class="art aircraft" aria-hidden="true"></div>
       <div>
-        <span class="eyebrow">v0.7.4 · MAC Y WINDOWS</span>
+        <span class="eyebrow">v0.8.0 · MAC Y WINDOWS</span>
         <h1 id="intro-title">FPV <em>Studio</em></h1>
         <p class="brief">Combina DJI, Walksnail y vídeo analógico en un mismo mosaico. Sigue a cuatro pilotos, graba la carrera y prepara la señal para OBS.</p>
         <div class="actions">
@@ -62,33 +62,33 @@
         <div class="art radio" aria-hidden="true"></div>
         <div class="copy">
           <h2><img src="assets/sim-icon.webp" alt="" width="34" height="34">SimView</h2>
-          <p>Envía el simulador de un Mac con Apple Silicon a las gafas. La primera transmisión instala el receptor en las gafas.</p>
+          <p>Envía el simulador a las gafas desde un Mac con Apple Silicon. Prueba la imagen en el Mac antes de conectar el receptor USB.</p>
         </div>
       </article>
     </div>
   </section>
   <section class="shell preview" id="studio" aria-labelledby="studio-title">
     <div>
-      <span class="eyebrow">FPV STUDIO · v0.7.4</span>
+      <span class="eyebrow">FPV STUDIO · v0.8.0</span>
       <h2 id="studio-title">Descargas gratuitas</h2>
-      <p><strong>Nuevo en 0.7.4</strong> · LiveView y Multi incorporan aceleración H.264 con VideoToolbox y Direct3D 11. Multi reduce las copias de vídeo y optimiza la grabación del mosaico. Consulta los <a href="#equipo">requisitos para Mac y Windows</a> antes del directo.</p>
+      <p><strong>Nuevo en 0.8.0</strong> · La interfaz, LiveView, Multi y el emisor de SimView se han reescrito en Rust. En Multi puedes probar la grabación de cuatro señales y el mosaico desde <strong>Vídeo</strong>. Consulta los <a href="#equipo">requisitos orientativos</a>.</p>
       <div class="studio-downloads" id="descargar">
-        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Mac-Universal.dmg"><span><strong>Mac Universal</strong><small>Intel · Apple Silicon · macOS 14+</small></span><b>DMG ↓</b></a>
-        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Windows-x64.zip"><span><strong>Windows x64</strong><small>Intel · AMD · Windows 11</small></span><b>ZIP ↓</b></a>
-        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Windows-arm64.zip"><span><strong>Windows ARM64</strong><small>ARM · Windows 11</small></span><b>ZIP ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Mac-Universal.dmg"><span><strong>Mac Universal</strong><small>Intel · Apple Silicon · macOS 14+</small></span><b>DMG ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Windows-x64.zip"><span><strong>Windows x64</strong><small>Intel · AMD · Windows 11</small></span><b>ZIP ↓</b></a>
+        <a href="https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Windows-arm64.zip"><span><strong>Windows ARM64</strong><small>ARM · Windows 11</small></span><b>ZIP ↓</b></a>
       </div>
-      <p>Graba en MP4 con H.264 o H.265 si el equipo admite HEVC. Consulta tiempos en directo y repite hasta 30 segundos de vídeo de las entradas DJI por USB.</p>
+      <p>Graba en H.264 o H.265 según el equipo. Sigue las vueltas en directo y guarda hasta 30 segundos de repetición de cada DJI.</p>
       <p class="note"><a href="#configurar">Entradas de Multi</a> · <a href="#walksnail">Goggles X por Wi-Fi</a> · <a href="#obs">Rótulos para OBS</a></p>
       <p class="note">Si ya tienes FPV Studio, pulsa <strong>Actualizar</strong> en Inicio. La primera actualización desde LiveView o Multi requiere instalación manual. La app de Mac tiene firma local y carece de notarización de Apple.</p>
-      <p class="note"><a href="https://github.com/knpuma/goggle-3-liveview/blob/main/FPV-STUDIO.es.md">Guía de FPV Studio</a> · <a href="https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.7.4">Novedades y SHA-256</a></p>
+      <p class="note"><a href="https://github.com/knpuma/goggle-3-liveview/blob/main/FPV-STUDIO.es.md">Guía de FPV Studio</a> · <a href="https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.8.0">Novedades y SHA-256</a></p>
     </div>
     <figure>
-      <a href="assets/studio-es.webp"><img src="assets/studio-es.webp" alt="Selector de LiveView, Multi y SimView en la pantalla de inicio de FPV Studio para Mac" width="2360" height="1440" loading="lazy"></a>
-      <figcaption><a href="assets/studio-es.webp">Ampliar captura ↗</a><div class="screens"><a href="assets/studio-spotlight.webp"><img src="assets/studio-spotlight.webp" alt="" loading="lazy">Multi con un piloto destacado ↗</a><a href="assets/studio-obs-panel.webp"><img src="assets/studio-obs-panel.webp" alt="" loading="lazy">Salida para OBS ↗</a></div><small>Mac · Vídeo y datos simulados</small></figcaption>
+      <a href="assets/studio-080-home-es.webp"><img src="assets/studio-080-home-es.webp" alt="Selector de LiveView, Multi y SimView en la pantalla de inicio de FPV Studio para Mac" width="2460" height="1600" loading="lazy"></a>
+      <figcaption><a href="assets/studio-080-home-es.webp">Ampliar captura ↗</a><div class="screens"><a href="assets/studio-080-multi-es.webp"><img src="assets/studio-080-multi-es.webp" alt="" loading="lazy">Multi con un piloto destacado ↗</a><a href="assets/studio-080-obs-es.webp"><img src="assets/studio-080-obs-es.webp" alt="" loading="lazy">Salida para OBS ↗</a></div><small>Mac · Vídeo y datos simulados</small></figcaption>
     </figure>
   </section>
   <section id="equipo" class="requirements shell" aria-labelledby="requirements-title">
-    <span class="eyebrow">0.7.4 · MULTI + OBS · 1080p / 30 FPS</span>
+    <span class="eyebrow">0.8.0 · MULTI + OBS · 1080p / 30 FPS</span>
     <h2 id="requirements-title">Requisitos orientativos</h2>
     <p>La columna <strong>Mínimo</strong> sirve de referencia para emitir con cuatro pilotos en OBS a 1080p y 30 fps. Consulta <strong>Recomendado</strong> si también vas a grabar los cuatro vídeos a la vez. El rendimiento puede variar según las entradas, los controladores y las escenas de OBS.</p>
     <div class="platforms">
@@ -152,10 +152,10 @@
       <li id="walksnail"><span class="step">02</span><div>
         <h3>Walksnail Goggles X por Wi-Fi</h3>
         <p>Activa <strong>Compartir</strong> en las gafas. Desde los ajustes de red de macOS o Windows, conéctate a su Wi-Fi y cierra otros visores.</p>
-        <p>En el panel del piloto, elige <strong>Walksnail Goggles X · Wi-Fi…</strong> en Mac o <strong>Walksnail X · Wi-Fi…</strong> en Windows. Selecciona el <strong>Adaptador de red</strong> que acabas de conectar y comprueba la dirección.</p>
+        <p>Elige <strong>Walksnail · RTSP</strong> en la entrada del piloto. Selecciona el adaptador de red y comprueba la IP, el puerto y la ruta RTSP de tu firmware. Si transmite en <code>/live.ch01</code>, introduce esa ruta.</p>
         <p class="menu-path">IPv4 privada <strong>192.168.42.1</strong> · Puerto <strong>554</strong><br>Asignar <span>›</span> Conectar</p>
         <p><strong>Varias gafas a la vez.</strong> Usa un adaptador Wi-Fi por cada conexión directa. Conecta cada uno a la red de sus gafas y selecciónalo en su panel. También puedes usar puentes con NAT que asignen a cada señal una combinación distinta de IP y puerto en tu red privada.</p>
-        <p><strong>Router · varios pilotos.</strong> Si ya recibes cada señal en una IP común y puertos consecutivos, abre el primer canal libre, elige el adaptador de la red privada, la IP, el primer puerto y el número de pilotos. Por ejemplo, con cuatro pilotos y el puerto 8551 se asignan los puertos 8551 a 8554. Comprueba la vista previa y pulsa <strong>Asignar</strong>. Después inicia el vídeo. Se necesitan canales libres consecutivos. <a href="assets/studio-router-es.webp">Ver ejemplo en Mac ↗</a></p>
+        <p><strong>Router · varios pilotos.</strong> Si ya recibes cada señal en una IP común y puertos consecutivos, abre el primer canal libre, elige el adaptador de la red privada, la IP, el primer puerto y el número de pilotos. Por ejemplo, con cuatro pilotos y el puerto 8551 se asignan los puertos 8551 a 8554. Revisa las asignaciones y pulsa <strong>Asignar</strong>. Después inicia el vídeo. Se necesitan canales libres consecutivos. <a href="assets/studio-080-router-es.webp">Ver ejemplo en Mac ↗</a></p>
         <p class="note">FPV Studio solo asigna las entradas. El router debe tener una conexión independiente a cada red de gafas y reenviar cada señal. El modo repetidor habitual puede ser insuficiente.</p>
         <p class="note">La recepción RTSP por TCP en H.264 es experimental. Falta validarla con gafas reales. Prueba el montaje antes de la carrera.</p>
       </div></li>
@@ -169,7 +169,7 @@
     <aside id="obs" class="without-drone">
       <span class="index">OBS Y TV</span>
       <h3>Elige qué ve el público</h3>
-      <p>Pulsa el nombre de un piloto, edítalo y confirma con Intro. En la salida para OBS, elige <strong>Solo imagen</strong>, <strong>Solo nombres</strong> o <strong>Con datos</strong>. También puedes ocultar el rótulo de cada piloto por separado.</p>
+      <p>Edita el nombre de cada piloto en Multi. En OBS elige <strong>Solo imagen</strong>, <strong>Solo nombres</strong> o <strong>Con datos</strong>. Puedes ocultar los rótulos de cada piloto por separado.</p>
       <p>Pulsa <strong>Abrir salida</strong> y captura esa ventana en OBS o muévela a la TV. Los datos que las gafas ya incluyen en el vídeo seguirán visibles.</p>
     </aside>
   </div>
@@ -192,11 +192,13 @@
 <details><summary>DJI por USB sigue esperando vídeo</summary><div><ol><li>Pulsa <strong>Desconectar</strong> en la app.</li><li>Desactiva la vista compartida en las gafas y vuelve a activarla.</li><li>Comprueba OTG y pulsa <strong>Conectar</strong> de nuevo.</li></ol><p>Cierra otros visores que estén usando las gafas. Si hace falta, vuelve a conectar el cable. Si no usas un dron, revisa también la grabación de la vista de cámara.</p></div></details>
 <details><summary>Windows no detecta las gafas DJI</summary><div><p>Revisa el cable de datos y la conexión OTG. El adaptador RNDIS de Microsoft debe aparecer en el Administrador de dispositivos. Evita sustituir el controlador por Zadig o WinUSB.</p><p>Si usas una máquina virtual, asigna las gafas a Windows desde el menú USB de la máquina virtual. Solo puede usarlas un sistema a la vez.</p></div></details>
 <details><summary>¿Dónde se guardan mis grabaciones?</summary><div><p>FPV Studio guarda los archivos en Películas → Goggle 3 LiveView en Mac y en Vídeos → Goggle 3 LiveView en Windows. Las grabaciones MP4 no tienen audio.</p></div></details>
-<details><summary>¿Cómo salgo de pantalla completa?</summary><div><p>Pulsa <strong>Esc</strong>. En Windows también puedes usar F11. En Multi, ampliar un panel no cambia la grabación del mosaico.</p></div></details>
-<details><summary>¿Qué significan los FPS y la tasa de bits?</summary><div><p>Describen el vídeo que procesa el ordenador. La tasa de bits mide el volumen de vídeo comprimido que recibes por segundo. No indica la calidad del enlace de radio del dron.</p><p>Multi muestra los fotogramas decodificados por segundo. Pasa el cursor por encima para ver cuántos se muestran en pantalla.</p></div></details>
+<details><summary>¿Cómo vuelvo al mosaico?</summary><div><p>Pulsa <strong>Esc</strong> o <strong>Mosaico</strong> en Multi. Al destacar un piloto se mantienen las cuatro señales en la grabación del mosaico.</p></div></details>
+<details><summary>¿Cómo pruebo el equipo antes de emitir?</summary><div><p>Con las entradas desconectadas, abre <strong>Multi → Vídeo → Probar 4 señales y mosaico</strong>. El diagnóstico usa vídeo sintético. Después conecta las gafas, inicia las grabaciones y comprueba en OBS los fotogramas perdidos durante al menos 30 minutos.</p></div></details>
+<details><summary>¿Cómo preparo SimView?</summary><div><p>En un Mac con Apple Silicon, abre SimView y elige <strong>Prueba local</strong> para probar sin gafas. La transmisión USB necesita el receptor Eyepiece activo. El asistente de SimView 0.3.3 instala el receptor y modifica las gafas. Revisa las indicaciones antes de continuar.</p></div></details>
 <details><summary>¿Necesito un RC Pro o un dron vinculado?</summary><div><p>No necesitas un RC Pro. Con los ajustes anteriores puedes ver la pantalla de las gafas sin dron. Para ver la cámara del dron, las gafas deben recibir su señal.</p></div></details>
 <details><summary>¿Se suben mis vídeos a Internet?</summary><div><p>No. LiveView y Multi guardan las grabaciones en tu ordenador. La web no incluye rastreadores ni análisis de terceros.</p></div></details>
+<details><summary>¿Qué se ha probado en la 0.8.0?</summary><div><p>En Mac se probaron cuatro señales simuladas, la grabación y la ventana de salida para OBS. Los paquetes de Windows se compilaron y verificaron sin ejecutarlos en Windows. Falta validar con gafas reales las combinaciones de equipos del club.</p></div></details>
 </div><aside class="report"><span class="index">CONTACTO / GITHUB</span><h3>¿Has encontrado <br>un problema?</h3><p>Indica qué pasó, la versión de la app y los pasos para reproducir el problema. Incluye el modelo del ordenador, el sistema operativo y el número de gafas.</p><a class="report-link" href="https://github.com/knpuma/goggle-3-liveview/issues/new?template=multi-error.yml">Informar de un problema en Multi ↗</a><a class="report-link" href="https://github.com/knpuma/goggle-3-liveview/issues">Ayuda de FPV Studio ↗</a><p class="privacy">No publiques números de serie ni información privada.</p></aside></div></section>
 </main>
-<footer class="footer shell"><div><strong>FPV STUDIO</strong><p>Un proyecto gratuito para la comunidad FPV.</p><p>Gracias a Álvaro por su aportación a la versión para Mac Intel (<a href="https://github.com/alantoad">@alantoad</a>).</p></div><div class="footer-links"><a href="https://github.com/knpuma/goggle-3-liveview">Código fuente ↗</a><a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL v3 · FPV Studio</a><a href="https://github.com/knpuma/goggle-3-liveview/releases/latest">Última versión y SHA-256</a><a href="https://github.com/knpuma/goggle-3-liveview/blob/main/THIRD_PARTY_NOTICES.md">Licencias de terceros</a></div><p class="legal">Proyecto independiente sin afiliación ni respaldo de DJI. DJI y sus marcas pertenecen a sus respectivos titulares. Durante el vuelo, utiliza siempre las gafas como pantalla principal.</p><span class="mono">2026</span></footer>
+<footer class="footer shell"><div><strong>FPV STUDIO</strong><p>Un proyecto gratuito para la comunidad FPV.</p><p>Gracias a Álvaro por su aportación a la versión para Mac Intel (<a href="https://github.com/alantoad">@alantoad</a>).</p></div><div class="footer-links"><a href="https://github.com/knpuma/goggle-3-liveview">Código fuente ↗</a><a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL v3 · FPV Studio</a><a href="https://github.com/knpuma/goggle-3-liveview/releases/latest">Última versión y SHA-256</a><a href="https://github.com/knpuma/goggle-3-liveview/blob/v0.8.0/Studio/packaging/THIRD_PARTY_NOTICES.md">Licencias de terceros</a></div><p class="legal">Proyecto independiente sin afiliación ni respaldo de DJI. DJI y sus marcas pertenecen a sus respectivos titulares. Durante el vuelo, utiliza siempre las gafas como pantalla principal.</p><span class="mono">2026</span></footer>
 </body></html>

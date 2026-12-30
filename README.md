@@ -1,32 +1,48 @@
-<p align="center"><img src="docs/assets/studio-icon.webp" width="112" alt="FPV Studio"></p>
+<p align="center"><img src="docs/assets/studio-icon.webp" width="104" alt="FPV Studio"></p>
 
-# FPV Studio
+# FPV Studio 0.8.0
 
-> Download FPV Studio from the [latest official release](https://github.com/knpuma/goggle-3-liveview/releases/latest) or the [project website](https://knpuma.github.io/goggle-3-liveview/). Community forks of FPV Studio are welcome under the GNU AGPL v3, but their downloads, changes and support are maintained independently.
+[**Español**](#español) · [**English**](#english) · [GitHub Releases](https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.8.0) · [SHA-256](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/SHA256SUMS.txt)
 
-## New in FPV Studio 0.7.4
+| Sistema · Platform | Descarga · Download |
+| --- | --- |
+| macOS 14+ · Apple Silicon / Intel | [**Mac Universal · DMG**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Mac-Universal.dmg) |
+| Windows 11 · Intel / AMD | [**Windows x64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Windows-x64.zip) |
+| Windows 11 · ARM | [**Windows ARM64 · ZIP**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Windows-arm64.zip) |
 
-LiveView and Multi now try hardware H.264 decoding with VideoToolbox on Mac and Direct3D 11 on Windows. The Video panel lets you switch back to CPU decoding on reconnect. Multi adds a Rust mosaic renderer and reduces frame copies. Read the [laptop, USB and OBS setup notes](FPV-STUDIO.md#laptop-usb-and-obs-performance) before your event.
+## Español
 
-The **Router · multiple pilots** option assigns two to four Walksnail feeds on consecutive ports of a preconfigured private router. Check the preview before assigning. Occupied channels and duplicate endpoints block the whole group.
+FPV Studio reúne tres herramientas para ver, grabar y retransmitir vídeo FPV. **La versión 0.8.0 incorpora una interfaz y un motor de vídeo escritos en Rust** para Mac y Windows. El emisor de SimView también se ha reescrito en Rust para Mac con Apple Silicon.
 
-Multi mixes up to four independent DJI USB, Walksnail Goggles X Wi-Fi and UVC feeds. Connect HDMI or composite AV/CVBS sources through compatible capture devices. Experimental Wi-Fi video requires RTSP H.264 over TCP and a separate adapter per direct goggles network, or distinct private endpoints via routers. Receivers with UVC video output can connect directly. Edit pilot names during a session and choose video only, names only or full data for OBS and TV. See the [input guide](FPV-STUDIO.md#multi--four-video-inputs) for cabling, limitations and setup.
+- **LiveView** muestra una señal de DJI Goggles 3 por USB. Guarda capturas PNG y vídeos MP4 en H.264 o H.265 si el equipo admite HEVC.
+- **Multi** combina hasta cuatro pilotos. Mezcla DJI por USB, vídeo HDMI o analógico AV/CVBS mediante capturadoras UVC y Walksnail Goggles X por RTSP experimental. Edita nombres, registra vueltas y graba las cuatro señales y el mosaico. En OBS puedes mostrar solo la imagen, los nombres o los datos de carrera.
+- **SimView** envía una ventana del simulador o la pantalla del Mac a las gafas. La prueba local funciona sin gafas. Para la primera configuración, el asistente de SimView 0.3.3 instala el receptor y modifica las gafas. SimView está desactivado en Mac Intel y Windows.
 
-## FPV Studio for Mac and Windows · 0.7.4
+[Web en español](https://knpuma.github.io/goggle-3-liveview/es.html) · [Guía de Mac y Windows](FPV-STUDIO.es.md) · [Windows y USB](Windows/LEEME.md) · [Guía rápida](Studio/GUIA.md)
 
-FPV Studio is a free app for macOS 14+ and Windows x64 and ARM64. **LiveView** displays one pair of DJI Goggles 3. **Multi** supports up to four pilots. Use **Home** to switch between them without interrupting recordings. Record H.264 or H.265 MP4 files at three quality levels, take PNG snapshots or use clean output for OBS. Windows recording depends on the encoders available through Media Foundation.
+![Inicio de FPV Studio 0.8.0 en español](docs/assets/studio-080-home-es.webp)
 
-On Apple Silicon Macs, FPV Studio also includes **SimView** for streaming a simulator to the goggles. Disconnect all channels and wait for saving to finish before launching SimView. Its first stream installs a receiver on the goggles and may request macOS screen recording access. SimView is unavailable on Intel Macs and Windows.
+### Instalación y actualización
 
-[**Mac universal**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Mac-Universal.dmg) · [**Windows x64**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Windows-x64.zip) · [**Windows ARM64**](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Windows-arm64.zip) · [Release notes and checksums](https://github.com/knpuma/goggle-3-liveview/releases/tag/v0.7.4)
+Desde FPV Studio 0.7.4, pulsa **Inicio → Actualizar**, confirma la descarga y espera a que se verifique el SHA-256. Cierra la aplicación antes de sustituirla. Si vienes de los visores independientes, instala FPV Studio manualmente una vez.
 
-**Upgrading from LiveView or Multi?** Install FPV Studio manually once. Future releases can be downloaded from within FPV Studio. The Mac app is ad hoc signed and has not been notarized by Apple.
+- **Mac** · Abre el DMG y arrastra FPV Studio a Aplicaciones. La firma es local y la aplicación carece de notarización de Apple.
+- **Windows** · Extrae todo el ZIP en una carpeta nueva y abre **FPV Studio.exe**. Conserva los archivos juntos. El paquete funciona sin instalar .NET ni Rust.
 
-[English guide](FPV-STUDIO.md) · [Guía en español](FPV-STUDIO.es.md) · [Windows setup](Windows/README.md) · [Windows en español](Windows/LEEME.md)
+Las grabaciones se conservan en **Goggle 3 LiveView**, dentro de Películas en Mac o Vídeos en Windows. La aplicación importa los ajustes compatibles. Revisa las asignaciones USB al iniciar.
 
-![FPV Studio for Mac](docs/assets/studio-en.webp)
+### Prueba con gafas reales
 
-## Requisitos orientativos para Multi y OBS
+1. Enciende las DJI Goggles 3, conecta un cable USB de datos y activa **Configuración → Acerca de → Conexión por cable OTG**. Empuja el botón 5D hacia atrás y activa la vista compartida con un dispositivo móvil. El vídeo llega al ordenador por USB.
+2. En **Multi**, conecta cada fuente por separado y confirma la imagen de cada piloto. Pulsa **1–4** para destacar un piloto y **Esc** para volver al mosaico. El MP4 del mosaico mantiene el 2×2.
+3. En **OBS**, elige **Solo imagen** y pulsa **Abrir salida**. Captura la ventana **FPV Studio · OBS** en OBS. El OSD que ya viene en la señal seguirá visible.
+4. Prueba las grabaciones y la emisión durante al menos 30 minutos. Guarda el informe de sesión y revisa los vídeos antes de la carrera.
+
+![Multi con cuatro señales simuladas y un piloto destacado](docs/assets/studio-080-multi-es.webp)
+
+En Mac se han probado cuatro señales simuladas con grabación y salida para OBS. Los paquetes de Windows se han compilado y verificado sin ejecutarlos en Windows. [Comunica cualquier problema](https://github.com/knpuma/goggle-3-liveview/issues/new/choose) indicando versión, sistema, equipo, entradas, número de pilotos y pasos para reproducirlo. **Omite números de serie y datos privados.**
+
+### Requisitos orientativos para Multi y OBS
 
 Estos requisitos son orientativos para **Multi con cuatro pilotos y una emisión de OBS a 1080p y 30 fps**. Usa la columna **Recomendado** si también vas a grabar las cuatro señales a la vez. El rendimiento depende de las entradas, los controladores y las escenas de OBS.
 
@@ -40,7 +56,45 @@ Estos requisitos son orientativos para **Multi con cuatro pilotos y una emisión
 
 Para grabar las cuatro señales y el mosaico en H.264 con calidad equilibrada, reserva unos **27 GB por hora** de espacio libre. [Conexión USB y prueba de 30 minutos](FPV-STUDIO.es.md#portátil-usb-y-emisión-con-obs).
 
-## Suggested hardware for Multi and OBS
+### Código, licencia y créditos
+
+Consulta el [proyecto Rust](Studio/README.md), las [instrucciones de compilación](Studio/packaging/README.md), la [licencia AGPL v3](LICENSE), su [alcance](LICENSING.md) y los [avisos de terceros](Studio/packaging/THIRD_PARTY_NOTICES.md). FFmpeg y el asistente de configuración del receptor conservan sus licencias.
+
+Gracias a **Álvaro ([@alantoad](https://github.com/alantoad))** por su contribución a la versión para Mac Intel. Proyecto independiente sin afiliación ni respaldo de DJI. [Manual oficial de DJI Goggles 3](https://dl.djicdn.com/downloads/DJI_Goggles_3/DJI_Goggles_3_User_Manual_EN.pdf).
+
+## English
+
+FPV Studio brings together three tools for viewing, recording and broadcasting FPV video. **Version 0.8.0 introduces a Rust desktop interface and video engine** for Mac and Windows. The SimView sender has also been rewritten in Rust for Apple Silicon Macs.
+
+- **LiveView** displays one pair of DJI Goggles 3 over USB. Save PNG snapshots and H.264 or H.265 MP4 recordings on systems with a compatible encoder.
+- **Multi** combines up to four pilots. Mix DJI USB feeds, HDMI or analog AV/CVBS through UVC capture devices and experimental Walksnail Goggles X RTSP feeds. Edit names, time laps and record the four feeds and mosaic. Choose clean video, names or racing data for OBS.
+- **SimView** sends a simulator window or the Mac screen to your goggles. Local testing works without goggles. First-time setup uses the SimView 0.3.3 helper to install the receiver and modifies the goggles. SimView is disabled on Intel Macs and Windows.
+
+[English website](https://knpuma.github.io/goggle-3-liveview/) · [Mac and Windows guide](FPV-STUDIO.md) · [Windows and USB](Windows/README.md) · [Quick start](Studio/GUIDE.md)
+
+![FPV Studio 0.8.0 Home in English](docs/assets/studio-080-home-en.webp)
+
+### Install or update
+
+From FPV Studio 0.7.4, select **Home → Update**, confirm the download and wait for SHA-256 verification. Quit before replacing the app. If you have a standalone viewer, install FPV Studio manually once.
+
+- **Mac** · Open the DMG and drag FPV Studio to Applications. The app is ad hoc signed and has not been notarized by Apple.
+- **Windows** · Extract the entire ZIP into a new folder and open **FPV Studio.exe**. Keep the files together. No .NET or Rust installation is needed.
+
+Recordings remain in **Goggle 3 LiveView** under Movies on Mac or Videos on Windows. The app imports compatible settings. Check USB assignments at startup.
+
+### Testing with real goggles
+
+1. Power on the DJI Goggles 3, connect a USB data cable and enable **Settings → About → OTG Wired Connection**. Push the 5D button backward and enable LiveView sharing to a mobile device. The computer receives video over USB.
+2. In **Multi**, connect one input at a time and confirm each pilot’s feed. Press **1–4** to spotlight a pilot and **Esc** to return to the grid. The recorded mosaic keeps its 2×2 layout.
+3. Under **OBS**, choose **Clean video** and select **Open output**. Capture the **FPV Studio · OBS** window in OBS. Embedded camera OSD stays visible.
+4. Rehearse your broadcast and recording setup for at least 30 minutes. Save the session report and check the videos before the race.
+
+![Multi showing four simulated feeds and a featured pilot](docs/assets/studio-080-multi-en.webp)
+
+Mac testing covered four simulated feeds, recording and the OBS output window. The Windows packages were built and verified without running them on Windows. [Report an issue](https://github.com/knpuma/goggle-3-liveview/issues/new/choose) with your version, operating system, computer, inputs, pilot count and steps to reproduce it. **Omit serial numbers and personal information.**
+
+### Suggested hardware for Multi and OBS
 
 These estimates assume **four pilots in Multi and one OBS stream at 1080p and 30 fps**. Use the **Recommended** column if you also plan to record all four feeds at once. Performance depends on your inputs, drivers and OBS scenes.
 
@@ -54,54 +108,8 @@ These estimates assume **four pilots in Multi and one OBS stream at 1080p and 30
 
 Allow about **27 GB per hour** of free space to record all four feeds and the mosaic at balanced H.264 quality. [USB setup and 30-minute test](FPV-STUDIO.md#laptop-usb-and-obs-performance).
 
-## Connect DJI Goggles 3 in four steps
+### Source, license and credits
 
-1. **USB data cable.** Power on the Goggles 3 and connect them to your computer.
-2. **Enable OTG.** On the goggles: Settings → About → **OTG Wired Connection**.
-3. **Share LiveView.** Push the 5D button backward and enable liveview sharing to a mobile device via Wi-Fi. Despite the setting’s name, this app receives video over **USB**; your computer does not need to join the goggles Wi-Fi network.
-4. **Click Connect.** In Multi, select a different USB device for each channel. Windows may request administrator permission to configure the goggles USB adapter.
+See the [Rust project](Studio/README.md), [build instructions](Studio/packaging/README.md), [AGPL v3 license](LICENSE), [license scope](LICENSING.md) and [third-party notices](Studio/packaging/THIRD_PARTY_NOTICES.md). FFmpeg and the receiver setup helper retain their own licenses.
 
-### Without a linked aircraft
-
-Keep **Camera View Recording** enabled under Settings → Camera → Advanced Camera Settings, along with OTG and LiveView sharing. To show a flight camera, the goggles must receive its signal from a compatible aircraft or air unit.
-
-Setting names follow the [official DJI manual](https://dl.djicdn.com/downloads/DJI_Goggles_3/DJI_Goggles_3_User_Manual_EN.pdf). USB reception by this app and operation without an aircraft are independent project features, not functions documented or endorsed by DJI for this application.
-
-## Controls and recording
-
-**Connect / Disconnect** opens or closes the session. **Tutorial** shows setup instructions. **Record / Stop** saves a silent MP4 in Movies → Goggle 3 LiveView on Mac or Videos → Goggle 3 LiveView on Windows. Wait for saving to finish before quitting.
-
-**Esc** returns to the window. Windows also supports **F11**. FPS, resolution and bitrate describe the video processed by the computer, not the aircraft radio link.
-
-If the app waits for video, disconnect, restart LiveView sharing on the goggles and reconnect. Close other apps using the goggles USB device. See the [help page](https://knpuma.github.io/goggle-3-liveview/#ayuda).
-
-## Build from source
-
-macOS uses SwiftUI, IOKit, AVFoundation, Network and a separate FFmpeg decoder. Windows uses WPF/.NET, Media Foundation and Microsoft’s RNDIS driver. The LiveView and Multi viewers receive video locally. SimView is a separate sender with its own receiver setup.
-
-Packaging requires Swift 6, Apple developer tools and [Rust for the native video module](Native/README.md).
-
-```sh
-swift build
-swift test
-zsh scripts/make-app.sh
-open "outputs/FPV Studio.app"
-```
-
-For a universal Mac DMG run `zsh scripts/make-universal.sh` on Apple Silicon. For Intel only run `zsh scripts/make-intel-dmg.sh`.
-
-[Windows build guide](Windows/README.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
-
-Historical internal module names and identifiers are retained for compatibility. Older Goggles3Mac recordings stay in their original folder.
-
-## Contributors
-
-Thanks to **Álvaro ([@alantoad](https://github.com/alantoad))** for his contribution specifically to the version for Intel-based Macs and for reporting a successful test with his DJI Goggles 3.
-
-## License and support
-
-FPV Studio 0.7.4 is licensed under [GNU AGPL v3 only](LICENSE). See [scope, earlier MIT releases and source distribution](LICENSING.md). Mac/Windows FFmpeg is distributed as a separate program under LGPL 2.1 or later, with matching source and license notices. .NET and UI components retain their own licenses.
-
-Independent community project, not affiliated with or endorsed by DJI. DJI and Goggles are trademarks of their respective owners. Always use the goggles as your primary display when flying.
-
-[Report a Multi problem](https://github.com/knpuma/goggle-3-liveview/issues/new?template=multi-error.yml) or [ask for help](https://github.com/knpuma/goggle-3-liveview/issues). Include your app version and language, computer, operating system, goggles firmware and reproduction steps. **Do not post serial numbers or private information.**
+Thanks to **Álvaro ([@alantoad](https://github.com/alantoad))** for contributing to the Intel Mac version. This is an independent community project without affiliation with or endorsement by DJI. [Official DJI Goggles 3 manual](https://dl.djicdn.com/downloads/DJI_Goggles_3/DJI_Goggles_3_User_Manual_EN.pdf).

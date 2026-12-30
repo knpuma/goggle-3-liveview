@@ -1,26 +1,30 @@
-# FPV Studio 0.7.4 · Mac and Windows
+# FPV Studio 0.8.0 · Mac and Windows
 
-![FPV Studio](docs/assets/studio-en.webp)
+![FPV Studio](docs/assets/studio-080-home-en.webp)
 
 Upgrading from LiveView or Multi requires a manual installation. Quit earlier viewers before installing FPV Studio. Recordings from earlier Multi versions stay in their original folder.
 
 | Platform | Release asset | Modes |
 | --- | --- | --- |
-| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.7.4/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
+| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.0/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
 
 **Mac.** Drag FPV Studio to Applications. It keeps the LiveView bundle ID `org.goggles3mac.app`. Finder may keep both files because the name changed. Open FPV Studio going forward. New recordings and snapshots go to Movies → Goggle 3 LiveView.
 
-**Windows.** Extract the whole ZIP into a new folder and launch **FPV Studio.exe**. Both editions include .NET 10.0.16 and an English/Spanish switch. New recordings and snapshots go to Videos → Goggle 3 LiveView. The SimView card is disabled. See the [Windows guide](Windows/README.md) for USB setup, diagnostics and build commands.
+**Windows** · Extract the entire ZIP into a new folder and launch **FPV Studio.exe**. Keep the files together and select ES or EN in the app. The Rust version runs without a .NET installation.
 
-## Live video and recording
+The interface, LiveView, Multi and the SimView sender are written in Rust. Compatible settings are imported from the previous viewer. Check USB assignments at startup.
 
-- LiveView displays one pair of goggles. Use **Home** to switch to Multi for up to four pilots. Active recordings continue. The OBS output shows the LiveView feed or, in Multi, a pilot or the grid. Graphics embedded in the signal remain visible.
-- Use the codec button to select H.264 or H.265 for the next MP4. Compact, Balanced and High target 6/12/24 Mb/s with AVC or 4/8/16 Mb/s with HEVC. The estimate applies per file. Actual bitrate and simultaneous encoder capacity depend on the machine. Auto recording is optional and starts on first video after connecting.
-- Windows uses Media Foundation for recording. If HEVC encoding is unavailable, try H.264.
-- Low latency applies at the next connection. The DJI feed remains H.264. If frame rate drops with multiple channels, turn the option off and reconnect.
-- SimView 0.3.3 is included on Apple Silicon as an unmodified signed helper. Starting a stream may request screen capture and installs a separate receiver on first use. Quit SimView before using the viewers. Intel Macs offer LiveView and Multi only.
+## LiveView and Multi
+
+- **LiveView** receives one DJI feed. Enable OTG and LiveView sharing on the goggles, connect via USB, select the device and click **Connect**.
+- **Multi** accepts four independent inputs. Mix DJI USB, Walksnail RTSP and compatible UVC capture devices for HDMI or composite video. Connect capture devices one by one to identify them. Split the devices across USB controllers if they exceed the available bandwidth. Windows may prompt for permission to configure the DJI USB adapter.
+- Click a pilot or press **1–4** to enlarge the feed and keep the others visible on the right. Return to the grid with **Esc**. The recorded mosaic keeps its 2×2 layout.
+- Edit pilot names during the race. Save names, colors and positions in **Pilots**. Verify USB assignments each session.
+- In **OBS**, choose the source and overlays. **Clean video** hides Studio labels. Camera OSD embedded in the signal remains visible. Open the output and capture the **FPV Studio · OBS** window in OBS.
+- Open **Timing** for the live leaderboard. The first crossing starts the clock. Each subsequent crossing completes a lap. Press **Lap**, Option + 1–4 on Mac or Shift + 1–4 on Windows. Alternatively, connect RotorHazard or FPVTrackside over a private network. Export the session report before quitting.
+- Choose H.264 or H.265 under **Video** before recording. Codec support depends on the system. Files are saved under **Goggle 3 LiveView** in Movies or Videos. The synthetic diagnostic tests encoders. Rehearse with the actual inputs and OBS broadcast for at least 30 minutes before your event.
 
 ## Multi · Four video inputs
 
@@ -29,7 +33,7 @@ Assign a separate feed to each tile. Mix two DJI feeds, a Walksnail receiver and
 | Feed | Computer connection | Multi input |
 | --- | --- | --- |
 | DJI Goggles 3 | USB data cable, OTG and LiveView sharing | DJI |
-| Walksnail Goggles X with Wi-Fi video | Goggles network, RTSP H.264 over TCP | Walksnail Wi-Fi |
+| Walksnail Goggles X with Wi-Fi video | Goggles network, RTSP H.264 over TCP | Walksnail · RTSP |
 | Walksnail Avatar Goggles X or Avatar VRX | HDMI OUT to a UVC HDMI capture device | UVC |
 | Original Avatar goggles with USB-C monitor output | USB-C to HDMI adapter and HDMI capture device | UVC |
 | Receiver with UVC video output, such as Ascent VRX Pro with UVC enabled | Direct USB | UVC |
@@ -42,20 +46,17 @@ Check the receiver model. Avatar Goggles L lack HDMI output. Ascent VRX Pro work
 ### Walksnail Goggles X over Wi-Fi
 
 1. Enable Wi-Fi streaming on the goggles. Join their network from your computer and close other viewers, including mobile apps.
-2. Choose **Walksnail Goggles X · Wi-Fi…** on Mac or **Walksnail X · Wi-Fi…** on Windows in the pilot input menu. Select the adapter connected to those goggles. The usual destination is `192.168.42.1`, port `554`. Choose **Assign** and then **Connect**.
+2. Select **Walksnail · RTSP** for the pilot. Verify the adapter, private IPv4 address, port and path for your firmware. For example, if the feed is available at `rtsp://192.168.42.1:554/live.ch01`, enter `/live.ch01` as the path. Select **Assign** and then **Connect**.
 3. For goggles sharing the same address, join each network with a separate Wi-Fi adapter and select the corresponding adapter for each pilot. Check one pilot at a time. Reserve another connection such as Ethernet for Internet streaming.
 4. Alternatively use one router per headset to forward its TCP video port to a distinct IP or port on a private LAN. Select the LAN adapter and enter each router’s destination. Keep the stream on the local network.
 
-This input is experimental. It requires firmware providing RTSP H.264 video at `/live.ch01`. If the feed drops, check the network and wait a few seconds before reconnecting. Tests used simulated sources.
+This experimental input requires RTSP H.264 over TCP. Test each feed before broadcasting.
 
 ### Router · multiple pilots
 
 This option requires a private network already providing one independent feed per headset on one IPv4 address and consecutive TCP ports. FPV Studio assigns inputs in Multi. Configure the radio links and video forwarding on your router. Simultaneous Wi-Fi reception depends on the radios, channels and firmware.
 
-1. Open Walksnail Wi-Fi in the first free channel of the group and select **Router · multiple pilots**.
-2. Choose the private network adapter, router address, first port and pilot count. For example, four pilots at `192.168.10.1` starting at `8551` use ports `8551`, `8552`, `8553` and `8554`.
-3. Review the pilots and select **Assign**. If a channel is occupied, a port exceeds 65535 or a destination is already assigned, the existing configuration stays intact. Use single assignments for separate addresses or nonconsecutive ports.
-4. Select **Connect** to verify each feed before broadcasting. If two pilots receive the same image, check the router’s forwarding rules for each goggles network.
+Select **Walksnail · RTSP** in the first available slot. Enter the router address, first port and pilot count. Four pilots starting at 8551 use ports 8551 through 8554. Check the assignments, select **Assign** and connect the inputs.
 
 ### Laptop, USB and OBS performance
 
@@ -95,49 +96,35 @@ Allow about **27 GB per hour** of free space to record all four feeds and the mo
 - **Four analog inputs.** At 720 × 576, 25 FPS and 16 bits per pixel (YUY2), each capture device needs 166 Mbps. Four total 664 Mbps before overhead. USB 2.0 devices sharing a single USB 2.0 upstream link on a USB 3 hub still share a 480 Mbps limit. Use independent buses or verify actual MJPEG use. The number of physical connectors does not indicate the number of buses.
 - **Race rehearsal.** Connect one device at a time. Check all four moving feeds and capture the FPV Studio output window in OBS. Test the broadcast for at least 30 minutes with the intended recordings. Review the session report, OBS statistics and each MP4.
 
-### Mosaic setup
+## Video and recording
 
-1. Connect the capture devices one by one and note each UVC code. Confirm the pilot on each feed. Multi requires one separate video input per simultaneous feed.
-2. Choose a source in each tile and select **Connect**. Allow camera access if prompted. Disconnect a channel and choose **Unassigned** to release an input. You can connect all assigned feeds together.
-3. Select a pilot’s name and press **Enter** to apply edits during a session. **Esc** cancels the edit.
-4. Open **OBS**, choose video only, names only or full data and enable overlays for the pilots you want to show. Use **Open output** to capture the window in OBS or move it to a second display. Individual MP4 files exclude Studio overlays. Any OSD embedded in the signal stays visible.
-5. Test all four feeds with recording and OBS enabled. If feeds stall, check the HDMI output mode, close other camera apps and try ports on different USB controllers. Video delay can differ between sources. Use the race timer for results.
+Choose the codec and profile under **Video** before recording. Each MP4 is saved at 1920 × 1080 without audio. These are target bitrates per file.
 
-UVC supports recording, snapshots and the mosaic. The viewer preserves 4:3 feeds with side bars. DJI supports 30-second instant replay. Low latency applies to DJI and Walksnail Wi-Fi. LiveView remains dedicated to one pair of DJI goggles.
+| Quality | H.264 / AVC | H.265 / HEVC |
+| --- | --- | --- |
+| Compact | 6 Mb/s | 4 Mb/s |
+| Balanced | 12 Mb/s | 8 Mb/s |
+| High quality | 24 Mb/s | 16 Mb/s |
 
-## Multi · Racing and streaming
+If HEVC fails, try H.264. Automatic recording starts on the first frame. Low latency takes effect on reconnect. UVC feeds support PNG snapshots, recording and the mosaic.
 
-- **Multi.** Select a pilot’s image to enlarge it, keeping the other three feeds visible. Click a thumbnail to switch pilots or return to the grid. Keys **1–4** switch views while the mosaic MP4 keeps its 2×2 layout.
-- **Pilots.** Save names, colors and positions. Disconnect before loading a profile and check the input assignments. A stalled feed shows elapsed time and a reconnect option. Reconnecting can close that channel’s recording.
-- **OBS.** Preview the mosaic, pin a single pilot or follow the viewer. Select the video-only mode for clean output. Graphics embedded in the goggles feed remain visible. Choose **Open output** and capture the output window in OBS without the cursor. Closing the settings panel with the X leaves the output running. Changes take effect immediately. Use **Close output** to remove the window. Set up streaming and audio in OBS.
-- **Live timing.** A separate window shows completed laps, the current clock, last lap and best lap for each pilot. The first crossing starts the clock. Each subsequent crossing ends one lap and starts another. Mark crossings using the pilot’s flag or **Option + 1–4** on Mac and **Shift + 1–4** on Windows. Reset the timers for a new heat. Save the session report before quitting to keep times, interruptions, FPS and local frame drops. Skipped preview frames do not establish radio loss.
+![OBS output with simulated feeds](docs/assets/studio-080-obs-en.webp)
+
+## Timing and broadcasting
+
+In **OBS**, choose the grid, pin a pilot or follow the viewer. Spotlight a pilot in Multi to keep the other three stacked on the right. Closing the controls leaves the output open. Studio overlays are separate from individual recordings.
+
 - **External timing.** Connect the video first. Use a private IPv4 address on a trusted network or 127.0.0.1 on the same laptop. The app makes read-only HTTP requests roughly once a second without sending video, credentials or names. It uses the timer’s timestamps and ignores crossings before connecting. Disconnect and reconnect between races or after corrections. Avoid mixing external and manual marks.
 - **RotorHazard.** Map each pilot to a different seat. The default port is 5000. Live mode requires crossing data from `/api/race/current`. If unavailable, check saved intervals by heat ID and round without changing the current session.
 - **FPVTrackside.** Select a race on a version with REST API v1 and enable the HTTP server, usually on port 8080. Use exact, unique pilot names. The viewer reads `/api/v1/races/current`. LapRF timing is indirect through the organiser’s FPVTrackside setup.
-- **Video.** Enable replay before connecting DJI goggles. Save up to 30 seconds per pilot to H.264 MP4 without re-encoding, starting from a complete keyframe. The buffer is limited to approximately 64 MiB per pilot. Long recordings can be split every 5 or 10 minutes to preserve completed segments after an interruption.
-- **Performance.** Benchmark synthetic channels with the selected codec before the race. Check real hardware with OBS and all active recordings too. Estimated time remaining uses available disk space and target rates of active files.
+- **Video.** Enable replay before connecting DJI goggles. Save up to 30 seconds per pilot to H.264 MP4 without re-encoding, starting from a complete keyframe. The buffer is limited to approximately 60 MiB per pilot. Long recordings can be split every 5 or 10 minutes to preserve completed segments after an interruption.
 
-## Build and verification
+## SimView
 
-**Windows.** Use the .NET 10 SDK. From PowerShell run `.\Windows\scripts\Publish.ps1 -Runtime win-x64` or use `win-arm64`. From macOS run `zsh scripts/publish-windows.sh x64` or `zsh scripts/publish-windows.sh arm64` with `GOGGLES_DOTNET` set to the SDK's dotnet executable.
-
-**Mac.** Run on Apple Silicon with Swift 6 and macOS 14 or newer. The packaging script fetches the pinned SimView ZIP on first use and verifies its SHA-256 before extraction. It never signs the nested application again. Offline builds can use a previously verified copy in `work/SimView-macOS-arm64.zip`.
-
-```sh
-swift test
-# Optional end-to-end synthetic tests require ffmpeg with libx264 and ffprobe.
-LIVEVIEW_NETWORK_TEST=1 zsh scripts/test-unified.sh
-python3 scripts/check-walksnail.py
-zsh scripts/check-mosaic.sh
-zsh scripts/make-universal.sh
-```
-
-The optional network test downloads and checks the latest official DMG in a temporary directory. The media tests create four synthetic streams and record four channels plus the mosaic with each codec. They also render the home screen and exercise PNG export. The optional mosaic check uses ffmpeg, ffprobe and Python 3 to compare four simulated 1080p30 feeds during decoding, mosaic recording and five simultaneous recordings. A separate pass feeds four synthetic 720 × 576 PAL sources at 25 FPS. Camera simulation runs on the test UI thread and can skip previews under load. The script reports the frame rate of each saved MP4 independently of USB transport and OBS. For comparable measurements, keep background workloads, cooling, power and encoder settings consistent across runs.
+Available on Apple Silicon Macs. **Local test** checks encoding and playback on the Mac. Streaming requires an active Eyepiece receiver and a USB connection. If the receiver needs preparation, review the original helper's instructions before proceeding. Installing the receiver modifies the goggles. Choose a simulator window or the full screen and allow FPV Studio to record the screen when macOS prompts you.
 
 ## Updates
 
-**Update** contacts GitHub on demand. Confirm the download to check the file against the release's SHA-256 digest and save it in Downloads. Quit FPV Studio before installing. On Mac, quit SimView too, open the DMG and replace the app. The Mac build is ad hoc signed and has no Apple notarization. On Windows, extract the verified ZIP to a new folder and run **FPV Studio.exe** there.
+Select **Update** on Home and confirm the download when GitHub has a compatible release. The app verifies the SHA-256 checksum and saves the file in Downloads. Close FPV Studio before replacing it. On Windows, extract all ZIP contents together.
 
-## Distribution
-
-FPV Studio is AGPL-3.0-only. Include the matching complete source, notices and build scripts next to the binaries on each release. Preserve the legacy MIT notice and the original SimView, FFmpeg and runtime licenses. See [LICENSING.md](LICENSING.md).
+[Rust build instructions](Studio/packaging/README.md) · [Licenses and components](Studio/packaging/THIRD_PARTY_NOTICES.md)

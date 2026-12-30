@@ -1,35 +1,36 @@
-name: Goggle 3 LiveView Multi issue
-description: Report a problem with the Multi app for Mac or Windows.
+name: FPV Studio · Multi
+description: "Informar de un problema en Multi / Report a Multi issue"
 title: "[Multi] "
 body:
   - type: markdown
     attributes:
-      value: "Thanks for helping improve Multi. Do not include serial numbers or private information. This form is for Multi, the app separate from the original viewer."
+      value: "Omite los números de serie y los datos privados. / Omit serial numbers and personal information."
   - type: input
     id: version
     attributes:
-      label: Multi version and language
-      placeholder: "Windows 0.5.0, English / Mac 0.4.1, English"
+      label: "Versión e idioma de FPV Studio / FPV Studio version and language"
+      placeholder: "0.8.0 · Español / English"
     validations:
       required: true
   - type: input
     id: mac
     attributes:
-      label: Computer model and operating system
-      placeholder: "Intel / AMD PC, Windows 11... or MacBook Air M2, macOS..."
+      label: "Ordenador y sistema operativo / Computer and operating system"
+      placeholder: "MacBook Air M2, macOS 15 / Intel Core i5, Windows 11 x64"
     validations:
       required: true
   - type: input
     id: goggles
     attributes:
-      label: Goggles and USB connection
-      description: "Number of Goggles 3, firmware if known, direct connection or hub model. No serial numbers."
+      label: "Pilotos, equipos y conexión / Pilots, equipment and connection"
+      description: "Indica las gafas, firmware, capturadoras y hub USB que has usado. / List goggles, firmware, capture devices and USB hub used."
+      placeholder: "2 DJI Goggles 3 USB + 1 Walksnail HDMI/UVC + 1 AV/UVC"
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: What happened and how to reproduce it
-      description: "Describe what you expected, what happened and whether you were recording a channel or the mosaic. Screenshots must not contain private information."
+      label: "Qué ocurrió y cómo reproducirlo / What happened and how to reproduce it"
+      description: "Incluye el resultado esperado y si usabas OBS o grababas vídeo. / Include the expected result and whether OBS or recording was active."
     validations:
       required: true
