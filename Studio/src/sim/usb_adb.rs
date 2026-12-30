@@ -103,10 +103,16 @@ impl<R: Read, W: PacketWrite> Transport<R, W> {
         s.max = LIMIT.min(max as usize);
         s.send(b"OPEN", 1, 0, b"tcp:42420\0")?;
         let (tag, remote, local) = read_packet(&mut s.rx, &mut s.packet)?;
+        // An authorized USB link can appear before the receiver starts
+        // listening. Only a clean refusal of this specific video socket is transient.
+        if &tag == b"CLSE" && local == 1 && remote == 0 && s.packet.is_empty() {
+            return Err(Fault::Starting);
+        }
         if &tag != b"OKAY" || local != 1 || remote == 0 {
             return Err(Fault::Receiver);
         }
         s.remote = remote;
+        s.stats.lock().unwrap().phase = super::Phase::Negotiate;
         s.write_stream(&[69, 80, 4, 0, 8, 0, 0, 0, 128, 7, 56, 4, 0, 100, 0, 0])?;
         let start = Instant::now();
         while !s.stats.lock().unwrap().connected {
@@ -255,6 +261,28 @@ mod tests {
     }
     fn pkt(tag: &[u8; 4], a: u32, b: u32, body: &[u8]) -> Vec<u8> {
         [header(tag, a, b, body).as_slice(), body].concat()
+    }
+    #[test]
+    fn only_a_closed_video_socket_is_retryable() {
+        let hello = pkt(
+            b"CNXN",
+            0x01000000,
+            4096,
+            b"device::ro.product.name=e3t_zv902;",
+        );
+        for (msg, fault) in [
+            (
+                [hello.clone(), pkt(b"CLSE", 0, 1, &[])].concat(),
+                Fault::Starting,
+            ),
+            ([hello, pkt(b"CLSE", 0, 9, &[])].concat(), Fault::Receiver),
+            (pkt(b"AUTH", 1, 0, &[1; 20]), Fault::Authorization),
+        ] {
+            assert_eq!(
+                Transport::connect(msg.as_slice(), Vec::new(), Arc::default()).err(),
+                Some(fault)
+            );
+        }
     }
     #[test]
     fn adb_refuses_other_devices_and_auth_challenges() {
