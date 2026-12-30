@@ -393,8 +393,6 @@ fn run(
 ) -> Res<()> {
     let mut clip: Option<Clip> = None;
     let limit = Duration::from_secs(u64::from(minutes) * 60);
-    let mut last_picture = Instant::now();
-    let mut stalled = false;
     loop {
         poll();
         let picture = if let Some(p) = startup.prefix.pop_front() {
@@ -406,14 +404,15 @@ fn run(
                     picture
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
-                Err(_) if last_picture.elapsed() > Duration::from_secs(1) => {
-                    stalled = true;
+                // An active decoder may already hold several seconds of
+                // low-bitrate video. Silence on the pipe alone is therefore
+                // not a muxer timeout. Mux guards its own blocked writes.
+                Err(_) if clip.is_none() && startup.epoch.elapsed() > Duration::from_secs(1) => {
                     break;
                 }
                 Err(_) => continue,
             }
         };
-        last_picture = Instant::now();
         if let Some(current) = &clip {
             let change = current.headers != picture.headers;
             let split = minutes > 0 && picture.at.duration_since(current.start) >= limit;
@@ -448,7 +447,7 @@ fn run(
         c.finish()?;
     }
     match session.status.load(Acquire) {
-        COPYING if !stalled => Ok(()),
+        COPYING => Ok(()),
         OVERFLOW => Err("H.264 · Cola llena / Buffer full".into()),
         _ => Err("H.264 · Sin fotograma clave / No keyframe".into()),
     }
