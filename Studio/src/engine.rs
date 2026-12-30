@@ -289,6 +289,76 @@ impl Write for Link {
         self.pipe.flush()
     }
 }
+#[cfg(windows)]
+static D3D_DECODE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+#[cfg(windows)]
+pub fn decoder_acceleration() -> Option<bool> {
+    D3D_DECODE.get().copied()
+}
+
+// Run the installed decoder, not just an adapter query. Some Windows drivers
+// advertise D3D11 but fail to deliver a decoded NV12 frame. Test a single
+// locally generated High Profile IDR once before any live USB data is read.
+#[cfg(windows)]
+fn probe_d3d11() -> bool {
+    if !media::display_adapter() {
+        return false;
+    }
+    let Ok(mut cmd) = decoder() else { return false };
+    let Ok(mut proc) = cmd
+        .args([
+            "-abort_on",
+            "empty_output",
+            "-filter_threads",
+            "1",
+            "-hwaccel",
+            "d3d11va",
+            "-colorspace",
+            "bt709",
+            "-flags2",
+            "+showall",
+            "-threads",
+            "2",
+            "-f",
+            "h264",
+            "-i",
+            "pipe:0",
+            "-an",
+            "-pix_fmt",
+            "nv12",
+            "-vf",
+            "scale=1920:1080:out_color_matrix=bt709:out_range=tv",
+            "-threads",
+            "1",
+            "-f",
+            "rawvideo",
+            "pipe:1",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    let sent = proc
+        .stdin
+        .take()
+        .is_some_and(|mut pipe| pipe.write_all(include_bytes!("media/probe.h264")).is_ok());
+    let start = Instant::now();
+    while sent && start.elapsed() < Duration::from_secs(3) {
+        match proc.try_wait() {
+            Ok(Some(exit)) => return exit.success(),
+            Ok(None) => thread::sleep(Duration::from_millis(12)),
+            Err(_) => break,
+        }
+    }
+    let _ = proc.kill();
+    let _ = proc.wait();
+    false
+}
+
 pub fn connect(id: String, f: Arc<Feed>, p: Profile) -> Work {
     f.clear();
     f.count.store(0, Relaxed);
@@ -303,11 +373,22 @@ pub fn connect(id: String, f: Arc<Feed>, p: Profile) -> Work {
             return media::capture(&id, move |buf| f.publish(buf), stop);
         }
         let mut c = decoder()?;
+        #[cfg(windows)]
+        let accel = if p.hardware && *D3D_DECODE.get_or_init(probe_d3d11) {
+            "d3d11va"
+        } else {
+            "none"
+        };
+        #[cfg(not(windows))]
+        let accel = if p.hardware { "auto" } else { "none" };
+        if stop.load(Acquire) {
+            return Ok(());
+        }
         c.args([
             "-filter_threads",
             "1",
             "-hwaccel",
-            if p.hardware { "auto" } else { "none" },
+            accel,
             // Default untagged HD sources to BT.709 before the scale filter.
             "-colorspace",
             "bt709",

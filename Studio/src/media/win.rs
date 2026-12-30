@@ -197,6 +197,7 @@ impl Attr {
 }
 #[path = "win_gpu.rs"]
 mod gpu;
+pub(crate) use gpu::display_adapter;
 
 static ENCODERS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 static LAST_ENCODER: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());

@@ -168,6 +168,23 @@ impl Studio {
                 "Free space unavailable",
             ));
         }
+        #[cfg(windows)]
+        if let Some(ok) = engine::decoder_acceleration() {
+            ui.small(t(
+                es,
+                "Prueba de decodificación H.264",
+                "H.264 decode check",
+            ));
+            ui.label(if ok {
+                "D3D11VA"
+            } else {
+                t(
+                    es,
+                    "CPU · D3D11VA no disponible",
+                    "CPU · D3D11VA unavailable",
+                )
+            });
+        }
         let status = media::encoder_status();
         if !status.is_empty() {
             ui.small(t(

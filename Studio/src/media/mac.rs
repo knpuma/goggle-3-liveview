@@ -613,8 +613,11 @@ fn capture_pixels(
             .chunks_exact(8)
             .zip(output.chunks_exact_mut(12))
         {
-            triple[..4].copy_from_slice(&pair[..4]);
-            triple[4..].copy_from_slice(pair);
+            // Some capture devices supply BGRX. Make both pixels opaque.
+            let opaque = (u64::from_le_bytes(pair.try_into().unwrap()) | 0xff00_0000_ff00_0000)
+                .to_le_bytes();
+            triple[..4].copy_from_slice(&opaque[..4]);
+            triple[4..].copy_from_slice(&opaque);
         }
     };
     for (pair, triple) in src

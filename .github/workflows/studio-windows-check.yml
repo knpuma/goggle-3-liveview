@@ -131,8 +131,6 @@ jobs:
               ui=src/'ui.rs'
               ui.write_text(ui.read_text().replace('fn preview(', 'pub(crate) fn preview(', 1))
               body=test
-              if prefix.startswith('reference'):
-                  body=test
               # The bundled self-test limits clips to its shorter test duration.
               b=src/'benchmark.rs'
               b.write_text(b.read_text().replace('count > TARGET', 'count > 900',1))
@@ -140,6 +138,68 @@ jobs:
                   body=body.replace('assert_eq!(files.len(), 5);', 'assert_eq!(files.len(), 5); println!("BACKEND {}",crate::media::encoder_status());')
               with (src/'engine.rs').open('a') as f:
                   f.write('\n#[cfg(test)] mod measurement { use super::*; #[test] #[ignore]\n'+body+'}\n')
+
+          with Path('Studio/src/engine.rs').open('a') as f:
+              f.write(r'''
+          #[cfg(test)]
+          mod compressed_check {
+              use super::*;
+              #[test]
+              #[ignore]
+              fn four_inputs() {
+                  let direct = std::env::var("COPY").unwrap()=="yes";
+                  let dir=std::env::var("FPV_FIXTURES").unwrap();
+                  let p=Profile{direct,..Default::default()};
+                  let feeds: Vec<_>=(0..4).map(|_|Arc::new(Feed::default())).collect();
+                  let mut jobs=Vec::new();
+                  let mut writers=vec![record(feeds.clone(),p,"Mosaic".into(),Default::default())];
+                  for (i,f) in feeds.iter().enumerate(){
+                      jobs.push(connect(format!("demo:{dir}/channel-{}.h264",i+1),f.clone(),p));
+                      writers.push(record(vec![f.clone()],p,format!("Pilot-{i}"),Default::default()));
+                  }
+                  let mut staging=[None,None,None,None];
+                  let mut last=[0;4];
+                  let mut mon=crate::health::Monitor::default();
+                  let begin=Instant::now();
+                  let mut window=0;
+                  while !jobs.iter().all(Work::finished){
+                      assert!(begin.elapsed()<Duration::from_secs(60));
+                      mon.poll(true);
+                      let secs=begin.elapsed().as_secs();
+                      if secs>window{
+                          window=secs;
+                          if (2..=8).contains(&window) {
+                              if let (Some(cpu),Some(rss))=(mon.reading.cpu,mon.reading.ram){
+                                  println!("PIPE_SAMPLE {direct} {window} {cpu} {rss}");
+                              }
+                          }
+                      }
+                      for (i,f) in feeds.iter().enumerate(){
+                          if let Some((frame,_))=f.preview(false) {
+                              if frame.number!=last[i]{
+                                  last[i]=frame.number;
+                                  std::hint::black_box(crate::ui::preview(&mut staging[i],&frame.pixels,[960,540],2));
+                              }
+                          }
+                      }
+                      thread::sleep(Duration::from_millis(8));
+                  }
+                  for j in jobs {j.join().unwrap();}
+                  for j in &writers {j.stop();}
+                  for j in writers {j.join().unwrap();}
+                  let mut paths=std::fs::read_dir(std::env::var("FPV_TEST_DIR").unwrap()).unwrap().map(|p|p.unwrap().path()).collect::<Vec<_>>();
+                  paths.sort();
+                  assert_eq!(paths.len(),5);
+                  let counts=paths.iter().map(|p|crate::benchmark::samples(p).unwrap()).collect::<Vec<_>>();
+                  let received=feeds.iter().map(|f|f.count.load(Relaxed)).collect::<Vec<_>>();
+                  println!("PIPE_RESULT {direct} {:?} {:?} {:?} {} {}",received,last,counts,begin.elapsed().as_secs_f64(),crate::media::encoder_status());
+                  assert_eq!(received,[300;4]);
+                  if direct { assert_eq!(counts[1..],[300;4]); }
+              }
+          }
+          ''')
+          for path in Path('fixtures').glob('channel-*.h264'):
+              path.write_bytes(path.read_bytes()*2)
 
       - name: Compare four NV12 previews and five live H.264 recordings
         shell: pwsh
@@ -173,4 +233,18 @@ jobs:
             $mem=($samples | ForEach-Object { $_[2] } | Sort-Object)[[int][Math]::Floor($samples.Count/2)]
             $privateBytes=($samples | ForEach-Object { $_[3] } | Sort-Object)[[int][Math]::Floor($samples.Count/2)]
             Write-Host "FPVMETRIC $n $variant $cpu $mem $privateBytes"
+          }
+
+      - name: Measure four H.264 inputs, including decoders, preview conversion and five recordings
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $env:FPV_FIXTURES = (Resolve-Path fixtures).Path
+          $n=0
+          foreach ($variant in @("no","yes","yes","no","no","yes")) {
+            $n++
+            $env:COPY = $variant
+            $env:FPV_TEST_DIR = (New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\pipe$n").FullName
+            & "$env:RUNNER_TEMP\B.exe" --ignored --exact engine::compressed_check::four_inputs --nocapture
+            if ($LASTEXITCODE -ne 0 -or (Get-ChildItem "$env:FPV_TEST_DIR\*.mp4").Count -ne 5) { throw 'Invalid compressed check' }
           }

@@ -148,6 +148,20 @@ fn encoders(id: [u32; 2], codec: Guid) -> Res<Vec<Option<Guid>>> {
     }
 }
 
+pub(crate) fn display_adapter() -> bool {
+    let Ok(factory) = Com::new(|out| unsafe { CreateDXGIFactory1(&FACTORY, out) }) else {
+        return false;
+    };
+    // FFmpeg uses adapter zero by default. Don't try video decode on WARP.
+    let Ok(adapter) = Com::new(|p| unsafe { call!(factory.0,12,0=>u32,p=>*mut Ptr) }) else {
+        return false;
+    };
+    let mut desc: AdapterDesc = unsafe { std::mem::zeroed() };
+    (unsafe { call!(adapter.0,10,&mut desc=>*mut AdapterDesc) }) >= 0
+        && desc.flags & 2 == 0
+        && desc.vendor != 0x1414
+}
+
 pub(super) fn adapters(codec: Guid) -> Vec<Adapter> {
     let Ok(factory) = Com::new(|out| unsafe { CreateDXGIFactory1(&FACTORY, out) }) else {
         return Vec::new();
