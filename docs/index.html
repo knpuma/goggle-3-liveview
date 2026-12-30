@@ -89,8 +89,8 @@
   </section>
   <section id="equipo" class="requirements shell" aria-labelledby="requirements-title">
     <span class="eyebrow">0.7.4 · MULTI + OBS · 1080p / 30 FPS</span>
-    <h2 id="requirements-title">System requirements</h2>
-    <p>For a live stream with four pilots, start with the <strong>Minimum</strong> column. If you also plan to record all four feeds at once, use the <strong>Recommended</strong> column. These estimates apply to this workload.</p>
+    <h2 id="requirements-title">Suggested system requirements</h2>
+    <p>Use <strong>Minimum</strong> as a starting point for streaming four pilots in OBS at 1080p and 30 fps. See <strong>Recommended</strong> if you also plan to record all four feeds at once. Performance can vary with your inputs, drivers and OBS scenes.</p>
     <div class="platforms">
       <div>
         <table>
@@ -98,11 +98,12 @@
           <thead><tr><th scope="col">Hardware</th><th scope="col">Minimum</th><th scope="col">Recommended</th></tr></thead>
           <tbody>
             <tr><th scope="row">OS</th><td>macOS 14</td><td>macOS 15+</td></tr>
-            <tr><th scope="row">Processor</th><td>Apple M2</td><td>Apple M3 Pro or M4 Pro</td></tr>
-            <tr><th scope="row">Memory</th><td>16 GB</td><td>24 GB (M4 Pro) · 36 GB (M3 Pro)</td></tr>
-            <tr><th scope="row">H.264 input</th><td>VideoToolbox</td><td>VideoToolbox · 4 feeds</td></tr>
+            <tr><th scope="row">Processor</th><td>Apple M1</td><td>Apple M1 Pro, M2 Pro or M3</td></tr>
+            <tr><th scope="row">Memory</th><td>16 GB</td><td>16–24 GB</td></tr>
+            <tr><th scope="row">H.264 input</th><td>VideoToolbox</td><td>VideoToolbox</td></tr>
             <tr><th scope="row">H.264 · OBS</th><td>Apple VT</td><td>Apple VT</td></tr>
-            <tr><th scope="row">SSD</th><td>512 GB</td><td>1 TB</td></tr>
+            <tr><th scope="row">SSD</th><td>256 GB</td><td>512 GB</td></tr>
+            <tr><th scope="row">Cooling</th><td>Passive</td><td>Active</td></tr>
             <tr><th scope="row">Upload</th><td>15 Mb/s</td><td>30 Mb/s</td></tr>
           </tbody>
         </table>
@@ -114,17 +115,19 @@
           <thead><tr><th scope="col">Hardware</th><th scope="col">Minimum</th><th scope="col">Recommended</th></tr></thead>
           <tbody>
             <tr><th scope="row">OS</th><td>Windows 11 x64</td><td>Windows 11 x64</td></tr>
-            <tr><th scope="row">Processor</th><td>Core i5-12500H or Ryzen 7 6800H</td><td>Core i7-13700H or Ryzen 7 7840HS</td></tr>
+            <tr><th scope="row">Processor</th><td>Intel Core i5-11400H</td><td>Intel Core i5-12500H</td></tr>
             <tr><th scope="row">RAM</th><td>16 GB</td><td>32 GB</td></tr>
-            <tr><th scope="row">H.264 input</th><td>D3D11VA</td><td>D3D11VA · 4 feeds</td></tr>
-            <tr><th scope="row">H.264 · OBS</th><td>Intel Quick Sync or AMD AMF</td><td>RTX 4060 · NVENC</td></tr>
-            <tr><th scope="row">SSD</th><td>512 GB</td><td>1 TB NVMe</td></tr>
+            <tr><th scope="row">Graphics</th><td>Integrated Intel UHD</td><td>NVIDIA GeForce RTX 3060</td></tr>
+            <tr><th scope="row">H.264 input</th><td>D3D11VA</td><td>D3D11VA</td></tr>
+            <tr><th scope="row">H.264 · OBS</th><td>Intel Quick Sync</td><td>NVIDIA NVENC</td></tr>
+            <tr><th scope="row">SSD</th><td>256 GB</td><td>512 GB NVMe</td></tr>
             <tr><th scope="row">Upload</th><td>15 Mb/s</td><td>30 Mb/s</td></tr>
           </tbody>
         </table>
-        <p>These examples cover Intel and AMD. For Windows 11 on ARM, download the ARM64 version.</p>
+        <p>The processors listed are examples for Windows x64. For Windows 11 on ARM, download the ARM64 version.</p>
       </div>
     </div>
+    <p><strong>Free space for recording</strong> · Allow about <strong>27 GB per hour</strong> for all four feeds and the mosaic at balanced H.264 quality.</p>
     <p><strong>Video acceleration</strong> · When you connect an H.264 feed, FPV Studio tries VideoToolbox on Mac or Direct3D 11 (D3D11VA) on Windows. If playback stutters, turn off <strong>H.264 acceleration</strong> in Video and reconnect to use the CPU. UVC inputs and OBS encoding are independent.</p>
     <p><strong>Before going live</strong> · Use Ethernet and enable hardware H.264 encoding in OBS. Check that all <a href="#usb">four USB inputs</a> appear separately and have enough bandwidth. Run the event scenes and recordings for at least 30 minutes. Check each pilot’s frame rate, dropped frames in OBS and playback of the recorded videos.</p>
   </section>
