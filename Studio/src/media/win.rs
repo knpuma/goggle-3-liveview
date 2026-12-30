@@ -23,7 +23,6 @@ const ADVANCED_PROCESSING: Guid = guid(0x0f81da2c_b537_4672_a8b2_a681b17307a3);
 const LOW_LATENCY: Guid = guid(0x9c27891a_ed7a_40e1_88e8_b22727a024ee);
 const RGB32: Guid = guid(0x00000016_0000_0010_8000_00aa00389b71);
 const MJPEG: Guid = guid(0x47504a4d_0000_0010_8000_00aa00389b71);
-const LOW_LATENCY: Guid = guid(0x9c27891a_ed7a_40e1_88e8_b22727a024ee);
 const ENABLE_HARDWARE_TRANSFORMS: Guid = guid(0xa634a91c_822b_41b9_a494_4de4643612b0);
 const MAJOR_TYPE: Guid = guid(0x48eba18e_f8c9_4687_bf11_0a74c9f96a8f);
 const SUBTYPE: Guid = guid(0xf7e34c9a_42e8_4714_b74b_cb29d72c35e5);
