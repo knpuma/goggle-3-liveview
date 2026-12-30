@@ -113,6 +113,9 @@ jobs:
                   b=src/'benchmark.rs'
                   b.write_text(b.read_text().replace('fn samples(', 'pub(crate) fn samples(',1))
                   body=test.replace('f.preview(false).unwrap()', '(f.frame().unwrap(), false)')
+              # The bundled self-test limits clips to its shorter test duration.
+              b=src/'benchmark.rs'
+              b.write_text(b.read_text().replace('count > TARGET', 'count > 240',1))
               with (src/'engine.rs').open('a') as f:
                   f.write('\n#[cfg(test)] mod measurement { use super::*; #[test] #[ignore]\n'+body+'}\n')
 
