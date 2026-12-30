@@ -565,7 +565,7 @@ impl Sim {
                 .show(ui, |ui| {
                     #[cfg(windows)]
                     {
-                        ui.label(l("Conecta unas DJI Goggles 3 por USB y pulsa Iniciar. SimView detecta el receptor y abre la conexión.", "Connect one pair of DJI Goggles 3 via USB and press Start. SimView detects the receiver and opens the connection."));
+                        ui.label(l("Conecta unas DJI Goggles 3 por USB y pulsa Transmitir. SimView detecta el receptor y abre la conexión.", "Connect one pair of DJI Goggles 3 via USB and press Start streaming. SimView detects the receiver and opens the connection."));
                         ui.small(l("Requiere PC Display en las gafas o Eyepiece v1 activo por ADB. Solo para simulación, nunca en vuelo.", "Requires PC Display on the goggles or Eyepiece v1 running over ADB. For simulation only, never in flight."));
                         ui.collapsing(l("Licencias USB", "USB licenses"), |ui| {
                             ui.small("Eyepiece © Zuim · AGPL-3.0-or-later");
