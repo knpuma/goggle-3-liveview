@@ -384,7 +384,9 @@ struct Sampler {
 }
 impl Sampler {
     fn new(feeds: Vec<Arc<Feed>>, stop: Arc<AtomicBool>) -> Self {
-        let (tx, rx) = std::sync::mpsc::sync_channel(3);
+        // Starting five encoders together can occupy the writer for more
+        // than 100 ms. Reserve 200 ms of references, never pixel copies.
+        let (tx, rx) = std::sync::mpsc::sync_channel(6);
         let done = stop.clone();
         let worker = thread::spawn(move || {
             let interval = Duration::from_secs_f64(1.0 / 30.);
