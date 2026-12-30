@@ -1,4 +1,4 @@
-# FPV Studio 0.8.2 · Mac and Windows
+# FPV Studio 0.8.3 · Mac and Windows
 
 ![FPV Studio](docs/assets/studio-080-home-en.webp)
 
@@ -6,9 +6,9 @@ Upgrading from LiveView or Multi requires a manual installation. Quit earlier vi
 
 | Platform | Release asset | Modes |
 | --- | --- | --- |
-| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
+| macOS 14+ | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.3/FPV-Studio-Mac-Universal.dmg) | LiveView and Multi on Intel and Apple Silicon, plus SimView on Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.3/FPV-Studio-Windows-x64.zip) | LiveView and Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.3/FPV-Studio-Windows-arm64.zip) | LiveView and Multi |
 
 **Mac.** Drag FPV Studio to Applications. It keeps the LiveView bundle ID `org.goggles3mac.app`. Finder may keep both files because the name changed. Open FPV Studio going forward. New recordings and snapshots go to Movies → Goggle 3 LiveView.
 
@@ -98,7 +98,7 @@ Allow about **27 GB per hour** of free space to record all four feeds and the mo
 
 ## Video and recording
 
-Choose the codec and profile under **Video** before recording. Each MP4 is saved at 1920 × 1080 without audio. These are target bitrates per file.
+Choose the codec and profile under **Video** before recording. Re-encoded MP4s are saved at 1920 × 1080 without audio. These are target bitrates per file.
 
 | Quality | H.264 / AVC | H.265 / HEVC |
 | --- | --- | --- |
@@ -107,6 +107,18 @@ Choose the codec and profile under **Video** before recording. Each MP4 is saved
 | High quality | 24 Mb/s | 16 Mb/s |
 
 If HEVC fails, try H.264. Automatic recording starts on the first frame. LiveView and Multi refresh the preview when frames arrive. In normal mode the preview can recover one pending frame after a brief pause. Low latency mode prioritizes the latest image. Reconnect the feed to apply the change to the decoder as well. UVC feeds support PNG snapshots, recording and the mosaic.
+
+### Direct recording and diagnostics
+
+1. In **Video**, choose **H.264** and enable **DJI · Save original H.264** before recording. This option is off by default. Each supported DJI track is saved as MP4 without re-encoding. The preview still needs decoding.
+2. Wait for the next keyframe. Tracks may start at different times and 5 or 10 minute splits align with keyframes. The original resolution and bitrate are preserved. If the stream lacks timing information, the fallback is 60 fps. Disable direct recording to apply a quality profile or select H.265 to transcode.
+3. The mosaic, UVC capture devices and RTSP feeds still use the recording profile. The 27 GB per hour estimate assumes five 12 Mb/s recordings. Direct copies may need more or less space.
+4. Open **Performance** before streaming. Assigned inputs are checked every second. A feed is shown as stable after five consecutive checks without detected interruptions or skipped frames. Check each pilot’s frame rate as well. CPU is expressed as a share of the computer’s capacity. CPU and RAM include the app’s video processes. GPU shows system-wide activity. A dash means no reading. The OBS output stays free of these indicators.
+5. With inputs disconnected, **Test recording** in Multi checks four encoders and the mosaic with simulated feeds. The panel shows the last detected encoder. **HW** means hardware was confirmed and **Auto** means the system chooses. Rehearse with your devices and OBS before racing.
+
+Windows checks whether the decoder can process H.264 with D3D11VA and uses the CPU when that check fails. For recording, Media Foundation looks for encoders matching the codec and adapter. It can use NVIDIA, Intel and AMD engines exposed by the driver to Windows. D3D11 can compose the mosaic and pass textures to the encoder when supported. NVENC, Quick Sync or AMF support in another app does not guarantee that the same path is available through Media Foundation.
+
+On Mac, recording requests VideoToolbox hardware acceleration and falls back to automatic selection if necessary. The mosaic can use Metal with capture devices or mixed inputs. With all-NV12 feeds the engine writes the mosaic directly into the encoder planes.
 
 ![OBS output with simulated feeds](docs/assets/studio-080-obs-en.webp)
 

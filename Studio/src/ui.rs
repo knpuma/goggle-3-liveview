@@ -1,3 +1,4 @@
+mod monitor;
 use crate::{
     engine::{self, Feed, Res, Work, err},
     input, media,
@@ -76,6 +77,7 @@ enum Mode {
 enum Pane {
     None,
     Settings,
+    Performance,
     Obs,
     Pilots,
     Timing,
@@ -203,6 +205,8 @@ pub struct Studio {
     selected: Option<usize>,
     channel: usize,
     slots: [Channel; 4],
+    monitor: crate::health::Monitor,
+    check: monitor::Preflight,
     recordings: [Option<Work>; 5],
     skips: [Arc<AtomicU64>; 5],
     clock: [Clock; 4],
@@ -277,6 +281,8 @@ impl Studio {
                 });
                 s
             }),
+            monitor: Default::default(),
+            check: Default::default(),
             recordings: Default::default(),
             skips: Default::default(),
             clock: Default::default(),
@@ -399,9 +405,12 @@ impl Studio {
             .into();
             return;
         }
+        self.check.reset(i);
         s.shown = 0;
         s.skip = 0;
         s.previous = 0;
+        s.fps = 0;
+        s.lost = None;
         s.auto = self.prefs.profile.auto;
         s.input = Some(engine::connect(id, s.source.clone(), self.prefs.profile));
         self.note.clear();
@@ -523,6 +532,11 @@ impl Studio {
             if let Some(r) = &self.recordings[4] {
                 r.stop()
             }
+        }
+        self.monitor
+            .poll(matches!(self.mode, Mode::Live | Mode::Multi));
+        if second.is_some() {
+            self.refresh_check();
         }
         for r in &mut self.recordings {
             if r.as_ref().is_some_and(Work::finished) {
@@ -930,7 +944,10 @@ impl Studio {
                             .char_limit(26),
                     );
                 }
-                let w = (ui.available_width() - if multi { 405. } else { 350. }).clamp(115., 400.);
+                // Leave room for the recording controls even when a device
+                // supplies a long name or the performance panel is open.
+                let visible = ui.clip_rect().right() - ui.cursor().left();
+                let w = (visible - if multi { 416. } else { 360. }).clamp(115., 400.);
                 let id = self.prefs.grid.ids[i].clone();
                 let label = self
                     .devices
@@ -945,8 +962,10 @@ impl Studio {
                         }
                     });
                 ui.add_enabled_ui(!running, |ui| {
+                    ui.set_max_width(w);
                     ComboBox::from_id_salt("input")
                         .width(w)
+                        .truncate()
                         .selected_text(label)
                         .show_ui(ui, |ui| {
                             ui.selectable_value(
@@ -1018,6 +1037,25 @@ impl Studio {
                 {
                     self.rec(i)
                 }
+                if recording && let Some(saving) = self.slots[i].source.direct_status() {
+                    ui.colored_label(
+                        if saving { LIME } else { COLORS[2] },
+                        if saving {
+                            "H.264"
+                        } else {
+                            t(es, "Espera", "Waiting")
+                        },
+                    )
+                    .on_hover_text(if saving {
+                        t(
+                            es,
+                            "Guardando la señal original",
+                            "Saving the original feed",
+                        )
+                    } else {
+                        t(es, "Esperando fotograma clave", "Waiting for a keyframe")
+                    });
+                }
                 if ui.add_enabled(running, Button::new("PNG")).clicked() {
                     if let Some(f) = self.slots[i].source.frame() {
                         self.jobs.push(thread::spawn(move || {
@@ -1053,6 +1091,7 @@ impl Studio {
         let es = self.prefs.es;
         ui.horizontal(|ui| {
             ui.heading(match self.pane {
+                Pane::Performance => t(es, "Rendimiento", "Performance"),
                 Pane::Settings => t(es, "Vídeo y grabación", "Video and recording"),
                 Pane::Obs => "OBS",
                 Pane::Wifi => "Walksnail · RTSP",
@@ -1067,6 +1106,7 @@ impl Studio {
         });
         ui.separator();
         match self.pane {
+            Pane::Performance => self.performance(ui),
             Pane::Settings => {
                 let p = &mut self.prefs.profile;
                 ui.label(t(es, "Siguiente grabación · MP4", "Next recording · MP4"));
@@ -1087,6 +1127,19 @@ impl Studio {
                     }
                 });
                 ui.label(format!("1080p  ·  {} Mb/s", p.bitrate() / 1_000_000));
+                if !p.hevc {
+                    ui.checkbox(
+                        &mut p.direct,
+                        t(
+                            es,
+                            "DJI · Guardar H.264 original",
+                            "DJI · Save original H.264",
+                        ),
+                    );
+                    if p.direct {
+                        ui.small(t(es,"La pista DJI conserva la resolución y la calidad de origen. Empieza en el siguiente fotograma clave. Las demás entradas y el mosaico usan el perfil elegido.","The DJI track keeps the source resolution and quality. Recording begins at the next keyframe. Other feeds and the mosaic use your selected profile."));
+                    }
+                }
                 ui.horizontal(|ui| {
                     ui.selectable_value(&mut p.minutes, 0, t(es, "Sin dividir", "Single file"));
                     ui.selectable_value(&mut p.minutes, 5, "5 min");
@@ -1114,8 +1167,29 @@ impl Studio {
                 ));
                 let p = *p;
                 ui.separator();
+                if ui
+                    .button(t(
+                        es,
+                        "Rendimiento y diagnóstico",
+                        "Performance and diagnostics",
+                    ))
+                    .clicked()
+                {
+                    self.pane = Pane::Performance;
+                }
                 let n = self.recordings.iter().flatten().count().max(1);
-                if let Some(min) =
+                if self
+                    .slots
+                    .iter()
+                    .any(|s| s.source.direct_status().is_some())
+                    || (p.direct && !p.hevc)
+                {
+                    ui.small(t(
+                        es,
+                        "La duración disponible varía con la señal original.",
+                        "Available recording time depends on the source bitrate.",
+                    ));
+                } else if let Some(min) =
                     crate::benchmark::remaining(&engine::directory(), n as u64 * p.bitrate() as u64)
                 {
                     ui.label(format!("≈ {min} min · {n} MP4"));
@@ -1536,6 +1610,9 @@ impl Studio {
     }
     fn bottom(&mut self, ui: &mut Ui) {
         let es = self.prefs.es;
+        if matches!(self.mode, Mode::Live | Mode::Multi) {
+            self.resources(ui);
+        }
         ui.horizontal_wrapped(|ui| {
             if ui.button(t(es, "Grabaciones", "Recordings")).clicked() {
                 let dir = engine::directory();

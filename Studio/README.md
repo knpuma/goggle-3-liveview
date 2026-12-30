@@ -1,4 +1,4 @@
-# FPV Studio 0.8.2 · Rust
+# FPV Studio 0.8.3 · Rust
 
 This crate builds the FPV Studio desktop application. It retains the existing Mac bundle identifier, recording folder and package names. Home, LiveView, Multi, the SimView sender on Apple Silicon, the OBS and timing windows, recording and update controls share a single application. The source is licensed under AGPL-3.0-only. See the [package notices](packaging/THIRD_PARTY_NOTICES.md) for separate components.
 
@@ -19,6 +19,15 @@ cargo test --locked --release --manifest-path Studio/Cargo.toml -- --include-ign
 ```
 
 For visual checks, build with `--features ui-check` and set `FPV_UI_DIR` to an existing output directory. The test captures the app's own framebuffer. To exercise the live pipeline instead, set `FPV_RACE_FIXTURES` and `FPV_TEST_DIR` to the input and output directories. This mode opens the output and timing windows and records four feeds plus the mosaic. The OBS application, physical devices, Windows drivers and internet broadcast must be checked separately.
+
+## Hardware checks
+
+Use a separate empty output directory for each ignored test. The Direct3D 11 readback test requires an adapter with an H.264 hardware transform. For the direct recording tests use four 1080p30 Annex B H.264 fixtures with 150 pictures and one IDR every 30 frames.
+
+- Windows selects the encoder through Media Foundation. Hardware MFT enumeration is scoped to the adapter and codec. D3D11-aware encoders can receive pooled DXGI samples after an initial upload. System-memory samples remain available. The decoder checks the default adapter and a test frame before requesting D3D11VA. To reproduce the internal single-frame probe, use FFmpeg with a solid 1920×1080 color source at 30 Hz, one frame and libx264 High Profile.
+- macOS requests VideoToolbox hardware encoding first. Metal can compose mixed feeds into NV12 pixel buffers. All-NV12 feeds use a native CPU path. Capture buffers are reused when possible.
+- Direct DJI recording keeps complete H.264 pictures in a bounded queue and starts each MP4 at a keyframe. The bundled FFmpeg muxer copies the video stream. Preview decoding and mosaic recording remain independent.
+- Resource counters are sampled outside the render thread. CPU and resident memory cover the app and tracked FFmpeg workers. GPU counters are system-wide and may be unavailable.
 
 ## Video paths
 

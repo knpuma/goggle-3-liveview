@@ -9,7 +9,7 @@ body:
     id: version
     attributes:
       label: "Versión e idioma de FPV Studio / FPV Studio version and language"
-      placeholder: "0.8.2 · Español / English"
+      placeholder: "0.8.3 · Español / English"
     validations:
       required: true
   - type: input

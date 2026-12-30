@@ -1,4 +1,4 @@
-# FPV Studio 0.8.2 para Mac y Windows
+# FPV Studio 0.8.3 para Mac y Windows
 
 ![Selector de FPV Studio](docs/assets/studio-080-home-es.webp)
 
@@ -6,9 +6,9 @@ Cierra los visores anteriores y descarga el paquete que corresponda a tu equipo.
 
 | Equipo | Archivo en GitHub | Modos |
 | --- | --- | --- |
-| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
-| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
-| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.2/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
+| macOS 14 o posterior | [FPV-Studio-Mac-Universal.dmg](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.3/FPV-Studio-Mac-Universal.dmg) | LiveView y Multi en Intel y Apple Silicon, además de SimView en Apple Silicon |
+| Windows x64 | [FPV-Studio-Windows-x64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.3/FPV-Studio-Windows-x64.zip) | LiveView y Multi |
+| Windows ARM64 | [FPV-Studio-Windows-arm64.zip](https://github.com/knpuma/goggle-3-liveview/releases/download/v0.8.3/FPV-Studio-Windows-arm64.zip) | LiveView y Multi |
 
 **En Mac**, abre el DMG y arrastra FPV Studio a Aplicaciones. Se conserva el identificador de Goggle 3 LiveView. Por el cambio de nombre, Finder puede conservar también el visor anterior. Abre FPV Studio en adelante.
 
@@ -98,7 +98,7 @@ Para grabar las cuatro señales y el mosaico en H.264 con calidad equilibrada, r
 
 ## Vídeo y grabación
 
-Elige el códec y el perfil en **Vídeo** antes de iniciar la grabación. Cada MP4 se guarda a 1920 × 1080 sin audio. Estas son las tasas objetivo por archivo.
+Elige el códec y el perfil en **Vídeo** antes de iniciar la grabación. Los MP4 recodificados se guardan a 1920 × 1080 sin audio. Estas son las tasas objetivo por archivo.
 
 | Calidad | H.264 / AVC | H.265 / HEVC |
 | --- | --- | --- |
@@ -107,6 +107,18 @@ Elige el códec y el perfil en **Vídeo** antes de iniciar la grabación. Cada M
 | Alta calidad | 24 Mb/s | 16 Mb/s |
 
 Si HEVC falla, prueba H.264. La grabación automática se inicia con la primera imagen. La vista previa de LiveView y Multi se actualiza al recibir imágenes. En el modo normal puede recuperar un fotograma pendiente tras una pausa breve. Con baja latencia da prioridad a la imagen más reciente. Vuelve a conectar la señal para aplicar también el cambio al decodificador. Las entradas UVC admiten capturas PNG, grabación y mosaico.
+
+### Grabación directa y diagnóstico
+
+1. En **Vídeo**, elige **H.264** y activa **DJI · Guardar H.264 original** antes de iniciar la grabación. La opción viene desactivada. Cada pista DJI compatible se guarda en MP4 sin recodificar. La vista previa sigue necesitando decodificación.
+2. Espera al siguiente fotograma clave. Las pistas pueden comenzar en momentos distintos y los cortes de 5 o 10 minutos se ajustan a los fotogramas clave. La resolución y la tasa de bits son las de origen. Si la señal no contiene información de frecuencia, se asumen 60 fps. Si necesitas ajustar el perfil o grabar en H.265, desactiva la copia directa o elige H.265.
+3. El mosaico, las capturadoras UVC y las entradas RTSP siguen usando el perfil de grabación. El cálculo de 27 GB por hora corresponde a cinco vídeos a 12 Mb/s. La copia directa puede ocupar más o menos espacio.
+4. Abre **Rendimiento** antes de emitir. Se comprueban las entradas asignadas cada segundo. Una señal figura como estable tras cinco comprobaciones consecutivas sin cortes ni omisiones detectadas. Verifica también los fps de cada piloto. La CPU se expresa sobre la capacidad del equipo. CPU y RAM incluyen los procesos de vídeo de la app. La GPU refleja la actividad global y «—» indica que no hay datos. Estos indicadores se quedan fuera de la salida para OBS.
+5. Con las entradas desconectadas, **Probar grabación** en Multi comprueba los cuatro codificadores y el mosaico con señales simuladas. El panel indica el último codificador detectado. **HW** significa que se ha confirmado la ruta de hardware y **Auto** que el sistema decide. Haz una prueba completa con tu equipo y OBS antes de la carrera.
+
+Windows comprueba si el decodificador puede procesar H.264 con D3D11VA y usa la CPU si la comprobación falla. Para grabar, Media Foundation busca un codificador compatible con el códec y el adaptador. Puede usar los motores de NVIDIA, Intel o AMD que el controlador exponga a Windows. D3D11 permite componer el mosaico y entregar texturas al codificador cuando ambos lo admiten. La compatibilidad con NVENC, Quick Sync o AMF en otra aplicación no garantiza que el controlador ofrezca la misma ruta a Media Foundation.
+
+En Mac, la grabación solicita aceleración de VideoToolbox y recurre a la selección automática si hace falta. El mosaico puede usar Metal con capturadoras o entradas mixtas. Cuando todas las señales son NV12, el motor compone el mosaico directamente en los planos del codificador.
 
 ![Salida OBS con señales simuladas](docs/assets/studio-080-obs-es.webp)
 

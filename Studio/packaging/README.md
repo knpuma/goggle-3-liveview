@@ -1,4 +1,4 @@
-# FPV Studio 0.8.2 desktop packages
+# FPV Studio 0.8.3 desktop packages
 
 Build on macOS with Xcode command line tools, Python 3.11 or later, Rust 1.101.0 and LLVM-MinGW 20261006. Include Cargo, Rust, both MinGW Clang cross-linkers, both MinGW windres tools and llvm-readobj on PATH. The toolchain must include the Rust standard library, its copyright documentation, and the targets below.
 

@@ -1,5 +1,5 @@
 //! Objective-C ABI for AVFoundation. All objects stay on the creating thread.
-//! A serial AV capture delegate is the only asynchronous exception.
+//! Metal setup transfers its objects to the recorder. AV capture uses a serial delegate.
 use super::*;
 use std::{
     collections::HashMap,
@@ -42,6 +42,7 @@ unsafe extern "C" {
     static AVVideoWidthKey: Id;
     static AVVideoHeightKey: Id;
     static AVVideoCompressionPropertiesKey: Id;
+    static AVVideoEncoderSpecificationKey: Id;
     static AVVideoAverageBitRateKey: Id;
     static AVVideoMaxKeyFrameIntervalDurationKey: Id;
     static AVVideoExpectedSourceFrameRateKey: Id;
@@ -56,12 +57,25 @@ unsafe extern "C" {
     static AVCaptureDeviceTypeExternal: Id;
     static AVCaptureSessionPreset1280x720: Id;
 }
+#[link(name = "VideoToolbox", kind = "framework")]
+unsafe extern "C" {
+    static kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: Id;
+    fn VTCopySupportedPropertyDictionaryForEncoder(
+        width: i32,
+        height: i32,
+        codec: u32,
+        spec: Id,
+        encoder: *mut Id,
+        properties: *mut Id,
+    ) -> i32;
+}
 #[link(name = "CoreVideo", kind = "framework")]
 unsafe extern "C" {
     static kCVPixelBufferPixelFormatTypeKey: Id;
     static kCVPixelBufferWidthKey: Id;
     static kCVPixelBufferHeightKey: Id;
     static kCVPixelBufferIOSurfacePropertiesKey: Id;
+    static kCVPixelBufferMetalCompatibilityKey: Id;
     fn CVPixelBufferPoolCreatePixelBuffer(allocator: Id, pool: Id, pixel: *mut Id) -> i32;
     fn CVPixelBufferLockBaseAddress(pixel: Id, flags: usize) -> i32;
     fn CVPixelBufferUnlockBaseAddress(pixel: Id, flags: usize) -> i32;
@@ -128,6 +142,8 @@ macro_rules! msg {
     }};
     ($obj:expr, $selector:literal $(, $arg:expr => $ty:ty)*) => {msg!($obj,$selector $(,$arg => $ty)* ;Id)};
 }
+#[path = "macmetal.rs"]
+mod metal;
 struct Pool(Id);
 impl Pool {
     fn new() -> Self {
@@ -241,7 +257,28 @@ extern "C" fn permission(_: Id, _: i8) {}
 static FINISHED: Block = Block::new(done as *const ());
 static PERMISSION: Block = Block::new(permission as *const ());
 
+#[derive(Clone, Copy)]
+struct Backend {
+    hardware: bool,
+    hevc: bool,
+    metal: bool,
+}
+static LAST: Mutex<Option<Backend>> = Mutex::new(None);
+
+pub fn encoder_status() -> String {
+    let Some(backend) = *LAST.lock().unwrap() else {
+        return String::new();
+    };
+    let codec = if backend.hevc { "HEVC" } else { "H.264" };
+    let hardware = if backend.hardware { "HW" } else { "Auto" };
+    let metal = if backend.metal { " · Metal" } else { "" };
+    format!("VideoToolbox · {codec} · {hardware}{metal}")
+}
+
 pub struct Writer {
+    grid: metal::GridRenderer,
+    backend: Backend,
+    started: bool,
     writer: Owned,
     input: Owned,
     adaptor: Owned,
@@ -250,6 +287,42 @@ pub struct Writer {
 impl Writer {
     pub fn new(path: &Path, hevc: bool, bitrate: u32, fps: u32, bgra: bool) -> Res<Self> {
         let _pool = Pool::new();
+        // Confirm that the requested resolution and codec have a hardware
+        // encoder. A busy encoder or an unsupported Mac must still be able
+        // to use AVFoundation's automatic selection.
+        let spec = unsafe {
+            dict(&[(
+                kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder,
+                msg!(class!("NSNumber"),"numberWithBool:",1=>i8),
+            )])
+        };
+        let codec = u32::from_be_bytes(if hevc { *b"hvc1" } else { *b"avc1" });
+        let mut encoder = NIL;
+        let available = unsafe {
+            VTCopySupportedPropertyDictionaryForEncoder(
+                W as i32,
+                H as i32,
+                codec,
+                spec,
+                &mut encoder,
+                null_mut(),
+            ) == 0
+        };
+        if !encoder.is_null() {
+            unsafe {
+                CFRelease(encoder);
+            }
+        }
+        if available {
+            match Self::open(path, hevc, bitrate, fps, bgra, spec) {
+                Ok(writer) => return Ok(writer),
+                Err(err) if path.exists() => return Err(err),
+                Err(_) => (),
+            }
+        }
+        Self::open(path, hevc, bitrate, fps, bgra, NIL)
+    }
+    fn open(path: &Path, hevc: bool, bitrate: u32, fps: u32, bgra: bool, spec: Id) -> Res<Self> {
         let name = CString::new(path.as_os_str().as_encoded_bytes()).map_err(|e| e.to_string())?;
         unsafe {
             let url = msg!(class!("NSURL"),"fileURLWithFileSystemRepresentation:isDirectory:relativeToURL:",name.as_ptr()=>*const c_char,0=>i8,NIL=>Id);
@@ -294,6 +367,9 @@ impl Writer {
                     ]),
                 ),
             ]);
+            if !spec.is_null() {
+                msg!(settings, "setObject:forKey:",spec=>Id,AVVideoEncoderSpecificationKey=>Id;());
+            }
             if msg!(w,"canApplyOutputSettings:forMediaType:",settings=>Id,AVMediaTypeVideo=>Id;i8)
                 == 0
             {
@@ -312,6 +388,10 @@ impl Writer {
                 (kCVPixelBufferHeightKey, number(H as _)),
                 (kCVPixelBufferIOSurfacePropertiesKey, dict(&[])),
             ]);
+            if !bgra {
+                msg!(attrs,"setObject:forKey:",msg!(class!("NSNumber"),"numberWithBool:",1=>i8)=>Id,
+                    kCVPixelBufferMetalCompatibilityKey=>Id;());
+            }
             let adaptor = Owned::retain(
                 msg!(class!("AVAssetWriterInputPixelBufferAdaptor"),"assetWriterInputPixelBufferAdaptorWithAssetWriterInput:sourcePixelBufferAttributes:",input.0=>Id,attrs=>Id),
             )?;
@@ -324,6 +404,13 @@ impl Writer {
             }
             msg!(w,"startSessionAtSourceTime:",time(0)=>Time;());
             Ok(Self {
+                grid: Default::default(),
+                backend: Backend {
+                    hardware: !spec.is_null(),
+                    hevc,
+                    metal: false,
+                },
+                started: false,
                 writer,
                 input,
                 adaptor,
@@ -353,68 +440,78 @@ impl Writer {
                 return Err("No encoder buffer".into());
             }
             let pixel = Pixel(buf);
-            if CVPixelBufferGetPixelFormatType(buf) == BGRA {
-                let Video::Single(bgra) = video else {
-                    return Err("Expected single camera".into());
-                };
-                if bgra.len() != BYTES {
-                    return Err("Camera format changed".into());
-                }
-                let _lock = Lock::new(buf, 0)?;
-                let dest = CVPixelBufferGetBaseAddress(buf);
-                let pitch = CVPixelBufferGetBytesPerRow(buf);
-                if dest.is_null()
-                    || CVPixelBufferGetWidth(buf) != W
-                    || CVPixelBufferGetHeight(buf) != H
-                    || pitch < W * 4
-                    || pitch > CVPixelBufferGetDataSize(buf) / H
-                {
-                    return Err("Invalid encoder buffer".into());
-                }
-                if pitch == W * 4 {
-                    std::ptr::copy_nonoverlapping(bgra.as_ptr(), dest, BYTES);
-                } else {
-                    for (y, row) in bgra.chunks_exact(W * 4).enumerate() {
-                        std::ptr::copy_nonoverlapping(row.as_ptr(), dest.add(y * pitch), W * 4);
+            let metal = matches!(&video, Video::Grid(frames) if CVPixelBufferGetPixelFormatType(buf) == NV12
+                && CVPixelBufferGetWidth(buf) == W && CVPixelBufferGetHeight(buf) == H
+                && CVPixelBufferGetPlaneCount(buf) == 2 && self.grid.draw(frames,buf));
+            if !metal {
+                if CVPixelBufferGetPixelFormatType(buf) == BGRA {
+                    let Video::Single(bgra) = video else {
+                        return Err("Expected single camera".into());
+                    };
+                    if bgra.len() != BYTES {
+                        return Err("Camera format changed".into());
                     }
-                }
-            } else {
-                if CVPixelBufferGetPixelFormatType(buf) != NV12
-                    || CVPixelBufferGetWidth(buf) != W
-                    || CVPixelBufferGetHeight(buf) != H
-                    || CVPixelBufferGetPlaneCount(buf) != 2
-                    || CVPixelBufferLockBaseAddress(buf, 0) != 0
-                {
-                    return Err("Invalid encoder buffer".into());
-                }
-                let _lock = Lock(buf, 0);
-                let plane = |index: usize, height: usize| -> Res<(*mut u8, usize)> {
-                    let ptr = CVPixelBufferGetBaseAddressOfPlane(buf, index);
-                    let stride = CVPixelBufferGetBytesPerRowOfPlane(buf, index);
-                    if ptr.is_null()
-                        || stride < W
-                        || stride > isize::MAX as usize / height
-                        || CVPixelBufferGetHeightOfPlane(buf, index) != height
+                    let _lock = Lock::new(buf, 0)?;
+                    let dest = CVPixelBufferGetBaseAddress(buf);
+                    let pitch = CVPixelBufferGetBytesPerRow(buf);
+                    if dest.is_null()
+                        || CVPixelBufferGetWidth(buf) != W
+                        || CVPixelBufferGetHeight(buf) != H
+                        || pitch < W * 4
+                        || pitch > CVPixelBufferGetDataSize(buf) / H
                     {
-                        return Err("Invalid encoder plane".into());
+                        return Err("Invalid encoder buffer".into());
                     }
-                    Ok((ptr, stride))
-                };
-                let (y, ys) = plane(0, H)?;
-                let (uv, us) = plane(1, H / 2)?;
-                // Core Video supplies distinct Y and UV planes under the write lock.
-                nv12::write(
-                    video,
-                    std::slice::from_raw_parts_mut(y, ys * H),
-                    ys,
-                    std::slice::from_raw_parts_mut(uv, us * (H / 2)),
-                    us,
-                );
+                    if pitch == W * 4 {
+                        std::ptr::copy_nonoverlapping(bgra.as_ptr(), dest, BYTES);
+                    } else {
+                        for (y, row) in bgra.chunks_exact(W * 4).enumerate() {
+                            std::ptr::copy_nonoverlapping(row.as_ptr(), dest.add(y * pitch), W * 4);
+                        }
+                    }
+                } else {
+                    if CVPixelBufferGetPixelFormatType(buf) != NV12
+                        || CVPixelBufferGetWidth(buf) != W
+                        || CVPixelBufferGetHeight(buf) != H
+                        || CVPixelBufferGetPlaneCount(buf) != 2
+                        || CVPixelBufferLockBaseAddress(buf, 0) != 0
+                    {
+                        return Err("Invalid encoder buffer".into());
+                    }
+                    let _lock = Lock(buf, 0);
+                    let plane = |index: usize, height: usize| -> Res<(*mut u8, usize)> {
+                        let ptr = CVPixelBufferGetBaseAddressOfPlane(buf, index);
+                        let stride = CVPixelBufferGetBytesPerRowOfPlane(buf, index);
+                        if ptr.is_null()
+                            || stride < W
+                            || stride > isize::MAX as usize / height
+                            || CVPixelBufferGetHeightOfPlane(buf, index) != height
+                        {
+                            return Err("Invalid encoder plane".into());
+                        }
+                        Ok((ptr, stride))
+                    };
+                    let (y, ys) = plane(0, H)?;
+                    let (uv, us) = plane(1, H / 2)?;
+                    // Core Video supplies distinct Y and UV planes under the write lock.
+                    nv12::write(
+                        video,
+                        std::slice::from_raw_parts_mut(y, ys * H),
+                        ys,
+                        std::slice::from_raw_parts_mut(uv, us * (H / 2)),
+                        us,
+                    );
+                }
             }
             if msg!(self.adaptor.0,"appendPixelBuffer:withPresentationTime:",pixel.0=>Id,time(ms)=>Time;i8)
                 == 0
             {
                 return Err(error(self.writer.0));
+            }
+            if !self.started || metal != self.backend.metal {
+                self.started = true;
+                self.backend.metal = metal;
+                *LAST.lock().unwrap() = Some(self.backend);
             }
         }
         Ok(())
@@ -492,6 +589,69 @@ fn channels() -> &'static Mutex<HashMap<usize, Channel>> {
     static CHANNELS: OnceLock<Mutex<HashMap<usize, Channel>>> = OnceLock::new();
     CHANNELS.get_or_init(Default::default)
 }
+// The standard UVC capture preset is 1280×720. Expanding pairs of pixels
+// into triplets removes the per-pixel lookup and copies both identical
+// output rows while the input is hot. Keep the general PAL/NTSC path for
+// all other geometries, including non-square pixels.
+fn capture_pixels(
+    layout: &Layout,
+    src: &[u8],
+    pitch: usize,
+    reuse: Option<Vec<u8>>,
+) -> Res<Vec<u8>> {
+    if (layout.w, layout.h, layout.ow, layout.oh) != (1280, 720, W, H)
+        || pitch < 1280 * 4
+        || pitch > src.len() / 720
+    {
+        return layout.fill(src, 0, pitch as isize, reuse);
+    }
+    let mut out = reuse
+        .filter(|v| v.len() == BYTES)
+        .unwrap_or_else(|| vec![0; BYTES]);
+    let expand = |input: &[u8], output: &mut [u8]| {
+        for (pair, triple) in input[..1280 * 4]
+            .chunks_exact(8)
+            .zip(output.chunks_exact_mut(12))
+        {
+            // Some capture devices supply BGRX. Make both pixels opaque.
+            let opaque = (u64::from_le_bytes(pair.try_into().unwrap()) | 0xff00_0000_ff00_0000)
+                .to_le_bytes();
+            triple[..4].copy_from_slice(&opaque[..4]);
+            triple[4..].copy_from_slice(&opaque);
+        }
+    };
+    for (pair, triple) in src
+        .chunks_exact(pitch * 2)
+        .zip(out.chunks_exact_mut(W * 4 * 3))
+    {
+        let (first, rest) = triple.split_at_mut(W * 4);
+        expand(pair, first);
+        let (middle, last) = rest.split_at_mut(W * 4);
+        middle.copy_from_slice(first);
+        expand(&pair[pitch..], last);
+    }
+    Ok(out)
+}
+
+#[test]
+fn padded_720p_frames_match_the_general_scaler() {
+    let pitch = 1280 * 4 + 32;
+    let src: Vec<u8> = (0..720 * pitch).map(|p| ((p >> 8) ^ p) as u8).collect();
+    let layout = Layout::new(1280, 720, 16. / 9.).unwrap();
+    let mut reused = vec![0x31; BYTES];
+    let start = reused.as_ptr();
+    reused = capture_pixels(&layout, &src, pitch, Some(reused)).unwrap();
+    assert_eq!(start, reused.as_ptr());
+    let expected = layout.fill(&src, 0, pitch as isize, None).unwrap();
+    assert!(reused == expected);
+    assert!(capture_pixels(&layout, &src[..719 * pitch], pitch, None).is_err());
+    let other = Layout::new(1280, 720, 4. / 3.).unwrap();
+    assert!(
+        capture_pixels(&other, &src, pitch, None).unwrap()
+            == other.fill(&src, 0, pitch as isize, None).unwrap()
+    );
+}
+
 impl Delivery {
     unsafe fn deliver(&mut self, sample: Id) -> Res<()> {
         unsafe {
@@ -523,10 +683,10 @@ impl Delivery {
                 if base.is_null() || len > isize::MAX as usize || pitch > isize::MAX as usize {
                     return Err("Invalid UVC buffer".into());
                 }
-                self.layout.as_ref().unwrap().fill(
+                capture_pixels(
+                    self.layout.as_ref().unwrap(),
                     std::slice::from_raw_parts(base, len),
-                    0,
-                    pitch as isize,
+                    pitch,
                     self.reuse.take(),
                 )?
             };

@@ -1,10 +1,10 @@
-# FPV Studio 0.8.2 for Windows
+# FPV Studio 0.8.3 for Windows
 
 [Español](LEEME.md) · [Visual USB guide](https://knpuma.github.io/goggle-3-liveview/#configurar) · [Official releases](https://github.com/knpuma/goggle-3-liveview/releases)
 
 FPV Studio brings **LiveView** and **Multi** together. The grey SimView card is disabled on Windows. SimView requires a Mac with Apple Silicon.
 
-## Hardware for four pilots · 0.8.2
+## Hardware for four pilots · 0.8.3
 
 These estimates assume **four pilots in Multi and one OBS stream at 1080p and 30 fps**. Use the **Recommended** column if you also plan to record all four feeds at once. Performance depends on your inputs, drivers and OBS scenes.
 
@@ -26,6 +26,16 @@ Allow about **27 GB per hour** of free space to record all four feeds and the mo
 Use Ethernet and enable hardware H.264 encoding in OBS. Check that each USB capture device appears separately and that all four have enough bandwidth. Test the event scenes and recordings for at least 30 minutes. Review OBS statistics and play back the files.
 
 **Live H.264** · LiveView and Multi try Direct3D 11 Video Acceleration (D3D11VA). CPU decoding is available when compatible hardware is unavailable. If playback stutters, turn off **H.264 acceleration** in Video and reconnect the feed. This setting does not affect UVC capture or the recording codec.
+
+### Direct recording and diagnostics
+
+1. In **Video**, choose **H.264** and enable **DJI · Save original H.264** before recording. This option is off by default. Each supported DJI track is saved as MP4 without re-encoding. The preview still needs decoding.
+2. Wait for the next keyframe. Tracks may start at different times and 5 or 10 minute splits align with keyframes. The original resolution and bitrate are preserved. If the stream lacks timing information, the fallback is 60 fps. Disable direct recording to apply a quality profile or select H.265 to transcode.
+3. The mosaic, UVC capture devices and RTSP feeds still use the recording profile. The 27 GB per hour estimate assumes five 12 Mb/s recordings. Direct copies may need more or less space.
+4. Open **Performance** before streaming. Assigned inputs are checked every second. A feed is shown as stable after five consecutive checks without detected interruptions or skipped frames. Check each pilot’s frame rate as well. CPU is expressed as a share of the computer’s capacity. CPU and RAM include the app’s video processes. GPU shows system-wide activity. A dash means no reading. The OBS output stays free of these indicators.
+5. With inputs disconnected, **Test recording** in Multi checks four encoders and the mosaic with simulated feeds. The panel shows the last detected encoder. **HW** means hardware was confirmed and **Auto** means the system chooses. Rehearse with your devices and OBS before racing.
+
+Windows checks whether the decoder can process H.264 with D3D11VA and uses the CPU when that check fails. For recording, Media Foundation looks for encoders matching the codec and adapter. It can use NVIDIA, Intel and AMD engines exposed by the driver to Windows. D3D11 can compose the mosaic and pass textures to the encoder when supported. NVENC, Quick Sync or AMF support in another app does not guarantee that the same path is available through Media Foundation.
 
 ## First installation
 

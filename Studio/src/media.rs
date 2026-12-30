@@ -17,6 +17,10 @@ mod platform;
 #[path = "media/win.rs"]
 mod platform;
 
+#[cfg(windows)]
+pub(crate) use platform::display_adapter;
+pub use platform::encoder_status;
+
 const W: usize = 1920;
 const H: usize = 1080;
 const BYTES: usize = W * H * 4;
