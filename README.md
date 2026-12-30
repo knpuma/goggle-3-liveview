@@ -40,7 +40,24 @@ Las grabaciones se conservan en **Goggle 3 LiveView**, dentro de Películas en M
 
 ![Multi con cuatro señales simuladas y un piloto destacado](docs/assets/studio-080-multi-es.webp)
 
-En Mac se probaron cuatro entradas simuladas, la salida para OBS, la copia directa y cinco grabaciones simultáneas. En Windows x64 se probaron el motor, la decodificación, la copia directa y la grabación con cuatro señales simuladas. Windows ARM64 se comprobó por compilación. Queda por validar la aceleración de cada GPU física de Windows, las gafas y las capturadoras del evento. [Comunica cualquier problema](https://github.com/knpuma/goggle-3-liveview/issues/new/choose) indicando versión, sistema, equipo, entradas, número de pilotos y pasos para reproducirlo. **Omite números de serie y datos privados.**
+### Rendimiento con cuatro pilotos
+
+Se probaron cuatro entradas H.264 simuladas a 1080p y 30 fps en Mac, Windows x64 y Windows 11 ARM64. Se grabaron cuatro pistas individuales y el mosaico. En Mac también se abrió la ventana de salida para OBS. Las pruebas no incluyeron una emisión por internet, gafas reales, capturadoras USB ni una GPU física de Windows.
+
+Medianas de CPU y RAM en tres pasadas por modo en cada máquina virtual, sin GPU física. La CPU se expresa como porcentaje del equipo completo. Cada fila compara los tres modos en el mismo equipo.
+
+| Windows · CPU y RAM | 0.8.3 normal | 0.8.3 directa | 0.8.4 automática |
+| --- | ---: | ---: | ---: |
+| [Windows Server 2025 · Xeon](https://github.com/knpuma/goggle-3-liveview/actions/runs/52791127689) | 93,1 % · 1339 MiB | 62,8 % · 455 MiB | 62,4 % · 444 MiB |
+| [Windows Server 2022 · EPYC 9V74](https://github.com/knpuma/goggle-3-liveview/actions/runs/52791759436/attempts/1) | 99,5 % · 1212 MiB | 39,8 % · 427 MiB | 40,6 % · 434 MiB |
+| [Windows Server 2022 · EPYC 7763](https://github.com/knpuma/goggle-3-liveview/actions/runs/52791759436/attempts/2) | 98,7 % · 1205 MiB | 35,1 % · 460 MiB | 37,1 % · 466 MiB |
+| [Windows 11 ARM64 · Cobalt](https://github.com/knpuma/goggle-3-liveview/actions/runs/52793282218) | 98,6 % · 1384 MiB | 37,5 % · 459 MiB | 37,1 % · 480 MiB |
+
+En estas pruebas, la mayor parte del ahorro en Windows se debió a copiar el H.264 original en lugar de recodificarlo. La 0.8.4 elige la copia en señales DJI compatibles. En el Mac M3, la copia directa de la 0.8.3 consumió menos CPU y memoria que el modo automático. Con la pregrabación, el desfase inicial medido en el Mac pasó de 32 fotogramas a 0–1.
+
+En una prueba adicional con [Windows Server 2022](https://github.com/knpuma/goggle-3-liveview/actions/runs/52791759436/attempts/1) en el EPYC 9V74, una pista usó el respaldo H.264 al iniciar la grabación entre fotogramas clave. La prueba se detuvo porque esperaba cuatro copias directas. Comprueba el método de cada piloto en Rendimiento antes de una carrera. La repetición en otro equipo con la misma versión de Windows pasó con copia directa en las cuatro pistas.
+
+[Comunica cualquier problema](https://github.com/knpuma/goggle-3-liveview/issues/new/choose) indicando versión, sistema, equipo, entradas, número de pilotos y pasos para reproducirlo. **Omite números de serie y datos privados.**
 
 ### Requisitos orientativos para Multi y OBS
 
@@ -92,7 +109,24 @@ Recordings remain in **Goggle 3 LiveView** under Movies on Mac or Videos on Wind
 
 ![Multi showing four simulated feeds and a featured pilot](docs/assets/studio-080-multi-en.webp)
 
-Mac tests covered four simulated inputs, the OBS output window, direct capture and five simultaneous recordings. On Windows x64 we tested the engine, decoding, direct capture and recording with four simulated inputs. Windows ARM64 was cross-compiled. Physical Windows GPU acceleration, goggles and capture devices still require field testing. [Report an issue](https://github.com/knpuma/goggle-3-liveview/issues/new/choose) with your version, operating system, computer, inputs, pilot count and steps to reproduce it. **Omit serial numbers and personal information.**
+### Four-pilot performance
+
+Tests on Mac, Windows x64 and Windows 11 ARM64 used four simulated H.264 inputs at 1080p30. The tests recorded four pilot tracks and the grid. The Mac tests also opened the OBS output window. The tests did not include an internet broadcast, physical goggles, USB capture devices or a physical Windows GPU.
+
+Median CPU and RAM over three runs per mode on each virtual machine without a physical GPU. CPU is shown as a percentage of the entire machine. Compare modes within each row.
+
+| Windows · CPU and RAM | 0.8.3 standard | 0.8.3 direct | 0.8.4 automatic |
+| --- | ---: | ---: | ---: |
+| [Windows Server 2025 · Xeon](https://github.com/knpuma/goggle-3-liveview/actions/runs/52791127689) | 93.1% · 1339 MiB | 62.8% · 455 MiB | 62.4% · 444 MiB |
+| [Windows Server 2022 · EPYC 9V74](https://github.com/knpuma/goggle-3-liveview/actions/runs/52791759436/attempts/1) | 99.5% · 1212 MiB | 39.8% · 427 MiB | 40.6% · 434 MiB |
+| [Windows Server 2022 · EPYC 7763](https://github.com/knpuma/goggle-3-liveview/actions/runs/52791759436/attempts/2) | 98.7% · 1205 MiB | 35.1% · 460 MiB | 37.1% · 466 MiB |
+| [Windows 11 ARM64 · Cobalt](https://github.com/knpuma/goggle-3-liveview/actions/runs/52793282218) | 98.6% · 1384 MiB | 37.5% · 459 MiB | 37.1% · 480 MiB |
+
+Most of the Windows savings came from copying the original H.264 stream instead of encoding it again. Version 0.8.4 selects direct copy for compatible DJI feeds. On the Mac M3, 0.8.3 direct copy used less CPU and memory than Automatic. With pre-roll, the measured start offset on Mac fell from 32 frames to 0–1.
+
+In an additional [Windows Server 2022](https://github.com/knpuma/goggle-3-liveview/actions/runs/52791759436/attempts/1) test on the EPYC 9V74, one track used the H.264 fallback when recording started between keyframes. The test stopped because it expected four direct copies. Check the recording method for each pilot in Performance before a race. A repeat on another machine running the same Windows version passed with direct copy on all four tracks.
+
+[Report an issue](https://github.com/knpuma/goggle-3-liveview/issues/new/choose) with your version, operating system, computer, inputs, pilot count and steps to reproduce it. **Omit serial numbers and personal information.**
 
 ### Suggested hardware for Multi and OBS
 
