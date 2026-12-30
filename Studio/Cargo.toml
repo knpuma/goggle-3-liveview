@@ -28,6 +28,8 @@ strip = true
 codegen-units = 8
 
 [target.'cfg(windows)'.dependencies]
+eyepiece-link = { path = "vendor/eyepiece-link" }
+nusb = "0.2.9"
 windows-sys = {version="0.59", features=["Win32_NetworkManagement_IpHelper","Win32_NetworkManagement_Ndis","Win32_Networking_WinSock","Win32_System_Registry","Win32_UI_Shell","Win32_System_Threading","Win32_Foundation","Win32_UI_WindowsAndMessaging"]}
 
 [features]

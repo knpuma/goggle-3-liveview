@@ -63,30 +63,6 @@ jobs:
             if (-not (Test-Path "$env:SystemRoot\System32\$library")) { throw "Missing $library" }
           }
 
-      - name: Verify the bundled ADB, PC Display and goggles receiver
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $bundle = Join-Path $env:RUNNER_TEMP 'FPV Studio'
-          python Studio/packaging/simview_windows.py "$bundle" "$env:RUNNER_TEMP/downloads"
-          if ($LASTEXITCODE) { throw 'Windows helpers missing' }
-          Push-Location $bundle
-          & ./platform-tools/adb.exe version
-          if ($LASTEXITCODE) { throw 'ADB unavailable' }
-          Expand-Archive -LiteralPath Eyepiece/tinkerglass-mod.zip -DestinationPath receiver
-          $manifest = (Get-Content receiver/release.json -Raw | ConvertFrom-Json).manifest
-          if ($manifest.id -ne 'pcdisplay' -or $manifest.version -ne '0.8.0' -or !(Test-Path receiver/files/mods/pcdisplay/bin/pcdisplay_bridge)) { throw 'Invalid receiver' }
-          Set-Location Eyepiece
-          & ./pcdisplay.exe --help | Out-File "$env:RUNNER_TEMP/usage.txt"
-          if ($LASTEXITCODE) { throw 'PC Display missing' }
-          & ./pcdisplay.exe --no-connect --no-web --source test --encoder x264 --frames 12 --dump test.h264
-          if ($LASTEXITCODE -or (Get-Item test.h264).Length -lt 1000) { throw 'PC Display test failed' }
-          $video = (Resolve-Path test.h264).Path
-          Pop-Location
-          & "Windows/third_party/ffmpeg-arm64/ffmpeg.exe" -nostdin -loglevel error -xerror -f h264 -i $video -f null -
-          if ($LASTEXITCODE) { throw 'Invalid PC Display video' }
-          Write-Host "PC Display verified, including receiver archive"
-
       - name: Verify SimView, local playback, USB protocol and shared video engines
         shell: pwsh
         run: |

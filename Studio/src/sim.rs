@@ -4,14 +4,15 @@
 #[cfg_attr(windows, path = "sim/codec_win.rs")]
 #[cfg_attr(not(windows), path = "sim/codec.rs")]
 mod codec;
+#[cfg(any(not(windows), test))]
 #[path = "sim/link.rs"]
 mod link;
-#[cfg(windows)]
-#[path = "sim/pcdisplay.rs"]
-mod pcdisplay;
 #[cfg_attr(windows, path = "sim/screen_win.rs")]
 #[cfg_attr(not(windows), path = "sim/screen.rs")]
 mod screen;
+#[cfg(windows)]
+#[path = "sim/windows_usb.rs"]
+mod windows_usb;
 use eframe::egui;
 use std::{
     collections::VecDeque,
@@ -27,6 +28,12 @@ enum Fault {
     Encoder,
     Source,
     Usb,
+    #[cfg(windows)]
+    Multiple,
+    #[cfg(windows)]
+    Receiver,
+    #[cfg(windows)]
+    Authorization,
     Timeout,
     Permission,
 }
@@ -127,7 +134,11 @@ fn run(cfg: Settings, stats: Arc<Mutex<Stats>>, stop: Arc<AtomicBool>) -> Result
     let mut link = if local {
         None
     } else {
-        Some(link::Link::open(stats.clone())?)
+        #[cfg(not(windows))]
+        let output = link::Link::open(stats.clone())?;
+        #[cfg(windows)]
+        let output = windows_usb::Output::open(stats.clone(), &stop)?;
+        Some(output)
     };
     if stop.load(Ordering::Acquire) {
         return Ok(());
@@ -154,11 +165,15 @@ fn run(cfg: Settings, stats: Arc<Mutex<Stats>>, stop: Arc<AtomicBool>) -> Result
     let period = Duration::from_secs_f64(1.0 / fps as f64);
     while !stop.load(Ordering::Acquire) {
         {
+            #[cfg(windows)]
+            if let Some(output) = link.as_mut() {
+                output.poll()?;
+            }
             let snapshot = stats.lock().unwrap();
             if snapshot.disconnected {
                 return Err(Fault::Usb);
             }
-            if snapshot.last.is_none() && start.elapsed() > Duration::from_secs(18) {
+            if snapshot.last.unwrap_or(start).elapsed() > Duration::from_secs(18) {
                 return Err(Fault::Timeout);
             }
         }
@@ -225,8 +240,6 @@ fn run(cfg: Settings, stats: Arc<Mutex<Stats>>, stop: Arc<AtomicBool>) -> Result
 
 #[derive(Default)]
 pub struct Sim {
-    #[cfg(windows)]
-    companion: pcdisplay::Companion,
     cfg: Settings,
     options: Vec<screen::Window>,
     lookup: Option<thread::JoinHandle<Result<Vec<screen::Window>, Fault>>>,
@@ -263,6 +276,24 @@ impl Fault {
                 es,
                 "Autoriza la grabación de pantalla para FPV Studio en Privacidad y seguridad y vuelve a abrir la aplicación.",
                 "Allow Screen Recording for FPV Studio in Privacy & Security, then reopen the app.",
+            ),
+            #[cfg(windows)]
+            Self::Multiple => t(
+                es,
+                "Conecta solo unas Goggles 3 para enviar vídeo.",
+                "Connect only one pair of Goggles 3 to stream video.",
+            ),
+            #[cfg(windows)]
+            Self::Receiver => t(
+                es,
+                "No hay un receptor compatible disponible. SimView necesita PC Display instalado o Eyepiece v1 activo en las gafas.",
+                "No compatible receiver available. SimView requires PC Display installed or Eyepiece v1 running on the goggles.",
+            ),
+            #[cfg(windows)]
+            Self::Authorization => t(
+                es,
+                "Las gafas requieren autorización USB. No se ha enviado vídeo.",
+                "The goggles require USB authorization. No video was sent.",
             ),
             Self::Usb => t(
                 es,
@@ -395,13 +426,6 @@ impl Sim {
     fn controls(&mut self, ui: &mut egui::Ui, es: bool) {
         let busy = self.worker.is_some();
         let l = |a, b| t(es, a, b);
-        #[cfg(windows)]
-        if self
-            .companion
-            .controls(ui, es, busy || self.lookup.is_some())
-        {
-            return;
-        }
         ui.heading(l("Fuente de vídeo", "Video source"));
         ui.add_space(6.);
         ui.add_enabled_ui(!busy && self.lookup.is_none(), |ui| {
@@ -539,20 +563,18 @@ impl Sim {
             egui::CollapsingHeader::new(l("Conexión USB y primer uso", "USB setup and first use"))
                 .default_open(true)
                 .show(ui, |ui| {
-                    ui.label(l(
-                        "Conecta unas DJI Goggles 3 por USB. El receptor Eyepiece debe estar activo.",
-                        "Connect one pair of DJI Goggles 3 over USB. Eyepiece must be active.",
-                    ));
                     #[cfg(windows)]
                     {
-                        ui.small(l("ADB incluido para Eyepiece v1. Para preparar PC Display, elige esa conexión.", "ADB included for Eyepiece v1. To set up PC Display, select that connection."));
-                        if link::adb_path().is_some() {
-                            ui.label(egui::RichText::new(l("ADB disponible", "ADB available")).color(MINT));
-                        } else {
-                            ui.small(l("Extrae la carpeta platform-tools de Google junto a FPV Studio.exe. También se admite la instalación de Android Studio.", "Extract Google’s platform-tools folder next to FPV Studio.exe. An Android Studio SDK installation also works."));
-                            ui.hyperlink_to("Android SDK Platform-Tools", "https://developer.android.com/tools/releases/platform-tools");
-                        }
+                        ui.label(l("Conecta unas DJI Goggles 3 por USB y pulsa Iniciar. SimView detecta el receptor y abre la conexión.", "Connect one pair of DJI Goggles 3 via USB and press Start. SimView detects the receiver and opens the connection."));
+                        ui.small(l("Requiere PC Display en las gafas o Eyepiece v1 activo por ADB. Solo para simulación, nunca en vuelo.", "Requires PC Display on the goggles or Eyepiece v1 running over ADB. For simulation only, never in flight."));
+                        ui.collapsing(l("Licencias USB", "USB licenses"), |ui| {
+                            ui.small("Eyepiece © Zuim · AGPL-3.0-or-later");
+                            ui.hyperlink_to("toolya — https://toolya.dev", "https://toolya.dev");
+                            ui.small("natartos © grom-labs · AGPL-3.0");
+                        });
                     }
+                    #[cfg(not(windows))]
+                    ui.label(l("Conecta unas DJI Goggles 3 por USB. El receptor Eyepiece debe estar activo.", "Connect one pair of DJI Goggles 3 over USB. Eyepiece must be active."));
                     #[cfg(not(windows))]
                     {
                     ui.small(l(
@@ -706,16 +728,6 @@ impl Sim {
     }
     pub fn ui(&mut self, ui: &mut egui::Ui, es: bool) {
         self.poll(ui);
-        #[cfg(windows)]
-        if self.companion.selected() {
-            egui::ScrollArea::vertical()
-                .id_salt("pcdisplay")
-                .show(ui, |ui| {
-                    ui.set_max_width(580.);
-                    self.controls(ui, es);
-                });
-            return;
-        }
         egui::ScrollArea::vertical()
             .id_salt("sim-body")
             .show(ui, |ui| {
